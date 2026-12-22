@@ -1,12 +1,15 @@
 // What is remembered of Claude Code sessions: one append-only file of events per session, and a
 // small index. Only safe details are written, with anything that looks like a secret masked.
-import { appendFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { appendFile, mkdir, readdir, rm, stat } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import path from "node:path";
 import { maskSecrets } from "@szpshell/core/security/mask.ts";
 import type { ClaudeEvent } from "@szpshell/core/types";
 
-const MAX_READ = 32_000_000;
 const MAX_EVENTS = 50_000;
+/** Events that come by the thousand. The others are kept apart, so that counts stay right. */
+const FREQUENT = new Set(["tool", "status", "task", "notification"]);
 
 /** A session id becomes a file name: nothing that Windows would read as a path or a device. */
 export function isSessionId(value: unknown): value is string {
@@ -22,6 +25,24 @@ export function maskEvent(event: ClaudeEvent): ClaudeEvent {
     if (typeof value === "string") details[key] = masked(value);
   }
   return { ...event, label: masked(event.label), details };
+}
+
+/** The last `size` things pushed. */
+class Last<T> {
+  private readonly ring: T[] = [];
+  private next = 0;
+
+  constructor(private readonly size: number) {}
+
+  push(item: T): void {
+    if (this.ring.length < this.size) this.ring.push(item);
+    else this.ring[this.next] = item;
+    this.next = (this.next + 1) % this.size;
+  }
+
+  items(): T[] {
+    return this.ring;
+  }
 }
 
 export class EventStore {
@@ -47,22 +68,24 @@ export class EventStore {
     }).catch(() => undefined);
   }
 
+  /** The file is streamed whatever its size: the last events are kept, rare kinds longest. */
   read(sessionId: string, from = 0, to = Number.MAX_SAFE_INTEGER): Promise<ClaudeEvent[]> {
     if (!isSessionId(sessionId)) return Promise.resolve([]);
     return this.next(async () => {
       const file = this.file(sessionId);
-      const info = await stat(file).catch(() => null);
-      if (!info || info.size > MAX_READ) return [];
-      const events: ClaudeEvent[] = [];
-      for (const line of (await readFile(file, "utf8")).split("\n")) {
+      if (!(await stat(file).catch(() => null))) return [];
+      const kept = [new Last<[number, ClaudeEvent]>(MAX_EVENTS), new Last<[number, ClaudeEvent]>(MAX_EVENTS)] as const;
+      let order = 0;
+      for await (const line of createInterface({ input: createReadStream(file, "utf8"), crlfDelay: Infinity })) {
         try {
           const event = JSON.parse(line) as ClaudeEvent;
-          if (typeof event?.time === "number" && typeof event.type === "string" && typeof event.details === "object" && event.time >= from && event.time <= to) events.push(event);
+          if (typeof event?.time === "number" && typeof event.type === "string" && typeof event.details === "object" && event.time >= from && event.time <= to)
+            kept[FREQUENT.has(event.type) ? 0 : 1].push([order++, event]);
         } catch {
           /* an empty or half-written line */
         }
       }
-      return events.slice(-MAX_EVENTS);
+      return [...kept[0].items(), ...kept[1].items()].sort((a, b) => a[0] - b[0]).map(([, event]) => event);
     });
   }
 

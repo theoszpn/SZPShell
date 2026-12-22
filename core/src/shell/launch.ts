@@ -76,7 +76,8 @@ export function launchPlan(request: LaunchRequest): LaunchPlan {
   } else if (profile.kind === "gitbash") {
     env.CHERE_INVOKING = "1";
     plan.args = plan.integration ? ["--init-file", joinWindows(integrationDir, "szp.bash").replace(/\\/g, "/"), "-i"] : ["--login", "-i"];
-    if (plan.integration) env.SZP_NONCE = nonce;
+    // The guard of /etc/bash.bashrc, lifted by szp.bash: see there.
+    if (plan.integration) Object.assign(env, { SZP_NONCE: nonce, CYG_SYS_BASHRC: "1", SZP_SYSRC_SKIPPED: "1" });
     if (plan.integration && test) env.SZP_NO_HISTORY = "1";
   } else if (profile.kind === "wsl") {
     const distro = profile.distro ?? "";

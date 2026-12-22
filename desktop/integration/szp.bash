@@ -4,6 +4,11 @@
 
 if [ -z "$__szp_nonce" ]; then
 
+# Git Bash reads /etc/bash.bashrc by itself before this file, and /etc/profile loads it again: a
+# login shell loads it once. SZPShell sets that file's own guard to skip the first pass; it is
+# lifted here, so that the profile loads it as usual.
+[ -n "$SZP_SYSRC_SKIPPED" ] && unset CYG_SYS_BASHRC SZP_SYSRC_SKIPPED
+
 if [ -z "$SZP_NO_PROFILE" ]; then
   [ -r /etc/profile ] && . /etc/profile
   __szp_found=
@@ -23,12 +28,14 @@ __szp_claude=$SZP_CLAUDE_SETTINGS
 unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE SZP_NO_HISTORY SZP_CLAUDE_SETTINGS
 __szp_ran=
 __szp_first=1
+__szp_last=
 # Must be set and non-empty: bash skips the offset of an unset variable, and with it the flag.
 __szp_dummy=x
 
 # `claude` typed by hand: the same program with every argument unchanged, plus SZPShell's settings
 # for that run. Only when Claude Code is installed and the user has no function or alias of his own.
-if [ -n "$__szp_claude" ] && [ "$(type -t claude)" = file ]; then
+# Asked without a fork: in MSYS each one costs tens of milliseconds.
+if [ -n "$__szp_claude" ] && ! declare -F claude >/dev/null && ! alias claude >/dev/null 2>&1 && command -v claude >/dev/null; then
   claude() {
     local a
     case "$1" in
@@ -54,13 +61,26 @@ __szp_precmd() {
   fi
   __szp_first=
   __szp_ran=
+  # The number of the last command in the history, before the next one is typed. `@P` (bash 4.4) reads it without a fork.
+  if ((BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4))); then
+    local last='\!'
+    __szp_last=${last@P}
+  fi
   printf '\e]7717;%s;W;%s\a' "$__szp_nonce" "${PWD//[[:cntrl:]]/}"
   return $ec
 }
 
 __szp_preexec() {
-  local c
+  local c n
   c=$(HISTTIMEFORMAT= builtin history 1)
+  # A command left out of the history (HISTCONTROL, HISTIGNORE) would be given the previous one's
+  # text. The number did not move then: no text is sent.
+  n=${c#"${c%%[0-9]*}"}
+  n=${n%%[!0-9]*}
+  if [ -n "$__szp_last" ] && { [ -z "$n" ] || [ "$n" -le "$__szp_last" ]; }; then
+    printf '\e]133;C;szp=%s\a' "$__szp_nonce"
+    return
+  fi
   c=${c#*[0-9]  }
   c=${c//\\/\\\\}
   c=${c//$'\n'/\\n}
@@ -80,6 +100,14 @@ __szp_wrap() {
 
 # The arithmetic part runs in this shell (not a subshell), so the flag is really set.
 PS0='${__szp_dummy:$((__szp_ran=1,0)):0}$(__szp_preexec)'"$PS0"
-PROMPT_COMMAND="__szp_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}; __szp_wrap"
+# From bash 5.1 each element of an array runs, and each sees the command's own $?. The user's part
+# is element 0, the one that `PROMPT_COMMAND=...` typed later replaces: ours then stay.
+if ((BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1))); then
+  __szp_own=("${PROMPT_COMMAND[@]}")
+  PROMPT_COMMAND=("${__szp_own[0]-}" __szp_precmd "${__szp_own[@]:1}" __szp_wrap)
+  unset __szp_own
+else
+  PROMPT_COMMAND="__szp_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}; __szp_wrap"
+fi
 
 fi

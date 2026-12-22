@@ -22,3 +22,27 @@ One line each: what, and why. Newest at the bottom.
 - **Secret masking is SZPFlow's `core/src/security`, copied unchanged.** Why: SPEC 8.2 asks for the same rules.
 - **Danger rules read a command with a small splitter that keeps quoted text as one word.** Why: `echo "rm -rf /"` and a commit message must never raise a warning.
 - **Detected project commands never contain a name that needs quoting** (script names, file names outside a safe set are left out). Why: a hostile `package.json` must not be able to build a command line.
+- **In test mode only `SZPSHELL_CLAUDE_BIN` is used as `claude`.** Why: no test can ever reach the real program or the plan's limits.
+- **`.cmd` launchers of `claude` are read and their target is started directly.** Why: no `cmd.exe`, no command string.
+- **Each generated settings file carries its terminal id (`?t=`).** Why: a `claude` typed by hand must land in the right pane's session.
+- **Keep-awake stops 2 minutes after no night session is working or waiting for a limit.**
+- **A permission whose hook connection is lost stays shown but cannot be answered from its card.** Why: the answer would go nowhere.
+- **Hook commands quote every argument.** Why: a Windows user name with a space broke the header-file path; found by the engine agent, to be confirmed with one real session.
+- **The input slot keeps one height, idle or running; a taller box covers the terminal instead of resizing it.** Why: the pty must not be resized at every command.
+- **Next and previous pane are `Ctrl+Shift+PageDown/Up`.** Why: `Ctrl+Shift+arrows` select words in the box.
+- **Claude terminals opened from the Claude view have no workspace pane; grid places never move when a state changes.**
+- **The "+" menu's "Claude Code session" opens the New session form.** Why: the command is seen before it runs.
+
+## S7 to S9
+
+- **A new Claude session is "Starting" until Claude Code sends its first event; prompts can be sent only to a session that is Done with nothing pending.** Why: review finding; an Enter sent to a session showing its own trust screen or a dialog could approve it.
+- **A subagent's pending permission is kept when the main session stops or gets a new prompt.** Why: review finding; its card vanished while the terminal dialog was still open.
+- **A permission card shows every argument of tools SZPShell does not know, and cannot answer a request whose text had to be cut.** Why: the user must see all of what he approves.
+- **bash and cmd always clear the shell's line before a box submit** (one core test expectation changed with it). Why: review finding; a key pressed while a command ran (Up) reached the next prompt unseen and the box text was appended to it.
+- **Git Bash after a resize: if a command stays silent for 500 ms the host resizes by one row and back; at a prompt, typed input waits 130 ms behind two harmless Ctrl+G.** Why: MSYS under ConPTY sometimes stops delivering output after a burst of resizes, and loses the first key after a resize (measured with bare node-pty, both ConPTY builds). Limits: a running program can still lose the first key typed after a resize; a history search is cancelled by a resize.
+- **Ctrl+C pressed while a command is starting is held until the shell says the command began (1.5 s at most).** Why: it was read by the line editor and ignored.
+- **Port and process facts come from `netstat` and one PowerShell call with an integer argument.** Why: name, owner and start time without admin rights. Only a process of the current user outside `C:\Windows` can be ended.
+- **Test mode indexes only the test home, never `C:\`; `saveText` adds `.txt` to a name Windows would run.**
+- **SSH and serial live in the + menu and the palette.** Why: no permanent screen space.
+- **Importing and exporting commands exists on the desktop side but is left out of the interface (P2).**
+- **Night check facts have one fixed set of keys in `core/src/types.ts`.** Why: review finding; the desktop and the interface had drifted apart and the checklist was wrong.

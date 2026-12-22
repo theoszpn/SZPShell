@@ -8,11 +8,14 @@ import { CHANNEL } from "./channels";
 import { ClaudeBridge } from "./claude/bridge";
 import { Closing } from "./closing";
 import { resolveHome } from "./home";
+import { Folders } from "./folders";
 import { HostClient } from "./hostClient";
 import type { HostConfig } from "./hostProtocol";
 import { registerIpc } from "./ipc";
+import { Projects } from "./projects/store";
 import { State } from "./state";
 import { Storage } from "./storage";
+import { QuickShortcut } from "./system/quick";
 
 const root = path.join(__dirname, "..");
 const resources = app.isPackaged ? process.resourcesPath : root;
@@ -106,6 +109,7 @@ async function start(): Promise<void> {
       notifications: s.notifications,
       foreground: light ? "#1d1d1f" : "#e5e5e7",
       background: light ? "#ffffff" : "#0c0c0d",
+      french: s.language === "system" ? app.getLocale().startsWith("fr") : s.language === "fr",
     };
   };
   const send = (channel: string, value: unknown) => {
@@ -149,8 +153,31 @@ async function start(): Promise<void> {
     nativeTheme.themeSource = state.settings.theme;
   };
   applyTheme();
+  const test = process.env.SZPSHELL_TEST === "1";
+  const projects: Projects = new Projects(storage, () => folders.changed());
+  const folders: Folders = new Folders({
+    storage,
+    home: home.home,
+    userData: app.getPath("userData"),
+    settings: () => state.settings,
+    visits: () => state.visits(),
+    projects: async () => (await projects.list()).map((p) => p.path),
+    test,
+  });
+  folders.start();
+  const quick = new QuickShortcut(() => {
+    if (!window) return;
+    // Pressed on the window itself it puts it away; from anywhere else it brings it forward.
+    if (window.isVisible() && window.isFocused()) window.hide();
+    else show();
+    window.webContents.send(CHANNEL.quickTerminal);
+  });
+  let roots = state.settings.indexedRoots.join("|");
 
   registerIpc({
+    folders,
+    projects,
+    quick,
     host,
     state,
     claude,
@@ -159,6 +186,10 @@ async function start(): Promise<void> {
     settingsChanged: () => {
       applyTheme();
       host.configChanged();
+      folders.changed();
+      const now = state.settings.indexedRoots.join("|");
+      if (now !== roots) folders.refresh();
+      roots = now;
     },
     notify: (title, body, target) => {
       if (!Notification.isSupported()) return;
@@ -197,6 +228,8 @@ async function start(): Promise<void> {
     if (quitting) return;
     quitting = true;
     await new Promise((resolve) => setTimeout(resolve, 300));
+    folders.stop();
+    quick.stop();
     await claude.shutdown().catch((error: unknown) => console.error("bridge:", error));
     await storage.settled();
     await host.stop();

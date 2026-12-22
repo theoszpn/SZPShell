@@ -79,3 +79,31 @@ describe("layouts and lists", () => {
     expect(check.sshHosts([{ ...host, host: "raspberrypi.local" }])).toHaveLength(1);
   });
 });
+
+describe("serial, ssh and project arguments", () => {
+  const serial = { path: "COM3", baudRate: 115200, lineEnding: "lf", timestamps: false, reconnect: true };
+  const base = { cols: 80, rows: 24 };
+  it("accepts a COM port only, with its own profile", () => {
+    expect(check.createOptions({ ...base, profileId: "serial", serial }).serial).toEqual(serial);
+    for (const bad of ["\\\\.\\pipe\\x", "C:\\file", "COM0", "/dev/tty"]) expect(() => check.serialOptions({ ...serial, path: bad })).toThrow();
+    expect(() => check.createOptions({ ...base, profileId: "powershell", serial })).toThrow();
+    expect(() => check.createOptions({ ...base, profileId: "ssh" })).toThrow();
+    expect(check.createOptions({ ...base, profileId: "ssh", sshHostId: "h1" }).sshHostId).toBe("h1");
+  });
+  it("refuses a user or host that could carry a command", () => {
+    const host = { id: "h", name: "Pi", host: "pi.local", user: "ada", port: 22, keyFile: null, integration: true };
+    for (const bad of [{ user: "a;b" }, { user: "-l" }, { host: "a$(b)" }, { host: "a b" }]) expect(() => check.sshHosts([{ ...host, ...bad }])).toThrow();
+  });
+  it("refuses a project action that climbs out or hides a second line", () => {
+    const action = { id: "a", label: "dev", command: "npm run dev", role: "start", cwd: "", reason: { key: "k", detail: "d" }, source: "user", hidden: false, confirmed: false };
+    const project = { id: "p-1", path: "C:\\Projets\\demo", name: "demo", types: ["node"], packageManager: "npm", pythonEnv: null, detected: [], chosen: [action], groups: [], mainActionId: null, addedAt: 1 };
+    expect(check.project(project).chosen).toEqual([action]);
+    expect(() => check.project({ ...project, chosen: [{ ...action, command: "npm run dev\nwhoami" }] })).toThrow();
+    expect(() => check.project({ ...project, chosen: [{ ...action, cwd: "..\\ailleurs" }] })).toThrow();
+    expect(() => check.project({ ...project, path: "\\\\serveur\\partage" })).toThrow();
+  });
+  it("validates a global shortcut and never accepts Ctrl+Alt", () => {
+    expect(check.accelerator("Ctrl+Shift+Space")).toBe("Control+Shift+Space");
+    for (const bad of ["Ctrl+Alt+T", "Shift+A", "A", "Space", "Ctrl+Ctrl+A", "Ctrl+Nope", ""]) expect(check.accelerator(bad)).toBeNull();
+  });
+});

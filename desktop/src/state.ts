@@ -23,7 +23,8 @@ const FILES: Partial<Record<StoredDataInfo["kind"], string[]>> = {
   settings: ["settings", "ssh-hosts"],
   history: ["history"],
   commands: ["commands", "prompts"],
-  folders: ["folders"],
+  folders: ["folders", "folder-index"],
+  projects: ["projects"],
   workspaces: ["workspaces", "snapshot"],
 };
 

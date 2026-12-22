@@ -271,6 +271,314 @@ async function scenario(profile) {
   check(`${profile}: close`, (await request("close", id, false)) === true);
 }
 
+/** Opens a shell, waits for its prompt and attaches. */
+async function open(profileId, cwd = project) {
+  const { id } = await request("create", { profileId, cwd, cols: 120, rows: 30 });
+  await attach(id);
+  const ready = await atPrompt(id, 30000);
+  if (!ready) check(`${profileId}: reaches its prompt`, false);
+  await sleep(300);
+  return id;
+}
+const shut = (id) => request("close", id, true);
+
+// ── Faults found on the packaged app ────────────────────────────────────────
+
+/** a. Ctrl+C the moment the command starts. */
+async function interruptAtStart(profile) {
+  const id = await open(profile);
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    const before = (await attach(id)).blocks.length;
+    const result = await request("submit", id, profile === "powershell" ? "ping -n 15 127.0.0.1" : "echo at-work-now; sleep 15");
+    // Every other time a few milliseconds later, as a fast hand would.
+    if (i % 2) await sleep(5 * i);
+    send("write", id, "\x03");
+    await sleep(50);
+    const back = result.ok && (await atPrompt(id, 8000));
+    await sleep(150);
+    const snap = await attach(id);
+    const block = snap.blocks.length > before ? snap.blocks.at(-1) : undefined;
+    seen.push(back ? (block?.state ?? "no block") : "stuck");
+    if (!back) {
+      send("write", id, "\x03");
+      await atPrompt(id, 20000);
+    }
+  }
+  check(`${profile}: Ctrl+C as the command starts stops it`, seen.every((s) => s === "stopped"), seen.join(", "));
+  await shut(id);
+}
+
+/** b. A prompt replaced by the user in the session. */
+async function replacedPrompt() {
+  const works = async (id, name, command, failing) => {
+    const back = await until(() => state(id) === "prompt", 8000);
+    const bad = back ? await run(id, failing, 8000) : null;
+    const good = back ? await run(id, command, 8000) : null;
+    check(name, !!back && bad?.block?.exitCode === 7 && good?.block?.state === "ok" && good?.block?.command === command, `${state(id)}, ${bad?.block?.state} ${bad?.block?.exitCode}, ${good?.block?.state}`);
+  };
+  let id = await open("powershell");
+  await request("submit", id, 'function prompt { "CUSTOM> " }');
+  await sleep(300);
+  await works(id, "powershell: a prompt replaced outright keeps blocks and the box", "Write-Output still-here", "cmd /c exit 7");
+  await request("submit", id, 'function prompt { "SECOND> " }');
+  await sleep(300);
+  await works(id, "powershell: replaced a second time", "Write-Output still-here", "cmd /c exit 7");
+  await request("submit", id, '$function:old = $function:prompt; function global:prompt { "(base) " + (& $function:old) }');
+  await sleep(300);
+  await works(id, "powershell: then wrapped as conda does", "Write-Output still-here", "cmd /c exit 7");
+  check("powershell: the wrapped prompt is shown once", /\(base\) SECOND> /.test((await attach(id)).screen) && !/\(base\) \(base\)/.test((await attach(id)).screen));
+  await shut(id);
+
+  for (const [name, define] of [
+    ["PS1 replaced", "PS1='CUSTOM> '"],
+    ["PROMPT_COMMAND replaced", "PROMPT_COMMAND='true'"],
+    ["both replaced", "PROMPT_COMMAND='true'; PS1='CUSTOM> '"],
+  ]) {
+    id = await open("gitbash");
+    await request("submit", id, define);
+    await sleep(500);
+    await works(id, `gitbash: ${name} keeps blocks and the box`, "echo still-here", "(exit 7)");
+    await shut(id);
+  }
+
+  // Nothing of the marks is left: the terminal goes plain instead of staying "running".
+  id = await open("gitbash");
+  await request("submit", id, "unset PROMPT_COMMAND; PS1='x> '");
+  await sleep(800);
+  send("write", id, "echo plain-one\r");
+  const plain = await until(() => infos.get(id)?.integration === "none", 5000);
+  send("write", id, "echo plain-two\r");
+  await sleep(800);
+  const screen = (await attach(id)).screen;
+  check("gitbash: without any prompt mark the terminal goes plain and keys work", !!plain && state(id) === "running" && /\nplain-two/.test(screen), `${state(id)}, ${infos.get(id)?.integration}`);
+  await shut(id);
+}
+
+/** c. Folder changes in cmd. */
+async function cmdFolders() {
+  const spaced = path.join(project, "sous dossier é");
+  fs.mkdirSync(spaced, { recursive: true });
+  const id = await open("cmd");
+  const system = process.env.SystemRoot ?? "C:\\Windows";
+  for (const [command, expected] of [
+    ['cd "sous dossier é"', spaced],
+    [`cd /d ${system}`, system],
+    [`pushd "${spaced}"`, spaced],
+    ["popd", system],
+    [`cd /d "${project}"`, project],
+  ]) {
+    await run(id, command);
+    const now = infos.get(id).cwd ?? "";
+    check(`cmd: ${command.slice(0, 40)} updates the folder`, now.toLowerCase() === expected.toLowerCase(), now);
+  }
+  await shut(id);
+}
+
+/** d. Resizes during output lose nothing on the way to the window. */
+async function resizeDuringOutput(profile) {
+  const id = await open(profile);
+  let all = "";
+  const channel = port;
+  const collect = ({ data: m }) => {
+    if (m.type === "data" && m.id === id) all += m.data;
+  };
+  channel.on("message", collect);
+  const command =
+    profile === "powershell" ? "1..400 | ForEach-Object { \"tick-$_-of-400\"; Start-Sleep -Milliseconds 5 }" : "for i in $(seq 1 400); do echo tick-$i-of-400; sleep 0.005; done";
+  await request("submit", id, command);
+  for (let i = 0; i < 20; i++) {
+    await until(() => all.includes(`tick-${10 + i * 18}-of-400`), 8000);
+    send("resize", id, [90, 130, 100, 140][i % 4], [25, 35, 20, 30][i % 4]);
+  }
+  await atPrompt(id, 30000);
+  await sleep(500);
+  channel.off("message", collect);
+  const plain = all.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "\n");
+  const got = [...plain.matchAll(/tick-(\d+)-of-400(?!\d)/g)].map((m) => Number(m[1]));
+  const missing = Array.from({ length: 400 }, (_, i) => i + 1).filter((n) => !got.includes(n));
+  const ordered = [...new Set(got)].every((n, i, a) => i === 0 || n > a[i - 1]);
+  check(`${profile}: 400 lines through 20 resizes all reach the window, in order`, missing.length === 0 && ordered, `${missing.length} missing ${missing.slice(0, 8)}${ordered ? "" : ", out of order"}`);
+  const screen = (await attach(id)).screen.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "\n");
+  const kept = new Set([...screen.matchAll(/tick-(\d+)-of-400(?!\d)/g)].map((m) => Number(m[1])));
+  check(`${profile}: and are all in the host's own screen`, kept.size === 400, `${kept.size} of 400`);
+  await shut(id);
+}
+
+/** d. A native program under the shell goes on printing after a burst of resizes, with no key pressed. */
+async function outputAfterResizes() {
+  const tick = path.join(repo, "e2e", "fixtures", "programs", "tick.mjs").replace(/\\/g, "/");
+  const stalled = [];
+  for (let run = 0; run < 10; run++) {
+    const id = await open("gitbash");
+    let all = "";
+    const collect = ({ data: m }) => {
+      if (m.type === "data" && m.id === id) all += m.data;
+    };
+    const channel = port;
+    channel.on("message", collect);
+    await request("submit", id, `node "${tick}" 40 100`);
+    let from = [120, 30];
+    for (const [i, size] of [[100, 24], [140, 40], [110, 28], [130, 34]].entries()) {
+      await until(() => all.includes(`tick-${3 + i * 7}-of-40`), 3000);
+      // As a window being dragged does.
+      for (let b = 1; b <= 6; b++) {
+        send("resize", id, Math.round(from[0] + ((size[0] - from[0]) * b) / 6), Math.round(from[1] + ((size[1] - from[1]) * b) / 6));
+        await sleep(5);
+      }
+      from = size;
+    }
+    if (!(await until(() => all.includes("tick-40-of-40"), 9000))) stalled.push(`run ${run}: ${[...all.matchAll(/tick-(\d+)-of/g)].at(-1)?.[1]}`);
+    channel.off("message", collect);
+    await shut(id);
+  }
+  check("gitbash: output goes on after bursts of resizes, 10 runs, no key pressed", stalled.length === 0, stalled.join("; "));
+}
+
+/** e. No key is lost, after a resize least of all. */
+async function keysAfterResize(profile) {
+  const id = await open(profile);
+  const lost = [];
+  const submitted = async (before, line, label) => {
+    // Held input reaches the shell a moment later: wait for the command itself, not for a state.
+    let snap = await attach(id);
+    await until(async () => {
+      snap = await attach(id);
+      return snap.blocks.length > before && snap.blocks.at(-1).state !== "running";
+    }, 6000);
+    await atPrompt(id, 8000);
+    const block = snap.blocks.length > before ? snap.blocks.at(-1) : undefined;
+    if (block?.command !== line) {
+      lost.push(`${label}: ${JSON.stringify(block?.command)}`);
+      if (process.env.SZP_DEBUG) console.log("DEBUG", label, state(id), JSON.stringify((snap.screen).slice(-260)));
+    }
+    if (!(state(id) === "prompt")) send("write", id, "\x03");
+  };
+  for (let i = 0; i < 30; i++) {
+    // As a switch between improved and plain mode does: the mode, and a new size.
+    if (i % 3 === 2) send("setMode", id, i % 2 ? "plain" : "improved");
+    send("resize", id, i % 2 ? 120 : 100, i % 2 ? 30 : 26);
+    await sleep(i % 4 < 2 ? 0 : 200);
+    const before = (await attach(id)).blocks.length;
+    const line = `echo key-kept-${i}`;
+    // In one piece, or key by key.
+    if (i % 3) send("write", id, `${line}\r`);
+    else for (const c of `${line}\r`) {
+      send("write", id, c);
+      await sleep(10);
+    }
+    await submitted(before, line, i);
+  }
+  check(`${profile}: 30 resizes, then keys typed at once: all arrive`, lost.length === 0, `${lost.length} lost; ${lost.slice(0, 4).join("; ")}`);
+  // Resized while a command ran, typed at the next prompt.
+  lost.length = 0;
+  for (let i = 0; i < 8; i++) {
+    await request("submit", id, profile === "gitbash" ? "sleep 1" : "Start-Sleep 1");
+    await sleep(300);
+    send("resize", id, i % 2 ? 115 : 105, 27);
+    await atPrompt(id, 8000);
+    await sleep(150);
+    const before = (await attach(id)).blocks.length;
+    const line = `echo after-command-${i}`;
+    send("write", id, `${line}\r`);
+    await submitted(before, line, i);
+  }
+  check(`${profile}: resized during a command, typed at the next prompt: all arrive`, lost.length === 0, lost.slice(0, 4).join("; "));
+  // The box text after a resize.
+  const boxed = [];
+  for (let i = 0; i < 8; i++) {
+    send("resize", id, i % 2 ? 110 : 95, 28);
+    await sleep(200);
+    const r = await run(id, `echo box-after-resize-${i}`, 8000);
+    if (r.block?.command !== `echo box-after-resize-${i}` || r.block?.exitCode !== 0) boxed.push(`${i}: ${r.block?.state} ${r.block?.exitCode}`);
+  }
+  check(`${profile}: box text right after a resize runs exactly`, boxed.length === 0, boxed.join("; "));
+  await shut(id);
+}
+
+/** e. 200 characters typed just as the prompt appears. */
+async function typingAtStart(profile) {
+  const lost = [];
+  for (let run = 0; run < 4; run++) {
+    const { id } = await request("create", { profileId: profile, cwd: project, cols: 250, rows: 30, mode: "plain" });
+    await attach(id);
+    await atPrompt(id, 30000);
+    // What a window does when the pane takes its real size.
+    send("resize", id, 240, 28);
+    const typed = "abcdefghij".repeat(20);
+    for (const c of typed) {
+      send("write", id, c);
+      await sleep(20);
+    }
+    await sleep(1500);
+    const screen = (await attach(id)).screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\r|\n/g, "");
+    if (!screen.includes(`$ ${typed}`)) lost.push(`run ${run}: ${JSON.stringify((/\$ ([a-j]*)/.exec(screen)?.[1] ?? "").slice(0, 12))}`);
+    await shut(id);
+  }
+  check(`${profile}: 200 characters typed at the first prompt are all echoed`, lost.length === 0, lost.join("; "));
+}
+
+/** Review: a line recalled while a command ran must not join the box text. */
+async function recalledLine() {
+  for (const [profile, wait] of [["gitbash", "sleep 2"], ["cmd", "ping -n 3 127.0.0.1 >nul"], ["powershell", "ping -n 3 127.0.0.1"]]) {
+    const id = await open(profile);
+    await run(id, "echo recalled-one");
+    await request("submit", id, wait);
+    await sleep(700);
+    send("write", id, "\x1b[A");
+    await atPrompt(id, 15000);
+    await sleep(300);
+    const r = await run(id, "echo szp-exact");
+    const out = r.screen.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "\n");
+    check(`${profile}: Up pressed during a command does not change what the box runs`, r.block?.command === "echo szp-exact" && /(^|\n)szp-exact\r?(\n|$)/.test(out), `${JSON.stringify(r.block?.command)} ${r.block?.state}`);
+    await shut(id);
+  }
+}
+
+/** Review: a command bash keeps out of its history is not given the previous one's text. */
+async function unrecorded() {
+  const id = await open("gitbash");
+  await run(id, "HISTCONTROL=ignoreboth");
+  await run(id, "echo recorded-one");
+  const typed = async (line) => {
+    const before = (await attach(id)).blocks.length;
+    send("write", id, `${line}\r`);
+    await sleep(200);
+    await atPrompt(id, 8000);
+    await sleep(150);
+    const snap = await attach(id);
+    return snap.blocks.length > before ? snap.blocks.at(-1) : undefined;
+  };
+  const hidden = await typed(" echo not-recorded");
+  check("gitbash: a command left out of history is named from the screen", hidden?.command === "echo not-recorded" && hidden?.state === "ok", `${JSON.stringify(hidden?.command)} ${hidden?.state}`);
+  const next = await typed("echo recorded-two");
+  check("gitbash: the next one is recorded as usual", next?.command === "echo recorded-two", JSON.stringify(next?.command));
+  await shut(id);
+}
+
+const FAULTS = {
+  f: async () => {
+    await recalledLine();
+    await unrecorded();
+  },
+  a: async () => {
+    await interruptAtStart("powershell");
+    await interruptAtStart("gitbash");
+  },
+  b: replacedPrompt,
+  c: cmdFolders,
+  d: async () => {
+    await resizeDuringOutput("powershell");
+    await resizeDuringOutput("gitbash");
+    await outputAfterResizes();
+  },
+  e: async () => {
+    await keysAfterResize("gitbash");
+    await keysAfterResize("powershell");
+    await typingAtStart("gitbash");
+  },
+};
+
 app.whenReady().then(async () => {
   const before = historyStamp();
   host = utilityProcess.fork(path.join(desktop, "dist", "host.cjs"), [], {
@@ -304,10 +612,12 @@ app.whenReady().then(async () => {
     console.log("profiles:", profiles.map((p) => p.id).join(", "));
     const wsl = profiles.find((p) => p.kind === "wsl");
     const only = (process.env.SZP_ONLY ?? ["powershell", "cmd", "gitbash", ...(wsl ? [wsl.id] : [])].join(",")).split(",");
-    for (const profile of only) {
+    for (const profile of only.filter(Boolean)) {
       if (!profiles.some((p) => p.id === profile)) check(`${profile}: available`, false);
       else await scenario(profile);
     }
+    const faults = (process.env.SZP_CASES ?? "a,b,c,d,e,f").split(",");
+    for (const name of faults.filter((n) => FAULTS[n])) await FAULTS[name]();
     check("the user's PowerShell history file is unchanged", historyStamp() === before);
     console.log(`memory of the host: ${JSON.stringify(app.getAppMetrics().filter((m) => m.type === "Utility").map((m) => [m.name, Math.round(m.memory.peakWorkingSetSize / 1024)]))} MB peak`);
   } catch (error) {

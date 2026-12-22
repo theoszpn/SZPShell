@@ -15,6 +15,7 @@ await build({
     { in: "src/main.ts", out: "main" },
     { in: "src/preload.ts", out: "preload" },
     { in: "src/host/index.ts", out: "host" },
+    { in: "src/folders/worker.ts", out: "folderWorker" },
   ],
   bundle: true,
   platform: "node",

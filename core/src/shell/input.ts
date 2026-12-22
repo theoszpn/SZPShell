@@ -17,7 +17,8 @@ export interface ShellInput {
   box: boolean;
   /** The program asked for bracketed paste. */
   bracketedPaste: boolean;
-  /** Keys were typed at this prompt: the line may not be empty. */
+  /** Keys were typed at this prompt. The line is cleared whatever this says: keys typed while a
+   * command ran (Up, for one) reach the next prompt unseen. */
   dirty: boolean;
 }
 
@@ -36,8 +37,8 @@ export function planSubmit(raw: string, shell: ShellInput): SubmitPlan | null {
     return text ? { method: "pipe", text, keys: PS_RUN_CHORD } : { method: "typed", before: "", lines: [""] };
   }
   if (shell.family === "bash") {
-    // Ctrl+E, Ctrl+U: what was typed directly must not join the box text.
-    const clear = shell.dirty ? "\x05\x15" : "";
+    // Ctrl+E, Ctrl+U, always: nothing already on the line may join the box text.
+    const clear = "\x05\x15";
     if (!text) return { method: "typed", before: clear, lines: [""] };
     if (shell.bracketedPaste) return { method: "paste", keys: `${clear}\x1b[200~${text}\x1b[201~\r` };
     // Typed, a tab would ask for completion instead of being written.
@@ -45,7 +46,7 @@ export function planSubmit(raw: string, shell: ShellInput): SubmitPlan | null {
     return { method: "typed", before: clear, lines: [text.replace(/\n/g, "\r")] };
   }
   // cmd clears its line with Escape and has no multi-line input.
-  return { method: "typed", before: shell.dirty ? "\x1b" : "", lines: text.replace(/\t/g, " ").split("\n") };
+  return { method: "typed", before: "\x1b", lines: text.replace(/\t/g, " ").split("\n") };
 }
 
 /**

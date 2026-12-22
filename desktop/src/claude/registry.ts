@@ -9,6 +9,8 @@ export interface SessionRecord {
   tracked: Tracked;
   /** Commit that was HEAD when the session started, "empty" for a repository without one. */
   startHead: string | null;
+  /** What was already not committed then: not counted as the session's changes. */
+  startDirty?: Record<string, string>;
 }
 
 export interface RegistryOutput {
@@ -21,7 +23,7 @@ export interface RegistryOutput {
   discovered(session: ClaudeSession): void;
 }
 
-const STATES: ClaudeState[] = ["needs-you", "working", "waiting-limit", "done", "error", "ended"];
+const STATES: ClaudeState[] = ["starting", "needs-you", "working", "waiting-limit", "done", "error", "ended"];
 const SAVE_DELAY_MS = 500;
 const MAX_REMEMBERED = 500;
 
@@ -31,6 +33,7 @@ function stored(record: SessionRecord): unknown {
   const short = (text: string) => masked(text).slice(0, 300);
   return {
     startHead: record.startHead,
+    startDirty: record.startDirty,
     session: {
       ...s,
       pending: [],
@@ -47,13 +50,14 @@ function stored(record: SessionRecord): unknown {
 }
 
 function restored(value: unknown): SessionRecord | null {
-  const item = value as { startHead?: unknown; session?: Partial<ClaudeSession> } | null;
+  const item = value as { startHead?: unknown; startDirty?: unknown; session?: Partial<ClaudeSession> } | null;
   const s = item?.session;
   if (!s || !isSessionId(s.id) || typeof s.folder !== "string" || typeof s.startedAt !== "number") return null;
   const base = newSession(s.id, s.folder, s.startedAt);
   if (!s.state || !STATES.includes(s.state.value)) return null;
   const session = { ...base.session, ...s, pending: [], subagents: Array.isArray(s.subagents) ? s.subagents : [], source: "connected" as const };
-  return { tracked: { ...base, session }, startHead: typeof item.startHead === "string" ? item.startHead : null };
+  const dirty = typeof item.startDirty === "object" && item.startDirty !== null ? (item.startDirty as Record<string, string>) : undefined;
+  return { tracked: { ...base, session }, startHead: typeof item.startHead === "string" ? item.startHead : null, ...(dirty ? { startDirty: dirty } : {}) };
 }
 
 export class Registry {
@@ -97,18 +101,19 @@ export class Registry {
   }
 
   /** A session SZPShell is about to start: its card exists before the first event. */
-  register(id: string, folder: string, patch: Partial<ClaudeSession>, startHead: string | null): void {
+  register(id: string, folder: string, patch: Partial<ClaudeSession>, start: { head: string; dirty: Record<string, string> } | null): void {
     const tracked = newSession(id, folder, this.now());
     Object.assign(tracked.session, patch);
-    const record = { tracked, startHead };
+    const record: SessionRecord = { tracked, startHead: start?.head ?? null, ...(start ? { startDirty: start.dirty } : {}) };
     this.records.set(id, record);
     this.changed(record);
   }
 
-  setStartHead(id: string, head: string | null): void {
+  setStart(id: string, start: { head: string; dirty: Record<string, string> } | null): void {
     const record = this.records.get(id);
-    if (!record) return;
-    record.startHead = head;
+    if (!record || !start) return;
+    record.startHead = start.head;
+    record.startDirty = start.dirty;
     this.save();
   }
 
@@ -170,10 +175,16 @@ export class Registry {
     return id;
   }
 
-  answered(id: string, requestId: string, allowed: boolean): void {
+  /**
+   * The card's answer reached a hook that was still waiting. `late`: keys were typed in the
+   * terminal since the question, so the dialog there may have been answered first.
+   */
+  answered(id: string, requestId: string, allowed: boolean, late = false): void {
     const record = this.records.get(id);
     const applied = record && answerFromCard(record.tracked, requestId, allowed, this.now());
-    if (record && applied) this.apply(record, applied);
+    if (!record || !applied) return;
+    if (late) for (const event of applied.events) if (event.details.by === "card") event.details.by = "card-late";
+    this.apply(record, applied);
   }
 
   lose(requestId: string): void {

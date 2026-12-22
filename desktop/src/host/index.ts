@@ -9,10 +9,11 @@ import type { CreateTerminalOptions } from "@szpshell/core/api";
 import type { TerminalInfo } from "@szpshell/core/types";
 import type { CreateExtra, FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
 import { detectShells, type Shell } from "./profiles";
+import { SerialSession, serialPorts } from "./serial";
 import { Session, type SessionOwner } from "./session";
 
 const parent = process.parentPort;
-const sessions = new Map<string, Session>();
+const sessions = new Map<string, Session | SerialSession>();
 let config: HostConfig | null = null;
 let port: Electron.MessagePortMain | null = null;
 let shells: Promise<Shell[]> | null = null;
@@ -50,29 +51,24 @@ function isFolder(folder: string): boolean {
 }
 
 async function create(options: CreateTerminalOptions, extra: CreateExtra = {}): Promise<TerminalInfo> {
-  if (options.sshHostId !== undefined || options.serial !== undefined) throw new Error("not-available");
-  const shell: Shell | undefined = extra.program
-    ? { profile: { id: "claude", kind: "claude", label: "Claude Code" }, executable: extra.program.file }
-    : (await allShells()).find((s) => s.profile.id === options.profileId);
-  if (!shell) throw new Error("unknown-profile");
   const settings = current();
-  const cwd = [options.cwd, settings.startFolder, settings.home].find((f): f is string => !!f && isFolder(f)) ?? settings.home;
   const id = extra.id ?? `t-${randomUUID()}`;
-  const session = new Session(
-    {
-      id,
-      shell,
-      cwd,
-      cols: options.cols,
-      rows: options.rows,
-      mode: options.mode ?? settings.defaultMode,
-      paneId: options.paneId ?? null,
-      title: options.title ?? shell.profile.label,
-      pty: pty(),
-      extra,
-    },
-    owner,
-  );
+  const mode = options.mode ?? settings.defaultMode;
+  const paneId = options.paneId ?? null;
+  let session: Session | SerialSession;
+  if (options.serial) {
+    const title = options.title ?? options.serial.path;
+    session = new SerialSession({ id, serial: options.serial, cols: options.cols, rows: options.rows, mode, paneId, title }, owner);
+  } else {
+    const shell: Shell | undefined = extra.ssh
+      ? { profile: { id: "ssh", kind: "ssh", label: "SSH" }, executable: extra.ssh.file }
+      : extra.program
+        ? { profile: { id: "claude", kind: "claude", label: "Claude Code" }, executable: extra.program.file }
+        : (await allShells()).find((s) => s.profile.id === options.profileId);
+    if (!shell) throw new Error("unknown-profile");
+    const cwd = [options.cwd, settings.startFolder, settings.home].find((f): f is string => !!f && isFolder(f)) ?? settings.home;
+    session = new Session({ id, shell, cwd, cols: options.cols, rows: options.rows, mode, paneId, title: options.title ?? shell.profile.label, pty: pty(), extra }, owner);
+  }
   sessions.set(id, session);
   const info = session.info();
   owner.info(info);
@@ -103,6 +99,15 @@ const requests: { [K in keyof HostRequests]: (...args: HostRequests[K][0]) => Ho
   submit: async (id, text) => (await sessions.get(id)?.submit(text)) ?? { ok: false, reason: "unknown-terminal" },
   close,
   busy: () => [...sessions.values()].filter((s) => s.busy).length,
+  serialPorts: () => serialPorts(current().nativeDir),
+  serialRelease: (id, release) => {
+    const session = sessions.get(id);
+    return session instanceof SerialSession && session.release(release);
+  },
+  processes: async (id) => {
+    const session = sessions.get(id);
+    return session instanceof Session ? session.processes() : null;
+  },
 };
 
 async function shutdown(): Promise<void> {

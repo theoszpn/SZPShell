@@ -10,7 +10,7 @@ import { buildClaudeArgs, buildClaudeSettings, displayCommand } from "@szpshell/
 import { buildSummary } from "@szpshell/core/claude/summary.ts";
 import { sanitizePaste } from "@szpshell/core/shell/input";
 import { cleanEnv } from "@szpshell/core/shell/launch";
-import type { ClaudeEvent, ClaudeGitFacts, ClaudeLimits, ClaudeSession, NewSessionOptions, NightCheck, NightSummary, PastSession, Settings, TerminalInfo, Timed } from "@szpshell/core/types";
+import type { ClaudeEvent, ClaudeGitFacts, ClaudeLimits, ClaudeSession, ClaudeState, NewSessionOptions, NightCheck, NightSummary, PastSession, Settings, TerminalInfo, Timed } from "@szpshell/core/types";
 import type { Home } from "../home";
 import type { CreateExtra } from "../hostProtocol";
 import { Storage } from "../storage";
@@ -31,7 +31,7 @@ export interface BridgeDeps {
   saveSettings(patch: Partial<Settings>): Promise<unknown>;
   createTerminal(options: CreateTerminalOptions, extra: CreateExtra): Promise<TerminalInfo>;
   write(terminalId: string, data: string): void;
-  setClaudeSession(terminalId: string, sessionId: string): void;
+  setClaudeSession(terminalId: string, sessionId: string | null): void;
   emit: {
     session(session: ClaudeSession): void;
     event(event: ClaudeEvent): void;
@@ -48,6 +48,9 @@ interface Terminal {
 
 const OUTSIDE_EVERY_MS = 10_000;
 const STATUS_COMMAND_MS = 2000;
+const ENTER_AFTER_MS = 60;
+/** A night session in one of these is not over: the computer stays awake. */
+const AWAKE_STATES: ClaudeState[] = ["starting", "working", "needs-you", "waiting-limit"];
 const test = () => process.env.SZPSHELL_TEST === "1";
 
 export class ClaudeBridge {
@@ -65,6 +68,12 @@ export class ClaudeBridge {
   /** Outside sessions the user removed: `claude agents` would list them again. */
   private readonly dismissed = new Set<string>();
   private outsideAt = 0;
+  /** When the window last sent keys to a terminal. */
+  private readonly keys = new Map<string, number>();
+  /** Sessions whose program has said it started: past its own trust and login screens. */
+  private readonly begun = new Set<string>();
+  /** The Claude Code session shown in each terminal. */
+  private readonly shown = new Map<string, string>();
   private version: { installed: boolean; version: string | null } | null = null;
   private blocker: number | null = null;
   private awakeUsed = false;
@@ -78,12 +87,16 @@ export class ClaudeBridge {
     this.git_ = new Git(() => findGit(process.env), emptyFolderIn(deps.userData));
     this.past_ = new PastSessions(deps.home.claude);
     this.server = new BridgeServer(this.token, {
-      hook: (message, terminal, requestId) => this.registry.hook(message, this.known(terminal), requestId),
+      hook: (message, terminal, requestId) => {
+        if (message.hook_event_name === "SessionStart" && typeof message.session_id === "string") this.begun.add(message.session_id);
+        this.registry.hook(message, this.known(terminal), requestId);
+      },
       statusLine: (message, terminal) => this.statusLine(message, terminal),
       abandoned: (requestId) => this.registry.lose(requestId),
     });
     this.registry = new Registry(this.events, new Storage(this.events.folder), {
       session: (session) => {
+        this.show(session);
         deps.emit.session(session);
         this.watchAwake();
       },
@@ -109,8 +122,34 @@ export class ClaudeBridge {
   }
 
   private discovered(session: ClaudeSession): void {
-    if (session.terminalId) this.deps.setClaudeSession(session.terminalId, session.id);
-    void this.git_.head(session.folder).then((head) => this.registry.setStartHead(session.id, head));
+    void this.git_.start(session.folder).then((start) => this.registry.setStart(session.id, start));
+  }
+
+  /** A terminal knows which session is in it; a shell forgets it when that session is over. */
+  private show(session: ClaudeSession): void {
+    const id = session.terminalId;
+    const terminal = id ? this.terminals.get(id) : undefined;
+    if (!id || !terminal) return;
+    const over = session.state.value === "ended" || (session.state.value === "error" && terminal.state === "prompt");
+    if (over) this.unshow(id, session.id);
+    else if (this.shown.get(id) !== session.id) {
+      this.shown.set(id, session.id);
+      this.deps.setClaudeSession(id, session.id);
+    }
+  }
+
+  /** In a shell the pane is a shell again (paste works as usual); a `claude` terminal keeps its own. */
+  private unshow(terminalId: string, sessionId?: string): void {
+    const current = this.shown.get(terminalId);
+    if (current === undefined || (sessionId !== undefined && current !== sessionId) || this.terminals.get(terminalId)?.kind === "claude") return;
+    this.shown.delete(terminalId);
+    this.deps.setClaudeSession(terminalId, null);
+  }
+
+  /** Keys from the window: a dialog in that terminal may have been answered with them. */
+  keysTyped(terminalId: string, data: string): void {
+    // Focus and mouse reports are sent by the terminal itself, not typed.
+    if (data.replace(/\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g, "")) this.keys.set(terminalId, Date.now());
   }
 
   private sessionsIn(terminalId: string): ClaudeSession[] {
@@ -125,6 +164,8 @@ export class ClaudeBridge {
     // In a shell, the prompt coming back means the program typed there has ended.
     const shell = info.kind !== "claude" && (info.state === "exited" || (info.state === "prompt" && before !== undefined && before.state !== "starting"));
     if (!claude && !shell) return;
+    // At once: the next keys are the shell's.
+    if (shell) this.unshow(info.id);
     const ids = this.sessionsIn(info.id).map((s) => s.id);
     if (ids.length === 0) return;
     // SessionEnd may still be on its way.
@@ -139,6 +180,7 @@ export class ClaudeBridge {
 
   terminalClosed(id: string): void {
     this.terminals.delete(id);
+    this.shown.delete(id);
     if (!this.closing) for (const session of this.sessionsIn(id)) this.registry.gone(session.id, false);
   }
 
@@ -202,7 +244,7 @@ export class ClaudeBridge {
     // A copy is given its id in advance, so that its card exists before the first event.
     const copy = args.indexOf("--fork-session");
     if (copy >= 0) args.splice(copy + 1, 0, "--session-id", sessionId);
-    const head = await this.git_.head(options.folder);
+    const start = await this.git_.start(options.folder);
 
     this.terminals.set(terminalId, { kind: "claude", state: "starting", bracketedPaste: false });
     this.outside.delete(sessionId);
@@ -210,7 +252,7 @@ export class ClaudeBridge {
       sessionId,
       options.folder,
       { terminalId, night: options.night === true, name: options.name?.trim() || null, source: connected ? "connected" : "limited" },
-      head,
+      start,
     );
     let info: TerminalInfo;
     try {
@@ -302,7 +344,8 @@ export class ClaudeBridge {
 
   async git(sessionId: string): Promise<ClaudeGitFacts> {
     const session = this.session(sessionId);
-    const changes = session ? await this.git_.changes(session.folder, this.registry.get(sessionId)?.startHead ?? null) : null;
+    const record = this.registry.get(sessionId);
+    const changes = session ? await this.git_.changes(session.folder, record?.startHead ?? null, record?.startDirty) : null;
     return {
       available: changes !== null,
       files: changes?.files ?? [],
@@ -315,9 +358,12 @@ export class ClaudeBridge {
   // ── Actions: only ever from a user's click ────────────────────────────────
 
   answerPermission(sessionId: string, requestId: string, answer: PermissionAnswer): boolean {
-    const request = this.registry.get(sessionId)?.tracked.session.pending.find((p) => p.id === requestId);
-    if (!request?.answerable || !this.server.answer(requestId, answer)) return false;
-    this.registry.answered(sessionId, requestId, answer.behavior === "allow");
+    const session = this.registry.get(sessionId)?.tracked.session;
+    const request = session?.pending.find((p) => p.id === requestId);
+    // False once the request is closed or its hook is gone: nothing is then recorded.
+    if (!session || !request?.answerable || !this.server.answer(requestId, answer)) return false;
+    const typed = session.terminalId ? (this.keys.get(session.terminalId) ?? 0) : 0;
+    this.registry.answered(sessionId, requestId, answer.behavior === "allow", typed >= request.askedAt);
     return true;
   }
 
@@ -337,23 +383,30 @@ export class ClaudeBridge {
     return true;
   }
 
+  /**
+   * A dialog answers to Enter, so a prompt is only sent when the program has started, has finished
+   * its turn and asks nothing. Never while it starts (its trust or login screen), works or waits.
+   * Checked again before Enter, which is a write of its own. What remains: a dialog the program
+   * opens by itself after its turn, of which no hook tells.
+   */
+  private promptable(sessionId: string) {
+    const live = this.liveTerminal(sessionId);
+    // Without hooks SZPShell cannot know whether a dialog is open.
+    if (!live || live.session.source !== "connected" || !this.begun.has(sessionId)) return null;
+    return live.session.state.value === "done" && live.session.pending.length === 0 ? live : null;
+  }
+
   async sendPrompt(sessionId: string, text: string): Promise<boolean> {
-    // With a dialog open, Enter would answer it: a prompt must never approve anything. Without
-    // hooks SZPShell cannot know whether one is open.
-    const ready = () => {
-      const live = this.liveTerminal(sessionId);
-      return live && live.session.source === "connected" && live.session.pending.length === 0 ? live : null;
-    };
-    const live = ready();
+    const live = this.promptable(sessionId);
     const clean = sanitizePaste(text).replace(/\n+$/, "");
     if (!live || !clean.trim()) return false;
-    if (live.terminal.bracketedPaste) {
-      this.deps.write(live.id, `\x1b[200~${clean.replace(/\n/g, "\r")}\x1b[201~`);
-      // Apart, so that the program does not take Enter for a part of the paste.
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      if (!ready()) return false;
-      this.deps.write(live.id, "\r");
-    } else this.deps.write(live.id, `${clean.replace(/\n+/g, " ")}\r`);
+    const pasted = live.terminal.bracketedPaste ? `\x1b[200~${clean.replace(/\n/g, "\r")}\x1b[201~` : clean.replace(/\n+/g, " ");
+    this.deps.write(live.id, pasted);
+    // Apart, so that the program does not take Enter for a part of the paste.
+    await new Promise((resolve) => setTimeout(resolve, ENTER_AFTER_MS));
+    // False leaves the text in the program's input, for the user to look at.
+    if (!this.promptable(sessionId)) return false;
+    this.deps.write(live.id, "\r");
     return true;
   }
 
@@ -393,7 +446,7 @@ export class ClaudeBridge {
     return nightChecks(folder, mode, {
       onBattery: () => this.deps.power.onBattery(),
       keptAwake: () => this.blocker !== null,
-      gitClean: (f) => this.git_.clean(f),
+      gitPending: (f) => this.git_.pending(f),
       userSettings: () => this.past_.userSettings(),
       claudeJson: this.deps.home.claudeJson,
     });
@@ -415,7 +468,7 @@ export class ClaudeBridge {
   /** Lets the computer sleep again once no night session has been at work for a while. */
   private watchAwake(): void {
     if (this.blocker === null) return;
-    const working = this.registry.list().some((s) => s.night && (s.state.value === "working" || s.state.value === "waiting-limit"));
+    const working = this.registry.list().some((s) => s.night && AWAKE_STATES.includes(s.state.value));
     if (working) {
       this.awakeUsed = true;
       if (this.awakeTimer) clearTimeout(this.awakeTimer);
@@ -429,7 +482,7 @@ export class ClaudeBridge {
   nightSessions(): number {
     return this.registry
       .list()
-      .filter((s) => s.night && s.terminalId !== null && this.terminals.has(s.terminalId) && ["working", "waiting-limit", "needs-you"].includes(s.state.value)).length;
+      .filter((s) => s.night && s.terminalId !== null && this.terminals.has(s.terminalId) && AWAKE_STATES.includes(s.state.value)).length;
   }
 
   async summary(sessionId: string): Promise<NightSummary | null> {
@@ -438,7 +491,7 @@ export class ClaudeBridge {
     const session = record.tracked.session;
     const [events, changes, reports] = await Promise.all([
       this.events.read(sessionId, session.startedAt),
-      this.git_.changes(session.folder, record.startHead),
+      this.git_.changes(session.folder, record.startHead, record.startDirty),
       reportFiles(session.folder, session.startedAt),
     ]);
     return buildSummary(session, events, changes ?? { files: [], commits: [] }, reports, Date.now());

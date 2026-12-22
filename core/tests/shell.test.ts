@@ -91,11 +91,13 @@ describe("input", () => {
   it("plans a submit per shell", () => {
     expect(planSubmit("a\nb", { ...shell, family: "powershell", box: true })).toEqual({ method: "pipe", text: "a\nb", keys: "\x1b[24;6~" });
     expect(planSubmit("a", { ...shell, family: "powershell" })).toBeNull();
-    expect(planSubmit("a\n", shell)).toEqual({ method: "paste", keys: "\x1b[200~a\x1b[201~\r" });
+    expect(planSubmit("a\n", shell)).toEqual({ method: "paste", keys: "\x05\x15\x1b[200~a\x1b[201~\r" });
     expect(planSubmit("a", { ...shell, dirty: true })).toEqual({ method: "paste", keys: "\x05\x15\x1b[200~a\x1b[201~\r" });
-    expect(planSubmit("a\nb", { ...shell, bracketedPaste: false })).toEqual({ method: "typed", before: "", lines: ["a\rb"] });
+    // The line is cleared even when nothing is known to be on it: a key pressed during a command
+    // (Up) reaches the next prompt unseen.
+    expect(planSubmit("a\nb", { ...shell, bracketedPaste: false })).toEqual({ method: "typed", before: "\x05\x15", lines: ["a\rb"] });
     expect(planSubmit("a\tb", { ...shell, bracketedPaste: false })).toBeNull();
-    expect(planSubmit("a\nb\tc", { ...shell, family: "cmd" })).toEqual({ method: "typed", before: "", lines: ["a", "b c"] });
+    expect(planSubmit("a\nb\tc", { ...shell, family: "cmd" })).toEqual({ method: "typed", before: "\x1b", lines: ["a", "b c"] });
   });
   it("never runs a paste by itself at a prompt", () => {
     expect(pasteKeys("a\nb\n", { bracketedPaste: false, atPrompt: true })).toBe("a b");

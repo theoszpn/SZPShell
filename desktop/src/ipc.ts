@@ -4,10 +4,18 @@ import type { AppInfo } from "@szpshell/core/api";
 import { ORIGIN } from "./appProtocol";
 import { CHANNEL } from "./channels";
 import * as files from "./files";
+import type { Folders } from "./folders";
+import { createFolder, gitBranches, npmScripts } from "./folders/info";
+import { endCommandTree, endPortUser, portUser, probe } from "./projects/processes";
+import type { Projects } from "./projects/store";
+import * as own from "./system/files";
+import type { QuickShortcut } from "./system/quick";
+import { sshLaunch } from "./system/ssh";
 import { gitBranch } from "./gitHead";
 import type { ClaudeBridge } from "./claude/bridge";
 import type { Home } from "./home";
 import type { HostClient } from "./hostClient";
+import type { CreateExtra } from "./hostProtocol";
 import type { State } from "./state";
 import * as check from "./validate";
 
@@ -19,6 +27,9 @@ export interface IpcContext {
   /** Terminals that exist. */
   terminals: Set<string>;
   settingsChanged(): void;
+  folders: Folders;
+  projects: Projects;
+  quick: QuickShortcut;
   notify(title: string, body: string, target: { terminalId?: string; sessionId?: string }): void;
   setTitleBarTheme(dark: boolean): void;
 }
@@ -27,7 +38,8 @@ export interface IpcContext {
 const trusted = (event: IpcMainEvent | IpcMainInvokeEvent) => event.senderFrame?.url.startsWith(`${ORIGIN}/`) === true;
 
 export function registerIpc(context: IpcContext): void {
-  const { host, state, terminals, claude, home } = context;
+  const { host, state, terminals, claude, home, folders, projects } = context;
+  const userData = app.getPath("userData");
 
   const handle = (name: string, fn: (...args: unknown[]) => unknown) => {
     ipcMain.handle(`szp:${name}`, (event, ...args) => {
@@ -63,7 +75,15 @@ export function registerIpc(context: IpcContext): void {
   handle("terminals.profiles", () => host.request("profiles"));
   handle("terminals.create", async (options) => {
     const checked = check.createOptions(options);
-    const info = await host.request("create", checked, await claude.prepareShell(checked.profileId));
+    let extra: CreateExtra;
+    if (checked.sshHostId !== undefined) {
+      // The machine comes from our own stored list: the window only names it.
+      const machine = (await state.sshHosts()).find((h) => h.id === checked.sshHostId);
+      if (!machine) throw new Error("unknown-host");
+      extra = { ssh: sshLaunch(machine) };
+      checked.title ??= machine.name || machine.host;
+    } else extra = checked.serial ? {} : await claude.prepareShell(checked.profileId);
+    const info = await host.request("create", checked, extra);
     terminals.add(info.id);
     return info;
   });
@@ -84,8 +104,20 @@ export function registerIpc(context: IpcContext): void {
     if (closed) terminals.delete(id);
     return closed;
   });
-  onTerminal("write", (id, data) => host.send("write", id, check.input(data, "data")));
-  onTerminal("paste", (id, data) => host.send("paste", id, check.input(data, "text")));
+  onTerminal("write", (id, value) => {
+    const data = check.input(value, "data");
+    claude.keysTyped(id, data);
+    host.send("write", id, data);
+  });
+  onTerminal("paste", (id, value) => {
+    const data = check.input(value, "text");
+    claude.keysTyped(id, data);
+    host.send("paste", id, data);
+  });
+  handle("terminals.serialRelease", (value, release) => {
+    const id = known(value);
+    return id ? host.request("serialRelease", id, check.bool(release, "release")) : false;
+  });
   onTerminal("resize", (id, cols, rows) => host.send("resize", id, check.size(cols, "cols"), check.size(rows, "rows")));
   onTerminal("ack", (id, chars) => host.send("ack", id, check.integer(chars, "count", 0, 100_000_000)));
   onTerminal("setMode", (id, mode) => host.send("setMode", id, check.mode(mode)));
@@ -115,14 +147,22 @@ export function registerIpc(context: IpcContext): void {
     const stored = await state.stored();
     const events = await claude.stored();
     if (events.items > 0) stored.push({ kind: "claude-events", bytes: events.bytes, items: events.items });
+    const images = await own.imagesSize(userData);
+    if (images.items > 0) stored.push({ kind: "images", ...images });
     return stored;
   });
   handle("state.clear", async (value) => {
     const kind = check.storedKind(value);
     if (kind === "claude-events") return claude.deleteEvents(null);
+    if (kind === "images") return own.clearImages(userData);
     await state.clear(kind);
+    if (kind === "projects") projects.reset();
+    if (kind === "folders") folders.refresh();
     context.settingsChanged();
   });
+
+  handle("state.exportCommands", async () => own.exportCommands(await state.commands()));
+  handle("state.importCommands", () => own.importCommands());
 
   // ── Files ─────────────────────────────────────────────────────────────────
   handle("files.list", (value) => files.list(check.localPath(value)));
@@ -148,8 +188,48 @@ export function registerIpc(context: IpcContext): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
   on("files.visited", (value) => {
-    state.visited(check.localPath(value)).catch((error: unknown) => console.error(error));
+    state
+      .visited(check.localPath(value))
+      .then(() => folders.changed())
+      .catch((error: unknown) => console.error(error));
   });
+  handle("files.findFolders", (query, limit) => folders.find(check.text(query, "query", 200, 0), check.integer(limit, "limit", 0, 200)));
+  handle("files.createFolder", async (parent, name) => {
+    const made = await createFolder(check.driveFolder(parent), check.fileName(name));
+    if (made) folders.refresh();
+    return made;
+  });
+  handle("files.gitBranches", (value) => gitBranches(check.localPath(value)));
+  handle("files.npmScripts", (value) => npmScripts(check.localPath(value)));
+  handle("files.saveImage", (name, data) => {
+    check.text(name, "name", 1000, 0);
+    if (!(data instanceof ArrayBuffer || ArrayBuffer.isView(data)) || data.byteLength > own.MAX_IMAGE) return null;
+    const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice().buffer : data;
+    return own.saveImage(userData, bytes as ArrayBuffer);
+  });
+  handle("files.saveText", (name, value) => own.saveText(check.fileName(name), check.input(value, "text", 20_000_000)));
+
+  // ── Projects ──────────────────────────────────────────────────────────────
+  handle("projects.list", () => projects.list());
+  handle("projects.add", (value) => projects.add(check.driveFolder(value)));
+  handle("projects.refresh", (value) => projects.refresh(check.projectId(value)));
+  handle("projects.save", (value) => projects.save(check.project(value)));
+  handle("projects.remove", (value) => projects.remove(check.projectId(value)));
+  handle("projects.discover", async () => projects.discover(await folders.indexed()));
+  handle("projects.portUser", (value) => portUser(check.port(value)));
+  handle("projects.probe", (value) => probe(check.httpUrl(value)));
+  handle("projects.endTree", async (value) => {
+    const id = known(value);
+    const shell = id ? await host.request("processes", id) : null;
+    return shell ? endCommandTree(shell.pid, shell.attached) : false;
+  });
+  handle("projects.endPortUser", (port, pid) => {
+    // Never one of SZPShell's own processes.
+    const ours = [process.pid, ...app.getAppMetrics().map((m) => m.pid)];
+    return endPortUser(check.port(port), check.pid(pid), ours);
+  });
+
+  // ── Files, continued ──────────────────────────────────────────────────────
   handle("files.recentFolders", async (limit) => {
     const max = check.integer(limit, "limit", 0, 500);
     const pinned = new Set(state.settings.pinnedFolders.map((p) => p.toLowerCase()));
@@ -217,6 +297,8 @@ export function registerIpc(context: IpcContext): void {
   on("system.notify", (title, body, target) =>
     context.notify(check.text(title, "title", 200), check.text(body, "body", 1000, 0), check.notifyTarget(target)),
   );
+  handle("system.serialPorts", () => host.request("serialPorts"));
+  handle("system.setQuickTerminal", (enabled, chord) => context.quick.set(check.bool(enabled, "enabled"), check.text(chord, "chord", 40, 0)));
   handle("system.copy", (value) => clipboard.writeText(check.input(value, "text", 5_000_000)));
   handle("system.readClipboard", async () => (await clipboard.readText()).slice(0, check.MAX_INPUT));
   on("system.setTitleBarTheme", (dark) => context.setTitleBarTheme(check.bool(dark, "theme")));

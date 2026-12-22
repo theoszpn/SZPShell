@@ -137,8 +137,11 @@ async function scenarios() {
 
     same("sendPrompt accepted when idle", await claude("sendPrompt", run.id, "seconde demande été\nsur deux lignes"), true);
     check("sendPrompt arrives whole", !!(await until(() => run.facts()?.prompts === 2 && run.facts()?.ending === "done")), run.facts()?.prompts);
+    await stateIs(run.id, "done");
     same("sendPrompt again", await claude("sendPrompt", run.id, "troisième"), true);
     await until(() => run.facts()?.ending === "working", 10_000);
+    await until(async () => (await session(run.id))?.state.value === "working", 10_000);
+    same("sendPrompt: refused while it works", await claude("sendPrompt", run.id, "pendant"), false);
     same("stop sends Esc", await claude("stop", run.id), true);
     check("stop: the turn is interrupted", !!(await finished(run, "interrupted", 10_000)));
     check("stop: interrupt stored", !!(await until(async () => (await events(run.id)).some((e) => e.type === "interrupt"), 10_000)));
@@ -158,6 +161,14 @@ async function scenarios() {
     same("no action on an ended session", [await claude("sendPrompt", run.id, "x"), await claude("stop", run.id)], [false, false]);
     same("remove: an ended session goes, with its events", [await claude("remove", run.id), (await events(run.id)).length, (await claude("sessions")).some((s) => s.id === run.id)], [true, 0, false]);
     same("remove: an unknown one is refused", await claude("remove", run.id), false);
+
+    // A restored Claude pane: not a shell to create, a session to resume.
+    const asShell = await inPage(() => window.szpshell.terminals.create({ profileId: "claude", cols: 80, rows: 24 }).then(() => "created", (e) => String(e.message)));
+    check("a Claude pane is not created as a shell", asShell.includes("claude.start"), asShell);
+    const resumed = await claude("start", { folder: run.cwd, model: "haiku", effort: null, mode: "default", name: null, prompt: null, resumeId: run.id }, 100, 30, null);
+    same("resume: the same session, named on its terminal", resumed.claudeSessionId, run.id);
+    check("resume: it reports", !!(await until(async () => (await events(run.id)).some((e) => e.type === "session-start"), 15_000)));
+    await terminals("close", resumed.id, true);
     await terminals("close", run.terminal, true);
   }
 
@@ -267,6 +278,7 @@ async function scenarios() {
     const checks = await claude("nightChecks", run.cwd, "auto");
     console.log(`      ${checks.map((c) => `${c.id}=${c.state}`).join(" ")}`);
     same("night checks: all eight", checks.map((c) => c.id), ["power", "disk", "awake", "windows-update", "permission-mode", "auto-continue", "git-clean", "trusted"]);
+    same("night checks: the facts the interface reads", checks.map((c) => Object.keys(c.facts).sort().join()), ["plugged", "freeGb", "on", "paused,restartPending", "deniesQuestions,mode", "value", "changes,repository", "trusted"]);
     same("night checks: from the test home", [checks[2].state, checks[5].state, checks[7].state], ["warning", "ok", "ok"]);
     await end(run);
   }
@@ -316,6 +328,7 @@ async function scenarios() {
     same(`typed ${profile}: arguments unchanged plus --settings`, [ran.argv[0], ran.argv.slice(2)], ["--settings", ["travail demandé"]]);
     await claude("sendPrompt", id, "/exit");
     check(`typed ${profile}: ended`, !!(await stateIs(id, "ended", 20_000)) && !!(await prompt()));
+    check(`typed ${profile}: the shell forgets the session once it is over`, !!(await until(() => inPage((i) => window.__log.infos[i]?.claudeSessionId === null, info.id), 10_000)));
     same(`typed ${profile}: nothing is typed into the shell afterwards`, await claude("sendPrompt", id, "echo never"), false);
     // The exit code of the program reaches the block.
     await submit(ps ? "$env:FAKE_CLAUDE_SCENARIO='crash'" : "export FAKE_CLAUDE_SCENARIO=crash");

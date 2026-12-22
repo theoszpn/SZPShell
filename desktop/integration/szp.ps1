@@ -15,6 +15,8 @@ $Global:__szp = @{
   ReadLine = $null
   Fetch = $null
   Err = $null
+  Marked = $false
+  Inside = $false
 }
 # Settings file that connects a `claude` typed here to SZPShell, read once.
 $Global:__szp.Claude = $env:SZP_CLAUDE_SETTINGS
@@ -23,9 +25,9 @@ if ($env:SZP_NO_HISTORY) { try { Set-PSReadLineOption -HistorySaveStyle SaveNoth
 # Programs started from this shell must not learn the nonce: they could forge markers.
 Remove-Item Env:SZP_NONCE, Env:SZP_PIPE, Env:SZP_INTEGRATION, Env:SZP_NO_HISTORY, Env:SZP_CLAUDE_SETTINGS -ErrorAction Ignore
 
-function Global:prompt {
-  $ok = $?
-  $code = $global:LASTEXITCODE
+# What comes before a prompt: how the last command ended, the folder, the start of the prompt.
+$Global:__szp.Preamble = {
+  param($ok, $code)
   $s = $Global:__szp
   $e = [char]27
   $b = [char]7
@@ -55,15 +57,30 @@ function Global:prompt {
     $w = 'b64:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($loc.ProviderPath))
     $out += "$e]7717;$($s.Nonce);W;$w$b"
   }
-  $out += "$e]133;A;szp=$($s.Nonce)$b"
+  "$out$e]133;A;szp=$($s.Nonce)$b"
+}
+
+function Global:prompt {
+  $ok = $?
+  $code = $global:LASTEXITCODE
+  $s = $Global:__szp
+  # A prompt of the user's that calls an older copy of this one, which now calls it back.
+  if ($s.Inside) { return "PS> " }
+  $e = [char]27
+  $b = [char]7
+  $loc = $executionContext.SessionState.Path.CurrentLocation
+  $before = & $s.Preamble $ok $code
   # Give the wrapped prompt the same $? and $LASTEXITCODE the user's command left.
   $global:LASTEXITCODE = $code
   if (-not $ok) { Write-Error '' -ErrorAction Ignore }
   $p = ''
-  try { $p = & $s.Orig } catch { $p = "PS $($loc.Path)> " }
+  $s.Inside = $true
+  try { $p = & $s.Orig } catch { $p = "PS $($loc.Path)> " } finally { $s.Inside = $false }
   $global:LASTEXITCODE = $code
-  "$out$p$e]133;B;szp=$($s.Nonce)$b"
+  $s.Marked = $true
+  "$before$p$e]133;B;szp=$($s.Nonce)$b"
 }
+$Global:__szp.Hook = $function:prompt
 
 # `claude` typed by hand: the same program with every argument unchanged, plus SZPShell's settings
 # for that run. Only when Claude Code is installed and the user has no function or alias of his own.
@@ -90,8 +107,19 @@ if ($Global:__szp.Claude) {
 if (Get-Command PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore) {
   $Global:__szp.ReadLine = $function:PSConsoleHostReadLine
   function Global:PSConsoleHostReadLine {
-    $line = & $Global:__szp.ReadLine
+    $ok = $?
     $s = $Global:__szp
+    # The prompt just shown did not come through ours: it was replaced outright. The new one is
+    # wrapped, and the marks of this prompt are printed now.
+    if (-not $s.Marked) {
+      $s.Orig = $function:prompt
+      Set-Item -Path Function:\global:prompt -Value $s.Hook
+      [Console]::Write((& $s.Preamble $ok $global:LASTEXITCODE) + "$([char]27)]133;B;szp=$($s.Nonce)$([char]7)")
+    }
+    $s.Marked = $false
+    # PSReadLine reads $? itself, to colour its prompt.
+    if (-not $ok) { Write-Error '' -ErrorAction Ignore }
+    $line = & $s.ReadLine
     $s.Err = if ($Error.Count -gt 0) { $Error[0] } else { $null }
     $e = [char]27
     $b = [char]7

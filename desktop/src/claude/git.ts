@@ -1,6 +1,9 @@
 // Read-only facts from git about a session's folder. Git is started from an empty folder of our own,
-// pointed at the project with -C, with what a repository could use to run programs switched off.
-import { mkdir } from "node:fs/promises";
+// pointed at the project with -C, with what a repository could use to run programs switched off:
+// hooks, the file monitor, log signature checks, external diff and textconv, and every content
+// filter the configuration defines (each is overridden by its name). Submodules are not entered:
+// their own configuration would not be covered.
+import { lstat, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { ClaudeCommit, ClaudeFileChange } from "@szpshell/core/types";
 import { run } from "./run";
@@ -13,6 +16,14 @@ const MAX_FILES = 2000;
 export interface Changes {
   files: ClaudeFileChange[];
   commits: ClaudeCommit[];
+}
+
+/** What was already not committed when a session started: path to what the file looked like. */
+export type DirtyFiles = Record<string, string>;
+
+export interface Start {
+  head: string;
+  dirty: DirtyFiles;
 }
 
 export function parseStatus(output: string): Array<{ code: string; path: string }> {
@@ -64,20 +75,43 @@ export class Git {
     private readonly emptyFolder: string,
   ) {}
 
-  private async call(folder: string, args: string[]): Promise<{ code: number; stdout: string } | null> {
+  private async spawn(folder: string, config: string[], args: string[]): Promise<{ code: number; stdout: string } | null> {
     const git = this.executable();
     // A network folder can be slow or hand the Windows login to a server: left alone.
     if (!git || !/^[A-Za-z]:[\\/]/.test(folder)) return null;
     await mkdir(this.emptyFolder, { recursive: true });
     const env: Record<string, string | undefined> = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };
     for (const key of Object.keys(env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|EXTERNAL_DIFF|CONFIG_PARAMETERS)$/i.test(key)) delete env[key];
-    const safe = ["-C", folder, "-c", "core.fsmonitor=false", "-c", "core.excludesFile=", "-c", "core.hooksPath=NUL", "-c", "core.quotePath=false"];
+    const fixed = ["core.fsmonitor=false", "core.excludesFile=", "core.hooksPath=NUL", "core.quotePath=false", "core.attributesFile=NUL", "log.showSignature=false"];
+    const safe = ["--no-optional-locks", "-C", folder, ...[...fixed, ...config].flatMap((c) => ["-c", c])];
     return run(git, [...safe, ...args], { cwd: this.emptyFolder, env, timeoutMs: 5000 });
+  }
+
+  /**
+   * Overrides for every filter the configuration names, so that comparing files runs nothing.
+   * Reading the configuration runs nothing itself. Null when a name cannot be overridden.
+   */
+  private async filters(folder: string): Promise<string[] | null> {
+    const result = await this.spawn(folder, [], ["config", "-z", "--name-only", "--get-regexp", "^filter\\..*\\.(clean|smudge|process|required)$"]);
+    // 1: nothing matches.
+    if (!result || (result.code !== 0 && result.code !== 1)) return null;
+    const names = new Set(result.stdout.split("\0").flatMap((key) => (key ? [key.slice("filter.".length, key.lastIndexOf("."))] : [])));
+    if ([...names].some((name) => name.includes("=") || name.includes("\n"))) return null;
+    return [...names].flatMap((name) => [`filter.${name}.clean=`, `filter.${name}.smudge=`, `filter.${name}.process=`, `filter.${name}.required=false`]);
+  }
+
+  private async call(folder: string, args: string[]): Promise<{ code: number; stdout: string } | null> {
+    const filters = await this.filters(folder);
+    return filters === null ? null : this.spawn(folder, filters, args);
   }
 
   private async output(folder: string, args: string[]): Promise<string | null> {
     const result = await this.call(folder, args);
     return result && result.code === 0 ? result.stdout : null;
+  }
+
+  private status(folder: string): Promise<string | null> {
+    return this.output(folder, ["status", "--porcelain=v1", "-z", "-uall", "--no-renames", "--ignore-submodules=all"]);
   }
 
   /** The current commit, "empty" for a repository without one, null outside a repository. */
@@ -87,31 +121,68 @@ export class Git {
     return hash && HASH.test(hash) ? hash : "empty";
   }
 
-  /** True with nothing to commit, null when git cannot say. */
-  async clean(folder: string): Promise<boolean | null> {
-    const status = await this.output(folder, ["status", "--porcelain=v1", "-z"]);
-    return status === null ? null : status === "";
+  /** The repository's root, to read the files status names. */
+  private async root(folder: string): Promise<{ top: string; prefix: string } | null> {
+    const text = await this.output(folder, ["rev-parse", "--show-toplevel", "--show-prefix"]);
+    const [top, prefix = ""] = text?.split("\n") ?? [];
+    return top ? { top, prefix: prefix.trim() } : null;
   }
 
-  /** What changed since `start`, paths relative to the repository's root. */
-  async changes(folder: string, start: string | null): Promise<Changes | null> {
+  /** What a file looked like: its status, size and time. Enough to tell it was not touched again. */
+  private async marks(top: string, entries: Array<{ code: string; path: string }>): Promise<DirtyFiles> {
+    const out: DirtyFiles = {};
+    await Promise.all(
+      entries.slice(0, MAX_FILES).map(async (entry) => {
+        const info = await lstat(path.join(top, entry.path)).catch(() => null);
+        out[entry.path] = `${entry.code}:${info ? `${info.size}:${Math.round(info.mtimeMs)}` : "gone"}`;
+      }),
+    );
+    return out;
+  }
+
+  /** Where a session starts from: the commit, and what is already not committed. */
+  async start(folder: string): Promise<Start | null> {
+    const head = await this.head(folder);
+    if (head === null) return null;
+    const [root, status] = await Promise.all([this.root(folder), this.status(folder)]);
+    return { head, dirty: root && status !== null ? await this.marks(root.top, parseStatus(status)) : {} };
+  }
+
+  /** Whether this is a repository and how many files are not committed; null when git cannot say. */
+  async pending(folder: string): Promise<{ repository: boolean | null; changes: number | null }> {
+    const answer = await this.call(folder, ["rev-parse", "--is-inside-work-tree"]);
+    if (!answer) return { repository: null, changes: null };
+    // 128: not a repository.
+    if (answer.code !== 0 || answer.stdout.trim() !== "true") return { repository: false, changes: null };
+    const status = await this.status(folder);
+    return { repository: true, changes: status === null ? null : parseStatus(status).length };
+  }
+
+  /** What changed since `start`, paths relative to the session's folder. */
+  async changes(folder: string, start: string | null, dirty: DirtyFiles = {}): Promise<Changes | null> {
     const now = await this.head(folder);
     if (now === null) return null;
     // Without a remembered start only what is not committed can be told.
     const base = start === "empty" ? EMPTY_TREE : start && HASH.test(start) ? start : now === "empty" ? EMPTY_TREE : now;
-    const diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "-z"];
-    const [status, names, numbers] = await Promise.all([
-      this.output(folder, ["status", "--porcelain=v1", "-z", "-uall"]),
+    const diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=all", "-z"];
+    const [status, names, numbers, root] = await Promise.all([
+      this.status(folder),
       this.output(folder, [...diff, "--name-status", base, "--"]),
       this.output(folder, [...diff, "--numstat", base, "--"]),
+      this.root(folder),
     ]);
-    if (status === null) return null;
+    if (status === null || !root) return null;
     let commits: ClaudeCommit[] = [];
     if (now !== "empty" && base !== now) {
       const range = base === EMPTY_TREE ? "HEAD" : `${base}..HEAD`;
       commits = parseLog((await this.output(folder, ["log", "-n", "200", "--format=%H%x00%s%x00%ct%x00", range, "--"])) ?? "");
     }
-    return { files: parseChanges(names ?? "", numbers ?? "", status), commits };
+    const current = await this.marks(root.top, parseStatus(status));
+    const files = parseChanges(names ?? "", numbers ?? "", status)
+      // Exactly as it was when the session started: not the session's doing.
+      .filter((file) => dirty[file.path] === undefined || dirty[file.path] !== current[file.path])
+      .map((file) => ({ ...file, path: root.prefix ? path.posix.relative(root.prefix, file.path) : file.path }));
+    return { files, commits };
   }
 }
 

@@ -54,6 +54,12 @@ export class BlockTracker {
   private interruptedAt = Number.NEGATIVE_INFINITY;
   private sequence = 0;
   private sawMark = false;
+  /** Output started and no prompt mark came since. */
+  private unprompted = false;
+  /** A line was entered since that output started. */
+  private enteredSince = false;
+  /** The shell's prompt marks stopped: the terminal stays plain until one comes back. */
+  private lost = false;
 
   constructor(private readonly options: TrackerOptions) {
     this.cwd = options.startCwd ?? null;
@@ -103,6 +109,7 @@ export class BlockTracker {
         if (this.open) this.close(null, line, now);
         break;
       case "prompt-end":
+        this.unprompted = this.enteredSince = this.lost = false;
         this.state = "prompt";
         this.promptLine = line;
         this.runningSince = null;
@@ -129,6 +136,7 @@ export class BlockTracker {
 
   private seen(mark: Mark): void {
     this.sawMark = true;
+    if (this.lost) return;
     if (this.options.kind === "cmd") this.integration = "basic";
     else if (familyOf(this.options.kind) === "bash") this.integration = "full";
     else if (mark.type === "capability" || mark.type === "command-text" || mark.type === "output-start") this.integration = "full";
@@ -142,6 +150,12 @@ export class BlockTracker {
   }
 
   private outputStart(line: number, now: number): void {
+    if (this.lost) return;
+    // The shell took a new line without having shown a prompt we know of: something replaced the
+    // prompt hook. (Several lines handed over at once also repeat this mark, without a new Enter.)
+    if (this.unprompted && this.enteredSince && !this.sent?.includes("\n")) return this.loseMarks(line, now);
+    this.unprompted = true;
+    this.enteredSince = false;
     this.state = "running";
     this.runningSince ??= now;
     if (this.open) {
@@ -152,9 +166,19 @@ export class BlockTracker {
       }
       return;
     }
-    const command = this.sent ?? this.reported ?? "";
-    // An empty line was entered: nothing to show.
-    if (command.trim()) this.start(command, line, now);
+    const command = this.sent ?? this.reported;
+    // An empty line was entered: nothing to show. bash sends no text at all for a command it did
+    // not record: there is a block, named later from the screen.
+    if (command === null ? familyOf(this.options.kind) === "bash" : command.trim()) this.start(command ?? "", line, now);
+  }
+
+  private loseMarks(line: number, now: number): void {
+    this.close(null, line, now);
+    this.lost = true;
+    this.integration = "none";
+    this.state = "running";
+    this.runningSince = null;
+    this.sent = this.reported = null;
   }
 
   private start(command: string, outputLine: number, now: number): void {
@@ -171,8 +195,7 @@ export class BlockTracker {
       outputLine,
       endLine: null,
     };
-    this.lastCommand = command;
-    this.interruptedAt = Number.NEGATIVE_INFINITY;
+    if (command) this.lastCommand = command;
     this.blocks.push(this.open);
     if (this.blocks.length > MAX_BLOCKS) this.blocks.shift();
   }
@@ -202,6 +225,7 @@ export class BlockTracker {
   /** The input box handed `text` to the shell. */
   submitted(text: string, now: number): void {
     this.sent = text;
+    this.interruptedAt = Number.NEGATIVE_INFINITY;
     this.state = "running";
     this.runningSince = now;
     this.dirty = false;
@@ -229,13 +253,18 @@ export class BlockTracker {
     const keys = data.replace(REPORTS, "");
     if (!keys) return;
     if (keys.includes("\x03")) this.interruptedAt = now;
-    if (this.state !== "prompt") return;
     const enter = keys.search(/[\r\n]/);
+    if (this.state !== "prompt") {
+      if (enter >= 0 && this.unprompted) this.enteredSince = true;
+      return;
+    }
     if (enter < 0) {
       this.dirty = true;
       return;
     }
     const had = this.dirty || enter > 0;
+    // A Ctrl+C before this Enter concerned the line being typed, not the command now starting.
+    if (!keys.slice(enter).includes("\x03")) this.interruptedAt = Number.NEGATIVE_INFINITY;
     this.state = "running";
     this.runningSince = now;
     this.dirty = false;

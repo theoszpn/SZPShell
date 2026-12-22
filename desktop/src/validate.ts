@@ -3,11 +3,17 @@
 import path from "node:path";
 import type { CreateTerminalOptions, PermissionAnswer } from "@szpshell/core/api";
 import { DEFAULT_SETTINGS } from "@szpshell/core/settings";
+import { looksSecret } from "@szpshell/core/shell/secrets";
+import { validSshHost, validSshUser } from "@szpshell/core/shell/ssh";
 import type {
   NewSessionOptions,
   PaneItem,
+  Project,
+  ProjectAction,
+  ProjectGroup,
   SavedCommand,
   SavedPrompt,
+  SerialOptions,
   SessionSnapshot,
   Settings,
   SplitNode,
@@ -84,14 +90,29 @@ export const profileId = (value: unknown) => text(value, "profile id", 100);
 
 export function createOptions(value: unknown): CreateTerminalOptions {
   const o = object(value, "options");
+  // A Claude Code pane is restored with claude.start and `resumeId`: it is not a shell.
+  if (o.profileId === "claude") throw new InvalidArgument("claude-terminals-are-started-with-claude.start");
   const out: CreateTerminalOptions = { profileId: profileId(o.profileId), cols: size(o.cols, "cols"), rows: size(o.rows, "rows") };
   if (o.cwd !== undefined) out.cwd = nullable(o.cwd, (v) => localPath(v, "cwd"));
   if (o.mode !== undefined) out.mode = mode(o.mode);
   if (o.paneId !== undefined) out.paneId = nullable(o.paneId, (v) => text(v, "pane id", 100));
   if (o.title !== undefined) out.title = nullable(o.title, (v) => text(v, "title", 200));
   if (o.sshHostId !== undefined) out.sshHostId = text(o.sshHostId, "host id", 100);
-  if (o.serial !== undefined) fail("serial options (not available)");
+  if (o.serial !== undefined) out.serial = serialOptions(o.serial);
+  if ((out.profileId === "serial") !== (out.serial !== undefined) || (out.profileId === "ssh") !== (out.sshHostId !== undefined)) fail("options");
   return out;
+}
+
+export function serialOptions(value: unknown): SerialOptions {
+  const o = object(value, "serial options");
+  return {
+    // Only a COM port: never a path that Windows would open as a file or a pipe.
+    path: typeof o.path === "string" && /^COM[1-9]\d{0,2}$/.test(o.path) ? o.path : fail("port"),
+    baudRate: integer(o.baudRate, "speed", 50, 4_000_000),
+    lineEnding: oneOf(o.lineEnding, "line ending", ["none", "lf", "cr", "crlf"]),
+    timestamps: bool(o.timestamps, "timestamps"),
+    reconnect: bool(o.reconnect, "reconnect"),
+  };
 }
 
 export function httpUrl(value: unknown): string {
@@ -253,7 +274,8 @@ function paneItem(value: unknown): PaneItem {
     }),
     title: optional(o.title, "title"),
     claudeSessionId: optional(o.claudeSessionId, "session id"),
-    lastCommand: optional(o.lastCommand, "command", 20_000),
+    // A layout is written to disk: a command that carries a secret is not kept.
+    lastCommand: ((c) => (c && looksSecret(c) ? null : c))(optional(o.lastCommand, "command", 20_000)),
     mode: nullable(o.mode, mode),
   };
 }
@@ -351,13 +373,13 @@ export const savedPrompts = (value: unknown): SavedPrompt[] =>
 export const sshHosts = (value: unknown): SshHost[] =>
   list(value, "hosts", 500, (item) => {
     const o = object(item, "host");
-    // A name starting with "-" would be read by ssh.exe as an option.
-    const word = (v: unknown, what: string) => (/^[^-\s][^\s]*$/.test(text(v, what, 255)) ? (v as string) : fail(what));
+    // Strict: nothing in a name may be read by ssh.exe as an option or by a shell as a command.
+    const word = (v: unknown, what: string, valid: (s: string) => boolean) => (valid(text(v, what, 255)) ? (v as string) : fail(what));
     return {
       id: id(o.id),
       name: text(o.name, "name", 200),
-      host: word(o.host, "host"),
-      user: word(o.user, "user"),
+      host: word(o.host, "host", validSshHost),
+      user: word(o.user, "user", validSshUser),
       port: integer(o.port, "port", 1, 65535),
       keyFile: nullable(o.keyFile, (v) => localPath(v, "key file")),
       integration: bool(o.integration, "integration"),
@@ -366,3 +388,81 @@ export const sshHosts = (value: unknown): SshHost[] =>
 
 const STORED: readonly StoredDataInfo["kind"][] = ["settings", "history", "claude-events", "commands", "projects", "folders", "images", "workspaces"];
 export const storedKind = (value: unknown) => oneOf(value, "kind", STORED);
+
+// ── Projects and folders ────────────────────────────────────────────────────
+
+/** A command line as shown and inserted: one line, no control characters. */
+const commandLine = (value: unknown) => {
+  const line = text(value, "command", 4000);
+  return /[\u0000-\u001f\u007f-\u009f]/.test(line) ? fail("command") : line;
+};
+
+/** A folder inside the project, "" for its root. */
+function relativeFolder(value: unknown): string {
+  const folder = text(value, "folder", 500, 0);
+  return /^[\\/]|:|(^|[\\/])\.\.([\\/]|$)/.test(folder) || folder.includes("\n") ? fail("folder") : folder;
+}
+
+function projectAction(value: unknown): ProjectAction {
+  const o = object(value, "action");
+  const reason = object(o.reason, "reason");
+  return {
+    id: id(o.id),
+    label: text(o.label, "label", 200, 0),
+    command: commandLine(o.command),
+    role: oneOf(o.role, "role", ["start", "test", "build", "install", "other"]),
+    cwd: relativeFolder(o.cwd),
+    reason: { key: text(reason.key, "reason", 100, 0), detail: text(reason.detail, "detail", 300, 0) },
+    source: oneOf(o.source, "source", ["detected", "user"]),
+    hidden: bool(o.hidden, "hidden"),
+    confirmed: bool(o.confirmed, "confirmed"),
+  };
+}
+
+function projectGroup(value: unknown): ProjectGroup {
+  const o = object(value, "group");
+  return { id: id(o.id), name: text(o.name, "name", 200, 0), actionIds: list(o.actionIds, "actions", 100, id), waitForAddress: bool(o.waitForAddress, "wait") };
+}
+
+export function project(value: unknown): Project {
+  const o = object(value, "project");
+  const env = nullable(o.pythonEnv, (v) => {
+    const e = object(v, "environment");
+    return { kind: oneOf(e.kind, "kind", ["venv", "conda", "none"]), path: optional(e.path, "path", 500) };
+  });
+  return {
+    id: id(o.id),
+    path: driveFolder(o.path),
+    name: text(o.name, "name", 200, 0),
+    types: list(o.types, "types", 50, (t) => text(t, "type", 40)),
+    packageManager: nullable(o.packageManager, (v) => oneOf(v, "package manager", ["npm", "pnpm", "yarn", "bun"])),
+    pythonEnv: env,
+    detected: list(o.detected, "actions", 200, projectAction),
+    chosen: list(o.chosen, "actions", 200, projectAction),
+    groups: list(o.groups, "groups", 50, projectGroup),
+    mainActionId: optional(o.mainActionId, "action id", 100),
+    addedAt: count(o.addedAt),
+  };
+}
+
+export const projectId = (value: unknown) => word(value, "project id", /^p-[0-9a-f-]{36}$/);
+export const port = (value: unknown) => integer(value, "port", 1, 65535);
+export const pid = (value: unknown) => integer(value, "process", 0, 0xffffffff);
+export const fileName = (value: unknown) => text(value, "name", 200);
+
+const KEYS = /^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Tab|Enter|Home|End|PageUp|PageDown|Insert|Up|Down|Left|Right)$/i;
+const MODIFIERS: Record<string, string> = { ctrl: "Control", shift: "Shift", alt: "Alt", win: "Super" };
+
+/**
+ * A global shortcut as Electron writes it, or null. Ctrl+Alt is AltGr on many keyboards, and a key
+ * with at most Shift would be taken from every other program while typing: both are refused.
+ */
+export function accelerator(chord: string): string | null {
+  const parts = chord.split("+").map((p) => p.trim());
+  const key = parts.pop() ?? "";
+  const modifiers = parts.map((p) => MODIFIERS[p.toLowerCase()]);
+  if (!KEYS.test(key) || modifiers.some((m) => m === undefined) || new Set(modifiers).size !== modifiers.length) return null;
+  if (modifiers.includes("Control") && modifiers.includes("Alt")) return null;
+  if (!modifiers.some((m) => m === "Control" || m === "Alt" || m === "Super")) return null;
+  return [...modifiers, key].join("+");
+}

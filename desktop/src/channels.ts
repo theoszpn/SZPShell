@@ -12,4 +12,5 @@ export const CHANNEL = {
   claudeSession: "szp:claude-session",
   claudeEvent: "szp:claude-event",
   claudeLimits: "szp:claude-limits",
+  quickTerminal: "szp:quick-terminal",
 } as const;

@@ -39,6 +39,8 @@ const closeRequest = channel<[{ terminals: number; nightSessions: number }]>();
 const claudeSession = channel<[ClaudeSession]>();
 const claudeEvent = channel<[ClaudeEvent]>();
 const claudeLimits = channel<[Timed<ClaudeLimits>]>();
+const quickTerminal = channel<[]>();
+ipcRenderer.on(CHANNEL.quickTerminal, () => quickTerminal.emit());
 ipcRenderer.on(CHANNEL.claudeSession, (_e, value: ClaudeSession) => claudeSession.emit(value));
 ipcRenderer.on(CHANNEL.claudeEvent, (_e, value: ClaudeEvent) => claudeEvent.emit(value));
 ipcRenderer.on(CHANNEL.claudeLimits, (_e, value: Timed<ClaudeLimits>) => claudeLimits.emit(value));
@@ -91,12 +93,6 @@ async function attach(id: string): Promise<TerminalSnapshot | null> {
   return answer;
 }
 
-// ── Not built yet ───────────────────────────────────────────────────────────
-// Everything using these two belongs to a later task, which replaces it here and in the main
-// process. Calls reject; the listener never fires.
-const notYet = (): Promise<never> => Promise.reject(new Error("not-available"));
-const noListener = (): Unsubscribe => () => undefined;
-
 const api: PlatformApi = {
   terminals: {
     profiles: () => call("terminals.profiles"),
@@ -112,7 +108,7 @@ const api: PlatformApi = {
     setNotifications: (id, on) => send("terminals.setNotifications", id, on),
     rename: (id, title) => send("terminals.rename", id, title),
     close: (id, force) => call("terminals.close", id, force),
-    serialRelease: notYet,
+    serialRelease: (id, release) => call("terminals.serialRelease", id, release),
     onData: data.on,
     onInfo: info.on,
     onClosed: closed.on,
@@ -133,38 +129,38 @@ const api: PlatformApi = {
     saveSshHosts: (hosts) => call("state.saveSshHosts", hosts),
     stored: () => call("state.stored"),
     clear: (kind) => call("state.clear", kind),
-    exportCommands: notYet,
-    importCommands: notYet,
+    exportCommands: () => call("state.exportCommands"),
+    importCommands: () => call("state.importCommands"),
   },
   files: {
     list: (path) => call("files.list", path),
     stat: (paths) => call("files.stat", paths),
-    findFolders: notYet,
+    findFolders: (query, limit) => call("files.findFolders", query, limit),
     recentFolders: (limit) => call("files.recentFolders", limit),
     visited: (path) => send("files.visited", path),
     pickFolder: () => call("files.pickFolder"),
-    createFolder: notYet,
+    createFolder: (parent, name) => call("files.createFolder", parent, name),
     open: (path) => call("files.open", path),
     openInEditor: (path, line, column) => call("files.openInEditor", path, line, column),
     showInFolder: (path) => call("files.showInFolder", path),
     openLink: (url) => call("files.openLink", url),
     gitBranch: (path) => call("files.gitBranch", path),
-    gitBranches: notYet,
-    npmScripts: notYet,
-    saveImage: notYet,
-    saveText: notYet,
+    gitBranches: (path) => call("files.gitBranches", path),
+    npmScripts: (path) => call("files.npmScripts", path),
+    saveImage: (name, data) => call("files.saveImage", name, data),
+    saveText: (name, text) => call("files.saveText", name, text),
   },
   projects: {
-    list: notYet,
-    add: notYet,
-    refresh: notYet,
-    save: notYet,
-    remove: notYet,
-    discover: notYet,
-    portUser: notYet,
-    probe: notYet,
-    endTree: notYet,
-    endPortUser: notYet,
+    list: () => call("projects.list"),
+    add: (path) => call("projects.add", path),
+    refresh: (id) => call("projects.refresh", id),
+    save: (project) => call("projects.save", project),
+    remove: (id) => call("projects.remove", id),
+    discover: () => call("projects.discover"),
+    portUser: (port) => call("projects.portUser", port),
+    probe: (url) => call("projects.probe", url),
+    endTree: (terminalId) => call("projects.endTree", terminalId),
+    endPortUser: (port, pid) => call("projects.endPortUser", port, pid),
   },
   claude: {
     available: () => call("claude.available"),
@@ -197,10 +193,10 @@ const api: PlatformApi = {
     onNotificationClick: notification.on,
     copy: (text) => call("system.copy", text),
     readClipboard: () => call("system.readClipboard"),
-    serialPorts: notYet,
+    serialPorts: () => call("system.serialPorts"),
     openWindowsSettings: (page) => call("system.openWindowsSettings", page),
-    setQuickTerminal: notYet,
-    onQuickTerminal: noListener,
+    setQuickTerminal: (enabled, chord) => call("system.setQuickTerminal", enabled, chord),
+    onQuickTerminal: quickTerminal.on,
     onCloseRequest: (listener) => {
       const stop = closeRequest.on(listener);
       ipcRenderer.send(CHANNEL.closeListener, closeRequest.listeners.size);

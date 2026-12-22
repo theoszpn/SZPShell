@@ -1,6 +1,7 @@
 // One terminal: its pty, the headless copy of its screen, and what is known about it.
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal, type IMarker } from "@xterm/headless";
 import type * as NodePty from "node-pty";
@@ -9,6 +10,7 @@ import { PS_INSERT_CHORD, pasteKeys, planSubmit, sanitizePaste } from "@szpshell
 import { launchPlan } from "@szpshell/core/shell/launch";
 import { parseOsc } from "@szpshell/core/shell/marks";
 import { familyOf } from "@szpshell/core/shell/paths";
+import { sshIntegrationCommand } from "@szpshell/core/shell/ssh";
 import { BlockTracker } from "@szpshell/core/shell/tracker";
 import type { Block, TerminalInfo, TerminalMode } from "@szpshell/core/types";
 import { gitBranch } from "../gitHead";
@@ -43,6 +45,22 @@ interface BlockMarkers {
 }
 
 const PIPE_TIMEOUT_MS = 3000;
+/** A Ctrl+C is held until the shell says the command started, at most this long. */
+const START_TIMEOUT_MS = 1500;
+const START_SETTLE_MS = 80;
+/** An Escape followed at once by text would be read as an Alt chord. */
+const ESCAPE_APART_MS = 60;
+/** Ctrl+G: at a Git Bash prompt it changes nothing, whether it arrives or is the key that is lost. */
+const AFTER_RESIZE_AT_PROMPT = "\x07";
+/**
+ * ConPTY takes the new size and the keys by two different ways: the keys wait until the size has
+ * surely arrived, then these two take the loss.
+ */
+const SPARE_KEYS_AFTER_MS = [40, 110];
+const KEYS_AGAIN_AFTER_MS = 130;
+/** When, after the last resize, a silent program under Git Bash is woken, and what silent means. */
+const WAKE_AFTER_MS = [700, 1300, 1900, 2600, 3500, 5000];
+const QUIET_MS = 500;
 const NO_MARKS_MS = 8000;
 const WSL_NO_MARKS_MS = 20000;
 
@@ -57,6 +75,17 @@ export class Session {
   private readonly markers = new Map<string, BlockMarkers>();
   private promptMarker: IMarker | null = null;
   private readonly startTimer: ReturnType<typeof setTimeout>;
+  private wakes: Array<ReturnType<typeof setTimeout>> = [];
+  private lastOutput = 0;
+  /** The user's input waiting behind a resize, in order. Null when nothing is held back. */
+  private behindResize: Array<() => void> | null = null;
+  private spares: Array<ReturnType<typeof setTimeout>> = [];
+  /** Git Bash was resized and has not been given a key at a prompt since. */
+  private resized = false;
+  /** A line was handed to the shell and its command has not started yet. */
+  private starting: ReturnType<typeof setTimeout> | null = null;
+  /** From a Ctrl+C typed in that gap: every key waits behind it, in order. */
+  private held: string[] = [];
   /** Lines still to type, one per prompt (cmd). */
   private queue: string[] = [];
   private submitting = false;
@@ -98,10 +127,13 @@ export class Session {
     });
 
     const program = options.extra?.program;
-    const integration = !program && existsSync(config.integrationDir);
+    const ssh = options.extra?.ssh;
+    const integration = !program && existsSync(config.integrationDir) && (!ssh || ssh.integration);
     const plan = program
       ? { file: program.file, args: program.args, env: program.env, cwd: options.cwd, integration: false }
-      : launchPlan({
+      : ssh
+        ? this.sshPlan(ssh, integration)
+        : launchPlan({
           profile: shell.profile,
           executable: shell.executable,
           cwd: options.cwd,
@@ -111,7 +143,7 @@ export class Session {
           pipeName: this.pipe.name,
           env: process.env,
         });
-    if (!program && plan.integration) Object.assign(plan.env, options.extra?.env);
+    if (!program && !ssh && plan.integration) Object.assign(plan.env, options.extra?.env);
 
     const build = Number((process.getSystemVersion?.() ?? "").split(".")[2]) || Number(process.env.SZP_WINDOWS_BUILD) || 21376;
     this.term = new Terminal({
@@ -147,6 +179,7 @@ export class Session {
     this.watch();
 
     this.process.onData((data) => {
+      this.lastOutput = Date.now();
       this.flow.push(data);
       this.term.write(data, () => this.flow.parsed(data.length));
     });
@@ -175,6 +208,24 @@ export class Session {
       integration && plan.integration ? (kind === "wsl" ? WSL_NO_MARKS_MS : NO_MARKS_MS) : 0,
     );
     void this.readBranch();
+  }
+
+  /** With integration, a terminal is asked for and bash gets our script for this connection only. */
+  private sshPlan(ssh: NonNullable<CreateExtra["ssh"]>, integration: boolean) {
+    const args = integration
+      ? [...ssh.args, sshIntegrationCommand(readFileSync(path.join(this.owner.config().integrationDir, "szp.bash"), "utf8"), this.nonce)]
+      : [...ssh.args];
+    return { file: ssh.file, args, env: ssh.env, cwd: this.options.cwd, integration };
+  }
+
+  /** The shell's process and all those attached to its console. */
+  async processes(): Promise<{ pid: number; attached: number[] } | null> {
+    if (this.tracker.state === "exited" || this.disposed) return null;
+    // node-pty's own way of listing a console (a short helper process). Without it, only the
+    // children found by their parent are ended.
+    const agent = (this.process as unknown as { _agent?: { _getConsoleProcessList?: () => Promise<number[]> } })._agent;
+    const attached = await Promise.resolve(agent?._getConsoleProcessList?.()).catch(() => undefined);
+    return { pid: this.process.pid, attached: Array.isArray(attached) ? attached : [] };
   }
 
   private toProcess(data: string): void {
@@ -226,10 +277,35 @@ export class Session {
     return buffer.baseY + buffer.cursorY;
   }
 
+  /**
+   * Before the command starts, a Ctrl+C is only a key in the input queue: the shell's line editor
+   * cancels the line with it, or it is read by nobody once the program runs. Only PowerShell and
+   * bash say when a command starts.
+   */
+  private awaitStart(): void {
+    const family = familyOf(this.options.shell.profile.kind);
+    if (family === "cmd" || !family || this.tracker.integration !== "full") return;
+    if (this.starting) clearTimeout(this.starting);
+    this.starting = setTimeout(() => this.started(), START_TIMEOUT_MS);
+  }
+
+  /** The command is running (or never will): what was held goes through. */
+  private started(): void {
+    if (!this.starting) return;
+    clearTimeout(this.starting);
+    this.starting = null;
+    for (const data of this.held.splice(0)) this.write(data);
+  }
+
   private mark(mark: Parameters<BlockTracker["apply"]>[0]): void {
     if (mark.type === "prompt-end") this.promptMarker = this.term.registerMarker(0) ?? null;
     this.track(() => this.tracker.apply(mark, this.cursorLine(), Date.now()));
+    // A moment later than the mark: the shell prints it just before it starts the program.
+    if (mark.type === "output-start" && this.starting) setTimeout(() => this.started(), START_SETTLE_MS);
+    else if (mark.type === "prompt-end") this.started();
     if (mark.type === "prompt-end") {
+      // Resized while a command ran: the first key at this prompt would be the lost one.
+      this.takeLostKey();
       void this.readBranch();
       if (this.queue.length > 0) queueMicrotask(() => this.nextLine());
     } else if (mark.type === "cwd") void this.readBranch();
@@ -370,17 +446,32 @@ export class Session {
   }
 
   write(data: string): void {
+    if (this.behindResize) {
+      this.behindResize.push(() => this.write(data));
+      return;
+    }
     if (data.includes("\x03")) {
       this.queue = [];
       this.flow.release();
     }
     const state = this.tracker.state;
+    if (this.starting && (this.held.length > 0 || data.includes("\x03"))) {
+      this.held.push(data);
+      return;
+    }
+    // A key wakes stalled output by itself; resizing again would only put the next one at risk.
+    for (const timer of this.wakes.splice(0)) clearTimeout(timer);
     this.track(() => this.tracker.typed(data, Date.now(), () => this.promptText()));
     this.toProcess(data);
+    if (state === "prompt" && this.tracker.state === "running") this.awaitStart();
     if (state === "starting") this.changed();
   }
 
   paste(text: string): void {
+    if (this.behindResize) {
+      this.behindResize.push(() => this.paste(text));
+      return;
+    }
     const state = this.tracker.state;
     if (state === "exited") return;
     const atPrompt = state === "prompt";
@@ -398,6 +489,8 @@ export class Session {
   }
 
   async submit(text: string): Promise<SubmitResult> {
+    const waiting = this.behindResize;
+    if (waiting) await new Promise<void>((resolve) => waiting.push(resolve));
     const t = this.tracker;
     if (t.state === "exited") return { ok: false, reason: "exited" };
     const family = familyOf(this.options.shell.profile.kind);
@@ -410,25 +503,28 @@ export class Session {
     try {
       if (plan.method === "pipe") {
         this.track(() => t.submitted(sent, Date.now()));
+        this.awaitStart();
         const read = this.pipe.offer(plan.text, PIPE_TIMEOUT_MS);
         this.toProcess(plan.keys);
         if (!(await read)) {
           this.track(() => t.cancelSubmit());
+          this.started();
           return refused;
         }
       } else if (plan.method === "paste") {
         this.track(() => t.submitted(sent, Date.now()));
+        this.awaitStart();
         this.toProcess(plan.keys);
       } else {
         if (plan.before) {
           this.toProcess(plan.before);
-          // An Escape followed at once by text would be read as an Alt chord.
-          await new Promise((resolve) => setTimeout(resolve, 60));
+          await new Promise((resolve) => setTimeout(resolve, ESCAPE_APART_MS));
           if (this.tracker.state !== "prompt") return refused;
         }
         const [line = "", ...rest] = plan.lines;
         this.queue = rest;
         this.track(() => t.submitted(family === "cmd" ? line : sent, Date.now()));
+        this.awaitStart();
         this.toProcess(`${line}\r`);
       }
       return { ok: true, method: plan.method };
@@ -442,7 +538,9 @@ export class Session {
     const line = this.queue.shift();
     if (line === undefined) return;
     this.track(() => this.tracker.submitted(line, Date.now()));
-    this.toProcess(`${line}\r`);
+    // Keys typed while the previous line ran must not join this one.
+    this.toProcess("\x1b");
+    setTimeout(() => this.toProcess(`${line}\r`), ESCAPE_APART_MS);
   }
 
   resize(cols: number, rows: number): void {
@@ -456,11 +554,62 @@ export class Session {
       } catch {
         /* the program ended meanwhile */
       }
+      this.wakeGitBash();
     }
     this.changed();
   }
 
-  setClaudeSession(sessionId: string): void {
+  /**
+   * Git Bash (its MSYS layer on ConPTY) has two faults after a resize, both seen without SZPShell:
+   * the first key typed can be lost, and a running program's output can stop until something else
+   * happens in the console. At the prompt, the user's input waits while a harmless key or two take
+   * the loss. While a program runs nothing may be typed to it: if it falls silent, the size is set
+   * again, which wakes it.
+   */
+  private wakeGitBash(): void {
+    for (const timer of this.wakes.splice(0)) clearTimeout(timer);
+    if (this.options.shell.profile.kind !== "gitbash") return;
+    this.resized = true;
+    if (this.tracker.state === "prompt") return this.takeLostKey();
+    this.wakes = WAKE_AFTER_MS.map((ms) =>
+      setTimeout(() => {
+        if (this.disposed || this.tracker.state !== "running" || Date.now() - this.lastOutput < QUIET_MS) return;
+        try {
+          this.process.resize(this.cols, this.rows + 1);
+        } catch {
+          return;
+        }
+        // Apart, or the two sizes reach the console as no change at all.
+        this.wakes.push(
+          setTimeout(() => {
+            if (this.disposed || this.tracker.state === "exited") return;
+            try {
+              this.process.resize(this.cols, this.rows);
+            } catch {
+              /* the program ended meanwhile */
+            }
+          }, 30),
+        );
+      }, ms),
+    );
+  }
+
+  private takeLostKey(): void {
+    if (!this.resized) return;
+    this.resized = false;
+    this.behindResize ??= [];
+    for (const timer of this.spares.splice(0)) clearTimeout(timer);
+    this.spares = SPARE_KEYS_AFTER_MS.map((ms) => setTimeout(() => this.toProcess(AFTER_RESIZE_AT_PROMPT), ms));
+    this.spares.push(
+      setTimeout(() => {
+        const held = this.behindResize ?? [];
+        this.behindResize = null;
+        for (const input of held) input();
+      }, KEYS_AGAIN_AFTER_MS),
+    );
+  }
+
+  setClaudeSession(sessionId: string | null): void {
     this.claudeSessionId = sessionId;
     this.changed();
   }
@@ -487,6 +636,11 @@ export class Session {
     this.disposed = true;
     for (const waiting of this.attaching.splice(0)) waiting.reply(waiting.reqId, null);
     clearTimeout(this.startTimer);
+    if (this.starting) clearTimeout(this.starting);
+    this.starting = null;
+    this.held = [];
+    for (const timer of [...this.wakes.splice(0), ...this.spares.splice(0)]) clearTimeout(timer);
+    this.behindResize = null;
     this.flow.detach();
     this.pipe.close();
     this.markers.clear();

@@ -11,6 +11,7 @@ import { t } from "../../i18n";
 import { middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
 import { insertText } from "../../state/active";
+import { attempt, mustSucceed } from "../../state/attempt";
 import { useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
 import { goToFolder } from "./go";
@@ -68,7 +69,6 @@ export function FileTree({ root }: { root: string; paneId: string }) {
     setMenu(null);
     void action(entry);
   };
-  const failed = (done: boolean) => done || useUi.getState().fail(t("folders.openFailed"));
 
   const create = async () => {
     const { parent, name } = naming!;
@@ -120,15 +120,15 @@ export function FileTree({ root }: { root: string; paneId: string }) {
             {t("link.action.go")}
           </MenuItem>
         )}
-        <MenuItem icon={<ExternalLink />} onSelect={act((e) => (e.dir ? platform.files.showInFolder(e.path) : platform.files.open(e.path)).then(failed))}>
+        <MenuItem icon={<ExternalLink />} onSelect={act((e) => mustSucceed(e.dir ? platform.files.showInFolder(e.path) : platform.files.open(e.path), "folders.openFailed"))}>
           {t("folders.open")}
         </MenuItem>
         {vscode && (
-          <MenuItem icon={<Code />} onSelect={act((e) => platform.files.openInEditor(e.path).then(failed))}>
+          <MenuItem icon={<Code />} onSelect={act((e) => mustSucceed(platform.files.openInEditor(e.path), "folders.openFailed"))}>
             {t("link.action.editor")}
           </MenuItem>
         )}
-        <MenuItem icon={<Copy />} onSelect={act((e) => platform.system.copy(e.path))}>
+        <MenuItem icon={<Copy />} onSelect={act((e) => void attempt(platform.system.copy(e.path), "error.clipboard"))}>
           {t("link.action.copy")}
         </MenuItem>
         <MenuItem icon={<CornerDownLeft />} onSelect={act((e) => insertText(quoted(e.path)))}>

@@ -12,6 +12,7 @@ import { Card } from "../../components/Surface";
 import { t } from "../../i18n";
 import { bytes, grouped } from "../../lib/format";
 import { platform } from "../../platform";
+import { attempt } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
 import { useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
@@ -43,7 +44,7 @@ export function SettingsView() {
   useEffect(() => void platform.terminals.profiles().then(setProfiles, () => {}), []);
 
   const choose = async () => {
-    const folder = await platform.files.pickFolder();
+    const folder = await attempt(platform.files.pickFolder());
     if (folder) update({ startFolder: folder });
   };
 
@@ -195,7 +196,7 @@ function IndexedFolders() {
   const roots = useSettings((s) => s.settings.indexedRoots);
   const update = useSettings((s) => s.update);
   const add = async () => {
-    const folder = await platform.files.pickFolder();
+    const folder = await attempt(platform.files.pickFolder());
     if (folder && !roots.includes(folder)) update({ indexedRoots: [...roots, folder] });
   };
   return (
@@ -226,7 +227,7 @@ function ClaudeSettings() {
   const erase = async () => {
     const yes = await useUi.getState().ask({ title: t("settings.claude.deleteTitle"), body: t("settings.data.confirm.body"), action: t("action.delete"), danger: true });
     if (!yes) return;
-    await useClaude.getState().deleteEvents();
+    if ((await attempt(useClaude.getState().deleteEvents().then(() => true))) === null) return;
     useUi.getState().tell(t("settings.claude.deleted"));
   };
   return (
@@ -260,7 +261,7 @@ function StoredData() {
     const name = t(`settings.data.${kind}`);
     const yes = await useUi.getState().ask({ title: t("settings.data.confirm", { name }), body: t("settings.data.confirm.body"), action: t("action.delete"), danger: true });
     if (!yes) return;
-    await platform.state.clear(kind);
+    if ((await attempt(platform.state.clear(kind).then(() => true))) === null) return;
     // Deleted settings take effect at once.
     if (kind === "settings") await useSettings.getState().load();
     await refresh();

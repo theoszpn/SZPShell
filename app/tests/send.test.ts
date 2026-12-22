@@ -1,9 +1,9 @@
 import type { ClaudeSession, ClaudeState, PendingRequest } from "@szpshell/core/types";
 import { describe, expect, it } from "vitest";
 import { prettyDetail } from "../src/lib/detail";
-import { sendBlock } from "../src/views/claude/model/send";
+import { canCompose, sendBlock } from "../src/views/claude/model/send";
 
-const session = (state: ClaudeState, pending: PendingRequest[] = [], terminalId: string | null = "t") => ({ terminalId, pending, state: { value: state, updatedAt: 0 } }) as unknown as ClaudeSession;
+const session = (state: ClaudeState, pending: PendingRequest[] = [], terminalId: string | null = "t") => ({ terminalId, pending, endedAt: null, state: { value: state, updatedAt: 0 } }) as unknown as ClaudeSession;
 
 describe("sending a prompt", () => {
   it("is possible only for a session that is done and asks nothing", () => {
@@ -13,6 +13,17 @@ describe("sending a prompt", () => {
     expect(sendBlock(session("done", [{ id: "r" } as PendingRequest]))).toBe("claude.composer.asking");
     expect(sendBlock(session("done", [], null))).toBe("claude.composer.ended");
     expect(sendBlock(session("starting"))).toBe("claude.head.starting");
+  });
+});
+
+describe("offering to write to a session", () => {
+  it("needs a running program in a session that is not over", () => {
+    for (const state of ["starting", "needs-you", "working", "waiting-limit", "done", "error"] as const) expect(canCompose(session(state), false), state).toBe(true);
+    expect(canCompose(session("ended"), false)).toBe(false);
+    expect(canCompose(session("error"), true)).toBe(false);
+    // Claude Code crashed: its shell may be waiting in the same terminal.
+    expect(canCompose({ ...session("error"), endedAt: 5 }, false)).toBe(false);
+    expect(canCompose(session("error", [], null), false)).toBe(false);
   });
 });
 

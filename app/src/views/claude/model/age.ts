@@ -23,3 +23,8 @@ export function elapsed(ms: number): string {
   if (minutes < 60) return `${minutes}\u00a0min`;
   return `${Math.floor(minutes / 60)}\u00a0h ${String(minutes % 60).padStart(2, "0")}`;
 }
+
+/** How long a session has run, the one figure every screen shows: to its end, or until now while open. */
+export function sessionDuration(session: { startedAt: number; endedAt: number | null }, now: number): number {
+  return Math.max(0, (session.endedAt ?? now) - session.startedAt);
+}

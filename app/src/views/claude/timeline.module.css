@@ -285,6 +285,34 @@
   pointer-events: none;
 }
 
+.mark-commits,
+.mark-compactions {
+  color: var(--color-text);
+}
+
+.legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
 .mark-prompts {
   color: var(--accent-ink);
 }

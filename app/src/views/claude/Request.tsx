@@ -2,7 +2,7 @@
 // Nothing here is answered by itself: no button takes the focus, and a second click does nothing.
 import type { ClaudeSession, PendingRequest } from "@szpshell/core/types";
 import { SquareTerminal } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/Field";
 import { t } from "../../i18n";
@@ -26,9 +26,11 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
   const [sent, setSent] = useState<"allow" | "deny" | "failed" | null>(null);
   const [refusing, setRefusing] = useState(false);
   const [message, setMessage] = useState("");
+  // Part of the request has never been on screen: it cannot be allowed yet.
+  const [unseen, setUnseen] = useState(false);
 
   const answer = (behavior: "allow" | "deny") => {
-    if (sent || !request.answerable) return;
+    if (sent || !request.answerable || (behavior === "allow" && unseen)) return;
     setSent(behavior);
     // The card stays until the session itself says the request is over.
     void platform.claude
@@ -48,9 +50,7 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
         <span className={styles.quiet}>{t("claude.request.since", { time: clockTime(request.askedAt) })}</span>
       </p>
       {request.detail && request.kind !== "question" && (
-        <pre className={styles.detail} tabIndex={0} data-testid="request-detail" aria-label={t("claude.request.detail")}>
-          {prettyDetail(request.toolName, request.detail)}
-        </pre>
+        <Detail text={prettyDetail(request.toolName, request.detail)} onUnseen={setUnseen} />
       )}
       {request.questions?.map((question) => (
         <div key={question.question} className={styles.question}>
@@ -66,7 +66,7 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
       <div className={styles.answers}>
         {request.kind === "permission" && request.answerable && (
           <>
-            <Button size="s" variant="primary" data-testid="allow" disabled={sent !== null} onClick={(e) => e.detail <= 1 && answer("allow")}>
+            <Button size="s" variant="primary" data-testid="allow" disabled={sent !== null || unseen} onClick={(e) => e.detail <= 1 && answer("allow")}>
               {t("claude.request.allow")}
             </Button>
             <Button size="s" data-testid="deny" disabled={sent !== null} aria-expanded={refusing} onClick={(e) => e.detail <= 1 && (refusing ? answer("deny") : setRefusing(true))}>
@@ -80,6 +80,11 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
           </Button>
         )}
       </div>
+      {unseen && request.kind === "permission" && request.answerable && !sent && (
+        <p className={styles.quiet} role="status" data-testid="scroll-first">
+          {t("claude.request.scroll")}
+        </p>
+      )}
       {refusing && request.answerable && sent === null && (
         <div className={styles.refusal}>
           <TextField
@@ -102,5 +107,29 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
         </p>
       )}
     </div>
+  );
+}
+
+/** The complete request. Says so while its end has never been scrolled into view. */
+function Detail({ text, onUnseen }: { text: string; onUnseen: (unseen: boolean) => void }) {
+  const box = useRef<HTMLPreElement>(null);
+  const read = useRef(false);
+  const measure = () => {
+    const element = box.current!;
+    // A pixel of slack: scroll positions are fractions on a scaled screen.
+    if (element.scrollTop + element.clientHeight >= element.scrollHeight - 1) read.current = element.clientHeight > 0;
+    onUnseen(!read.current && element.scrollHeight > element.clientHeight);
+  };
+  useLayoutEffect(() => {
+    read.current = false;
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(box.current!);
+    return () => sizes.disconnect();
+  }, [text]); // eslint-disable-line
+  return (
+    <pre ref={box} className={styles.detail} tabIndex={0} data-testid="request-detail" aria-label={t("claude.request.detail")} onScroll={measure}>
+      {text}
+    </pre>
   );
 }

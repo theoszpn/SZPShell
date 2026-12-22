@@ -3,6 +3,7 @@ import type { ClaudeSession, NewSessionOptions } from "@szpshell/core/types";
 import { t } from "../../i18n";
 import { insertBeside, newId } from "../../lib/tree";
 import { platform } from "../../platform";
+import { attempt, mustSucceed } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
@@ -70,7 +71,7 @@ export async function endSession(session: ClaudeSession): Promise<void> {
   const yes = await useUi.getState().ask({ title: t("claude.end.title", { name: sessionName(session) }), body: t("claude.end.body"), action: t("claude.action.end"), danger: true });
   if (!yes) return;
   const terminalId = session.terminalId;
-  await platform.terminals.close(terminalId, true);
+  if ((await attempt(platform.terminals.close(terminalId, true))) === null) return;
   // Its pane, if it had one, goes with it.
   const { terminalOf, closePane } = useWorkspaces.getState();
   const pane = Object.keys(terminalOf).find((each) => terminalOf[each] === terminalId);
@@ -84,11 +85,11 @@ export async function removeSession(session: ClaudeSession): Promise<void> {
 }
 
 export function stopSession(session: ClaudeSession): void {
-  void platform.claude.stop(session.id).then((done) => done || useUi.getState().fail(t("claude.stop.failed")));
+  mustSucceed(platform.claude.stop(session.id), "claude.stop.failed");
 }
 
 export function openFolder(folder: string): void {
-  void platform.files.showInFolder(folder).then((done) => done || useUi.getState().fail(t("error.folder")));
+  mustSucceed(platform.files.showInFolder(folder), "error.folder");
 }
 
 export function copyText(text: string, done: string): void {

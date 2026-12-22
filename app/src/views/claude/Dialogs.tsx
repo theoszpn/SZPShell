@@ -6,6 +6,7 @@ import { Modal } from "../../components/Modal";
 import { SideSheet } from "../../components/SideSheet";
 import { t } from "../../i18n";
 import { platform } from "../../platform";
+import { attempt } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
 import { Composer } from "./Composer";
 import { Details } from "./Details";
@@ -58,7 +59,7 @@ export function ClaudeDialogs() {
 function Rename({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
   const session = useClaude.getState().sessions[sessionId];
   const [name, setName] = useState(session?.name ?? "");
-  const save = () => void platform.claude.rename(sessionId, name).then(onClose);
+  const save = () => void attempt(platform.claude.rename(sessionId, name)).then((done) => done !== null && onClose());
   return (
     <Modal
       title={t("claude.action.rename")}

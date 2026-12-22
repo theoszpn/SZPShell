@@ -23,9 +23,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
   theme: "light",
   async load() {
     // Settings that cannot be read leave the defaults: the app must still start.
-    const [settings, info] = await Promise.all([platform.state.settings().catch(() => DEFAULT_SETTINGS), platform.system.info()]);
+    const [settings, info] = await Promise.all([platform.state.settings().catch(() => DEFAULT_SETTINGS), platform.system.info().catch(() => null)]);
     set({ settings, info });
-    setLanguage(resolveLanguage(settings.language, info.systemLanguage));
+    setLanguage(resolveLanguage(settings.language, info?.systemLanguage ?? navigator.language));
     applyTheme();
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
   },

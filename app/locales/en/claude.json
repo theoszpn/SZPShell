@@ -168,5 +168,7 @@
   "claude.remove.body": "The session leaves this list and its recorded events are deleted. Claude Code’s own history is kept.",
   "claude.remove.failed": "This session could not be removed.",
   "claude.state.starting": "Starting",
-  "claude.head.starting": "Claude Code has not answered yet — look at its terminal"
+  "claude.head.starting": "Claude Code has not answered yet — look at its terminal",
+  "claude.openFor": "Open for",
+  "claude.request.scroll": "Scroll to the end of the request to allow it."
 }

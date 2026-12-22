@@ -7,18 +7,23 @@ import { Skeleton } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { t } from "../../i18n";
 import { middlePath } from "../../lib/paths";
+import { useNow } from "../../lib/useNow";
 import { platform } from "../../platform";
 import { useClaude } from "../../state/claude";
-import { useUi } from "../../state/ui";
+import { mustSucceed } from "../../state/attempt";
 import { copyText } from "./actions";
-import { elapsed } from "./model/age";
-import { pauseLine, summaryMarkdown, testLine } from "./model/markdown";
+import { summaryText } from "./model/events";
+import { durationLines, pauseLine, summaryMarkdown, testLine } from "./model/markdown";
 import { clockTime, sessionName } from "./model/words";
 import styles from "./dialogs.module.css";
 
 export function Summary({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
   const session = useClaude((s) => s.sessions[sessionId]);
   const [summary, setSummary] = useState<NightSummary | "failed" | null>(null);
+  // The events give the summary's lines their words in the language on screen.
+  const events = useClaude((s) => s.events[sessionId]) ?? [];
+  const now = useNow(true);
+  useEffect(() => void useClaude.getState().loadEvents(sessionId), [sessionId]);
   useEffect(() => {
     platform.claude.summary(sessionId).then(
       (found) => setSummary(found ?? "failed"),
@@ -28,7 +33,10 @@ export function Summary({ sessionId, onClose }: { sessionId: string; onClose: ()
   if (!session) return null;
 
   const report = (path: string) =>
-    void platform.files.openInEditor(path).then(async (done) => done || (await platform.files.open(path)) || useUi.getState().fail(t("claude.summary.noOpen")));
+    mustSucceed(
+      platform.files.openInEditor(path).then((done) => done || platform.files.open(path)),
+      "claude.summary.noOpen",
+    );
   const list = (title: string, items: ReactNode[], empty?: string) =>
     items.length === 0 && !empty ? null : (
       <section>
@@ -54,7 +62,7 @@ export function Summary({ sessionId, onClose }: { sessionId: string; onClose: ()
         typeof summary === "object" && summary ? (
           <>
             <Button onClick={onClose}>{t("action.close")}</Button>
-            <Button variant="primary" icon={<Copy />} data-testid="copy-markdown" onClick={() => copyText(summaryMarkdown(summary, session), t("claude.copied"))}>
+            <Button variant="primary" icon={<Copy />} data-testid="copy-markdown" onClick={() => copyText(summaryMarkdown(summary, session, events, now), t("claude.copied"))}>
               {t("claude.summary.copy")}
             </Button>
           </>
@@ -69,7 +77,8 @@ export function Summary({ sessionId, onClose }: { sessionId: string; onClose: ()
           <dl>
             <dt>{t("claude.summary.duration")}</dt>
             <dd>
-              {elapsed(summary.durationMs)} ({clockTime(summary.startedAt)} → {summary.endedAt ? clockTime(summary.endedAt) : t("claude.summary.open")})
+              {durationLines(summary, now).main}
+              {durationLines(summary, now).recorded && <span className={styles.muted}> · {durationLines(summary, now).recorded}</span>}
             </dd>
             <dt>{t("claude.summary.ending")}</dt>
             <dd>{t(`claude.summary.ending.${summary.ending}`)}</dd>
@@ -89,9 +98,9 @@ export function Summary({ sessionId, onClose }: { sessionId: string; onClose: ()
               {middlePath(path, 56)}
             </Button>
           )))}
-          {list(t("claude.summary.questions"), summary.openQuestions.map((q) => `${clockTime(q.time)} ${q.label}`))}
-          {list(t("claude.summary.errors"), summary.errors.map((q) => `${clockTime(q.time)} ${q.label}`))}
-          {list(t("claude.summary.refused"), summary.refused.map((q) => `${clockTime(q.time)} ${q.label}`))}
+          {list(t("claude.summary.questions"), summary.openQuestions.map((q) => `${clockTime(q.time)} ${summaryText("question", q, events)}`))}
+          {list(t("claude.summary.errors"), summary.errors.map((q) => `${clockTime(q.time)} ${summaryText("error", q, events)}`))}
+          {list(t("claude.summary.refused"), summary.refused.map((q) => `${clockTime(q.time)} ${summaryText("permission-denied", q, events)}`))}
           {list(t("claude.summary.pauses"), summary.pauses.map(pauseLine))}
           {list(t("claude.summary.commits"), summary.commits.map((c) => (
             <>

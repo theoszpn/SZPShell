@@ -1,6 +1,7 @@
 // The quick terminal (SPEC 7.5): one terminal that drops over whatever is on screen and hides again.
 import { create } from "zustand";
 import { platform } from "../platform";
+import { attempt } from "./attempt";
 import { useSettings } from "./settings";
 import { useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -39,7 +40,7 @@ export const useQuick = create<Quick>((set, get) => ({
   hide: () => set({ open: false }),
   end() {
     const id = get().terminalId;
-    if (id) void platform.terminals.close(id, true);
+    if (id) void attempt(platform.terminals.close(id, true));
     set({ open: false, terminalId: null });
   },
 }));

@@ -11,6 +11,7 @@ import { useNow } from "../../lib/useNow";
 import { clockTime } from "../claude/model/words";
 import { platform } from "../../platform";
 import { insertText } from "../../state/active";
+import { mustSucceed } from "../../state/attempt";
 import { runKey, useProjects } from "../../state/projects";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
@@ -38,19 +39,25 @@ export function RunLine({ project, action }: { project: Project; action: Project
   const state = live ? run.phase : run.failed ? "failed" : "ended";
   const other = run.busyPort === null ? null : withPort(action.command, project.types, run.busyPort + 1);
 
-  const open = () => void platform.files.openLink(run.url!).then((done) => done || useUi.getState().fail(t("link.failed")));
+  const open = () => mustSucceed(platform.files.openLink(run.url!), "link.failed");
 
   return (
     <div className={styles.run} data-testid="run-line" data-action={action.label} data-state={state}>
-      <div className={styles.runMain}>
+      <div className={styles.runFacts}>
         <span className={cx(styles.state, live && styles.live, state === "failed" && styles.failed)} role="status">
           <Icon aria-hidden />
           {t(`projects.run.${state}`)}
         </span>
         <span className={styles.runName} title={action.command}>
           {action.label}
-          {live && <small>{duration(now - run.since)}</small>}
         </span>
+        {live && (
+          <span className={styles.runTime} data-testid="run-time">
+            {duration(now - run.since)}
+          </span>
+        )}
+      </div>
+      <div className={styles.runMain}>
         {live && run.url && run.answers && (
           <Button size="s" icon={<ExternalLink />} data-testid="open-browser" title={run.url} onClick={open}>
             {t("projects.openBrowser")}

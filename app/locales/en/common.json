@@ -124,6 +124,7 @@
   "error.create": "The terminal could not be opened.",
   "error.folder": "This folder could not be opened.",
   "error.save": "Settings could not be saved.",
+  "error.action": "That did not work.",
   "error.clipboard": "The clipboard is not available.",
   "error.start": "SZPShell could not start.",
   "split.width": "Resize width",

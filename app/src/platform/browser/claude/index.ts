@@ -99,12 +99,21 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
 
   const chosen: ScenarioName | null = SCENARIO_NAMES.includes(scenario as ScenarioName) && scenario !== "night" ? (scenario as ScenarioName) : null;
 
+  // As strict as the desktop (desktop/src/validate.ts), so that web tests catch a call made too early.
+  const checkFolder = (folder: string): void => {
+    if (!/^[A-Za-z]:\\/.test(folder)) throw new Error("invalid folder");
+  };
+
   const api: ClaudeApi = {
     available: async () => ({ installed, version: installed ? "2.1.355" : null }),
     sessions: async () => engine.sessions(),
     limits: async () => engine.limits,
-    commandLine: async (options) => displayCommand(buildClaudeArgs(options, null, null)),
+    async commandLine(options) {
+      checkFolder(options.folder);
+      return displayCommand(buildClaudeArgs(options, null, null));
+    },
     async start(options: NewSessionOptions, cols, rows, paneId = null) {
+      checkFolder(options.folder);
       if (!installed) return null;
       const past = options.resumeId ? pastSessions(clock.now()).find((p) => p.id === options.resumeId) : undefined;
       const model = options.model ? { opus: "Opus 5.5", sonnet: "Sonnet 5.5", haiku: "Haiku 4.5", fable: "Fable" }[options.model] ?? options.model : null;
@@ -149,6 +158,7 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
     },
     preview: async (id) => preview(id, clock.now()),
     async nightChecks(folder, mode): Promise<NightCheck[]> {
+      checkFolder(folder);
       const repository = branchOf(folder) !== null;
       if (scenario === "unread") {
         return Object.entries(NIGHT_FACTS).map(([checkId, keys]) => ({

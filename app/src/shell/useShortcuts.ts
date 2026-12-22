@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { closeTopOverlay, hasOpenOverlay } from "../components/overlay";
 import { platform } from "../platform";
+import { attempt } from "../state/attempt";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { activeWorkspace, useWorkspaces } from "../state/workspaces";
@@ -38,7 +39,10 @@ export function runShortcut(id: ShortcutId): void {
     "previous-pane": () => workspaces.cyclePane(-1),
     "next-workspace": () => workspaces.cycleWorkspace(),
     copy: () => terminal?.copySelection(),
-    paste: () => platform.system.readClipboard().then((text) => terminal?.paste(text)),
+    paste: () =>
+      attempt(platform.system.readClipboard(), "error.clipboard").then((text) => {
+        if (text !== null) void terminal?.paste(text);
+      }),
     find: () => ui.setFindIn(terminalId ?? null),
     "previous-block": () => terminal?.jump(-1),
     "next-block": () => terminal?.jump(1),

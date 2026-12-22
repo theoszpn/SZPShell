@@ -6,6 +6,7 @@ import { Tag } from "../../components/Surface";
 import { currentLanguage, t } from "../../i18n";
 import { platform } from "../../platform";
 import { insertText, runText } from "../../state/active";
+import { mustSucceed } from "../../state/attempt";
 import { useCommands } from "../../state/commands";
 import { useUi } from "../../state/ui";
 import { closeAfterUse } from "../folders/FoldersPanel";
@@ -60,7 +61,7 @@ export function CommandRow({ command, family, open, onToggle, onEdit }: { comman
           <span className={styles.meta}>
             {command.useCount > 0 && <span>{t("commands.uses", { count: command.useCount })}</span>}
             {command.sourceUrl && (
-              <button type="button" className={styles.link} title={command.sourceUrl} onClick={() => void platform.files.openLink(command.sourceUrl!).then((done) => done || useUi.getState().fail(t("link.failed")))}>
+              <button type="button" className={styles.link} title={command.sourceUrl} onClick={() => mustSucceed(platform.files.openLink(command.sourceUrl!), "link.failed")}>
                 {t("commands.source")}
                 <ExternalLink aria-hidden />
               </button>

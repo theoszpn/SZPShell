@@ -20,6 +20,11 @@ export function actionsFor(target: Target): LinkAction[] {
 export const defaultAction = (target: Target): LinkAction => actionsFor(target)[0]!;
 
 export async function activate(action: LinkAction, target: Target): Promise<void> {
+  // A refusal by the computer reads like a failure of the action.
+  await perform(action, target).catch(() => useUi.getState().fail(t("link.failed")));
+}
+
+async function perform(action: LinkAction, target: Target): Promise<void> {
   const fail = (key: string) => useUi.getState().fail(t(key));
   if (action === "copy") return platform.system.copy(target.target).catch(() => fail("error.clipboard"));
   if (action === "open") {

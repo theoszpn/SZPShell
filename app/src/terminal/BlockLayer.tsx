@@ -79,6 +79,16 @@ export function BlockLayer({ terminal, info }: { terminal: TerminalController; i
   const hover = useRef<number | null>(null);
   const key = useRef("");
   const actionsAsked = useRef(terminal.actionsAsked);
+  const [wanted, setWanted] = useState(terminal.actionsAsked);
+
+  // Focus moves only once the actions are on screen: a frame may pass before they are drawn.
+  useEffect(() => {
+    if (wanted === actionsAsked.current) return;
+    const button = root.current!.querySelector<HTMLElement>("[role=toolbar] button");
+    if (!button) return;
+    actionsAsked.current = wanted;
+    button.focus();
+  }, [wanted, layout]);
 
   useEffect(() => {
     const element = root.current!;
@@ -90,10 +100,7 @@ export function BlockLayer({ terminal, info }: { terminal: TerminalController; i
         key.current = sign;
         setLayout(next);
       }
-      if (terminal.actionsAsked !== actionsAsked.current && next.shown) {
-        actionsAsked.current = terminal.actionsAsked;
-        requestAnimationFrame(() => element.querySelector<HTMLElement>("[role=toolbar] button")?.focus());
-      }
+      if (next.shown) setWanted(terminal.actionsAsked);
     };
     const body = element.parentElement!;
     const move = (event: PointerEvent) => {

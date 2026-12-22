@@ -19,8 +19,8 @@
   "claude.night.disk.low": "Plus que {{free}} Go libres : faites de la place.",
   "claude.night.disk.unknown": "L’espace libre n’a pas pu être lu.",
   "claude.night.awake.title": "Rester éveillé",
-  "claude.night.awake.ok": "SZPShell garde l’ordinateur éveillé pendant que la session travaille. Fermer l’écran peut tout de même le mettre en veille.",
-  "claude.night.awake.unknown": "La mise en veille n’a pas pu être lue. Fermer l’écran peut endormir l’ordinateur.",
+  "claude.night.awake.ok": "SZPShell garde l’ordinateur éveillé pendant que la session travaille. Rabattre l’écran peut tout de même le mettre en veille.",
+  "claude.night.awake.unknown": "La mise en veille n’a pas pu être lue. Rabattre l’écran peut endormir l’ordinateur.",
   "claude.night.windows-update.title": "Windows Update",
   "claude.night.windows-update.ok": "Aucun redémarrage en attente.",
   "claude.night.windows-update.restart": "Un redémarrage est en attente : redémarrez ou suspendez les mises à jour.",
@@ -84,5 +84,7 @@
   "claude.night.awake.off": "SZPShell ne garde pas l’ordinateur éveillé : vérifiez les réglages de veille.",
   "claude.night.windows-update.pauseUnknown": "La pause des mises à jour n’a pas pu être lue.",
   "claude.night.permission-mode.unknown": "Le mode de permission n’a pas pu être lu.",
-  "claude.night.permission-mode.deniesUnknown": "Le refus des questions par le projet n’a pas pu être lu."
+  "claude.night.permission-mode.deniesUnknown": "Le refus des questions par le projet n’a pas pu être lu.",
+  "claude.night.openFailed": "La page Windows n’a pas pu être ouverte.",
+  "claude.summary.recorded": "{{time}} jusqu’à la dernière activité enregistrée"
 }

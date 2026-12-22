@@ -12,6 +12,7 @@ import { cx } from "../../components/cx";
 import { t } from "../../i18n";
 import { middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
+import { attempt, mustSucceed } from "../../state/attempt";
 import { useClaude, type NewRequest } from "../../state/claude";
 import { useSettings } from "../../state/settings";
 import { useTerminals } from "../../state/terminals";
@@ -57,7 +58,7 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState(request.prompt ?? "");
   const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
-  const [command, setCommand] = useState("");
+  const [command, setCommand] = useState<string | "failed">("");
   const [starting, setStarting] = useState(false);
 
   const choose = (next: string) => {
@@ -95,12 +96,19 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
   const sign = JSON.stringify(options);
   useEffect(() => {
     let current = true;
-    void platform.claude.commandLine(options).then((line) => current && setCommand(line));
+    setCommand("");
+    // No folder, no command: the desktop refuses to build one.
+    if (folder) {
+      platform.claude.commandLine(options).then(
+        (line) => current && setCommand(line),
+        () => current && setCommand("failed"),
+      );
+    }
     return () => void (current = false);
   }, [sign]); // eslint-disable-line
 
   const browse = async () => {
-    const picked = await platform.files.pickFolder();
+    const picked = await attempt(platform.files.pickFolder(), "claude.new.browseFailed");
     if (!picked) return;
     add(picked);
     choose(picked);
@@ -180,14 +188,20 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
             <textarea id="claude-first-prompt" className={styles.textarea} value={prompt} data-testid="first-prompt" placeholder={t("claude.new.promptHint")} onChange={(e) => setPrompt(e.target.value)} />
           </Field>
           <Field label={t("claude.new.command")}>
-            <div className={styles.command}>
-              <code data-testid="command-line" tabIndex={0}>
-                {command}
-              </code>
-              <IconButton size="s" label={t("claude.new.copyCommand")} onClick={() => copyText(command, t("claude.copied"))}>
-                <Copy />
-              </IconButton>
-            </div>
+            {command === "failed" ? (
+              <p className={styles.muted} role="alert" data-testid="command-failed">
+                {t("claude.new.commandFailed")}
+              </p>
+            ) : (
+              <div className={styles.command}>
+                <code data-testid="command-line" tabIndex={0} className={folder ? undefined : styles.muted}>
+                  {folder ? command : t("claude.new.commandNeedsFolder")}
+                </code>
+                <IconButton size="s" label={t("claude.new.copyCommand")} disabled={!command} onClick={() => copyText(command, t("claude.copied"))}>
+                  <Copy />
+                </IconButton>
+              </div>
+            )}
           </Field>
         </div>
         {night && <Checklist folder={folder} mode={mode} />}
@@ -232,7 +246,7 @@ function Checklist({ folder, mode }: { folder: string; mode: NewSessionOptions["
                   </p>
                   <p className={styles.muted}>{words.text}</p>
                   {words.page && (check.id === "awake" || words.state !== "ok") && (
-                    <Button size="s" variant="ghost" onClick={() => void platform.system.openWindowsSettings(words.page!)}>
+                    <Button size="s" variant="ghost" onClick={() => mustSucceed(platform.system.openWindowsSettings(words.page!), "claude.night.openFailed")}>
                       {t(`claude.night.open.${words.page}`)}
                     </Button>
                   )}

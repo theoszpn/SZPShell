@@ -4,15 +4,22 @@ import { FileText, MessageSquareText, Moon, Pencil, Power, Square, Trash2 } from
 import { Button, IconButton } from "../../components/Button";
 import { t } from "../../i18n";
 import { useClaude } from "../../state/claude";
+import { useTerminals } from "../../state/terminals";
 import { endSession, removeSession, stopSession } from "./actions";
+import { canCompose } from "./model/send";
 import styles from "./claude.module.css";
 
 export function SessionActions({ session }: { session: ClaudeSession }) {
   const open = useClaude((s) => s.openDialog);
   const running = session.terminalId !== null && session.state.value !== "ended";
+  // A terminal whose program has stopped takes nothing any more, whatever the session last said.
+  const exited = useTerminals((s) => {
+    const info = session.terminalId ? s.infos[session.terminalId] : undefined;
+    return !info || info.state === "exited";
+  });
   return (
     <div className={styles.actions}>
-      {running && (
+      {canCompose(session, exited) && (
         <>
           <Button size="s" icon={<MessageSquareText />} data-testid="open-composer" onClick={() => open({ type: "composer", sessionId: session.id })}>
             {t("claude.action.compose")}

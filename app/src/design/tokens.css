@@ -212,8 +212,11 @@
   color-scheme: dark;
 }
 
-/* ---------- Accent: the brand outside a module, the module hue inside one ---------- */
+/* ---------- Accent: the brand outside a module, the module hue inside one. Declared on every themed
+   scope too: a variable is resolved where it is declared, and a terminal surface inside a light window
+   has its own theme (its blue must be the dark one, with the dark ink on it). ---------- */
 :root,
+[data-theme],
 [data-accent="brand"] {
   --accent: var(--color-brand);
 }

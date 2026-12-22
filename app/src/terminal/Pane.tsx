@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { baseName, middlePath } from "../lib/paths";
 import { cleanTitle } from "../lib/sanitize";
 import { platform } from "../platform";
+import { attempt } from "../state/attempt";
 import { useSettings, useSurface } from "../state/settings";
 import { useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
@@ -18,7 +19,7 @@ import { BlockLayer } from "./BlockLayer";
 import type { TerminalController } from "./controller";
 import { FindBar } from "./FindBar";
 import { InputSlot } from "./InputBox";
-import { PaneHeader } from "./PaneHeader";
+import { IdleHeader, PaneHeader } from "./PaneHeader";
 import { controller } from "./registry";
 import styles from "./Pane.module.css";
 
@@ -50,7 +51,7 @@ export function Pane({ pane, active, maximized, onDragStart }: Props) {
       onFocusCapture={activate}
     >
       {!info && pane.profileId === "claude" ? (
-        <ClaudeRestore pane={pane} />
+        <ClaudeRestore pane={pane} maximized={maximized} onDragStart={onDragStart} />
       ) : info ? (
         <Live pane={pane} info={info} active={active} maximized={maximized} surface={surface} onDragStart={onDragStart} />
       ) : (
@@ -135,7 +136,7 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
           <Button
             size="s"
             onClick={() => {
-              void platform.terminals.close(info.id, true);
+              void attempt(platform.terminals.close(info.id, true));
               void useWorkspaces.getState().start(pane.id);
             }}
           >
@@ -151,7 +152,7 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
 }
 
 /** A Claude Code pane without its program: after Resume, or once it has ended. Nothing starts by itself. */
-function ClaudeRestore({ pane }: { pane: PaneItem }) {
+function ClaudeRestore({ pane, maximized, onDragStart }: { pane: PaneItem; maximized: boolean; onDragStart: Props["onDragStart"] }) {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [state, setState] = useState<"idle" | "starting" | "failed">("idle");
   useEffect(() => void platform.claude.available().then((a) => setInstalled(a.installed), () => setInstalled(false)), []);
@@ -165,6 +166,8 @@ function ClaudeRestore({ pane }: { pane: PaneItem }) {
   };
 
   return (
+    <>
+    <IdleHeader paneId={pane.id} name={name} folder={pane.cwd} maximized={maximized} onDragStart={(event) => onDragStart(event, pane.id)} />
     <div className={styles.waiting} data-testid="claude-restore">
       <p>{t("pane.claude.title", { name })}</p>
       {pane.cwd && (
@@ -176,12 +179,10 @@ function ClaudeRestore({ pane }: { pane: PaneItem }) {
         <Button size="s" variant="primary" data-testid="claude-continue" loading={state === "starting"} disabled={!known || installed !== true} onClick={() => void proceed()}>
           {t("pane.claude.continue")}
         </Button>
-        <Button size="s" variant="ghost" onClick={() => void useWorkspaces.getState().closePane(pane.id)}>
-          {t("action.close")}
-        </Button>
       </span>
       {why && <p role="status">{t(why)}</p>}
     </div>
+    </>
   );
 }
 
@@ -213,7 +214,7 @@ function Offer({ paneId, info }: { paneId: string; info: TerminalInfo }) {
   const offer = useWorkspaces((s) => s.offers[paneId]);
   const [claude, setClaude] = useState(false);
   useEffect(() => {
-    if (offer?.claudeSessionId) void platform.claude.available().then((a) => setClaude(a.installed));
+    if (offer?.claudeSessionId) void platform.claude.available().then((a) => setClaude(a.installed), () => setClaude(false));
   }, [offer?.claudeSessionId]);
   if (!offer || (!offer.command && !(claude && offer.claudeSessionId))) return null;
 
@@ -252,9 +253,9 @@ function Offer({ paneId, info }: { paneId: string; info: TerminalInfo }) {
 
 async function continueSession(paneId: string, info: TerminalInfo, resumeId: string): Promise<void> {
   if (!info.cwd) return;
-  const started = await platform.claude.start({ folder: info.cwd, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId }, info.cols, info.rows, paneId);
+  const started = await attempt(platform.claude.start({ folder: info.cwd, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId }, info.cols, info.rows, paneId), "pane.claude.failed");
   if (!started) return;
-  await platform.terminals.close(info.id, true);
+  await attempt(platform.terminals.close(info.id, true));
   useTerminals.getState().put(started);
   useWorkspaces.setState((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: started.id } }));
   useWorkspaces.getState().dismissOffer(paneId);

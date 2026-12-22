@@ -11,9 +11,10 @@ import { middlePath } from "../../lib/paths";
 import { useNow } from "../../lib/useNow";
 import { platform } from "../../platform";
 import { useSettings } from "../../state/settings";
-import { useUi } from "../../state/ui";
+import { mustSucceed } from "../../state/attempt";
 import { openFolder } from "./actions";
-import { ago, elapsed, STALE_AFTER } from "./model/age";
+import { actionText } from "./model/events";
+import { ago, elapsed, sessionDuration, STALE_AFTER } from "./model/age";
 import { clockTime, headline, isStale } from "./model/words";
 import styles from "./claude.module.css";
 
@@ -122,7 +123,7 @@ export function Details({ session, children }: { session: ClaudeSession; childre
             })}
           </ul>
         )}
-        <p className={styles.quiet}>{t("claude.elapsed", { time: elapsed((session.endedAt ?? now) - session.startedAt) })}</p>
+        <p className={styles.quiet}>{t("claude.elapsed", { time: elapsed(sessionDuration(session, now)) })}</p>
       </Section>
 
       <Section title={t("claude.details.model")} testId="details-model">
@@ -200,7 +201,7 @@ function Subagents({ session, now }: { session: ClaudeSession; now: number }) {
                   </button>
                   <p className={styles.agentLine}>
                     {agent.type}
-                    {agent.state === "running" && agent.lastAction ? ` · ${agent.lastAction}` : ""}
+                    {agent.state === "running" && agent.lastAction ? ` · ${actionText(agent.lastAction)}` : ""}
                   </p>
                   {shown && (
                     <div className={styles.agentMore}>
@@ -212,7 +213,7 @@ function Subagents({ session, now }: { session: ClaudeSession; now: number }) {
                         <dt>{t("claude.agents.started")}</dt>
                         <dd>{clockTime(agent.startedAt)}</dd>
                         <dt>{t("claude.agents.lastAction")}</dt>
-                        <dd>{agent.lastAction ?? t("claude.unavailable")}</dd>
+                        <dd>{agent.lastAction ? actionText(agent.lastAction) : t("claude.unavailable")}</dd>
                       </dl>
                       {agent.finalMessage && <p className={styles.final}>{agent.finalMessage}</p>}
                     </div>
@@ -248,8 +249,7 @@ function Files({ session }: { session: ClaudeSession }) {
     return () => void (current = false);
   }, [session.id, moved]);
 
-  const editor = (path: string) =>
-    void platform.files.openInEditor(path).then((done) => done || useUi.getState().fail(t("claude.files.noEditor")));
+  const editor = (path: string) => mustSucceed(platform.files.openInEditor(path), "claude.files.noEditor");
   const full = (path: string) => `${session.folder.replace(/[\\/]+$/, "")}\\${path.replace(/\//g, "\\")}`;
 
   let body: ReactNode;
@@ -305,7 +305,7 @@ function Files({ session }: { session: ClaudeSession }) {
           {t("claude.files.vscode")}
         </Button>
         {szpflow && (
-          <Button size="s" variant="ghost" onClick={() => void platform.claude.openInSzpflow(session.folder).then((done) => done || useUi.getState().fail(t("error.folder")))}>
+          <Button size="s" variant="ghost" onClick={() => mustSucceed(platform.claude.openInSzpflow(session.folder), "error.folder")}>
             {t("claude.files.szpflow")}
           </Button>
         )}

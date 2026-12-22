@@ -8,7 +8,7 @@ import { middlePath } from "../../lib/paths";
 import { useNow } from "../../lib/useNow";
 import { showTerminal } from "./actions";
 import { ContextValue } from "./Details";
-import { ago, elapsed } from "./model/age";
+import { ago, elapsed, sessionDuration } from "./model/age";
 import { byAttention } from "./model/order";
 import { headline, isStale, runningSubagents, sessionName } from "./model/words";
 import { Requests } from "./Request";
@@ -89,9 +89,9 @@ function Card({ session }: { session: ClaudeSession }) {
             <div>
               <dt>
                 <Timer aria-hidden />
-                {t("claude.duration")}
+                {t(session.endedAt === null ? "claude.openFor" : "claude.duration")}
               </dt>
-              <dd>{elapsed((session.endedAt ?? now) - session.startedAt)}</dd>
+              <dd>{elapsed(sessionDuration(session, now))}</dd>
             </div>
             <div>
               <dt>{t("claude.lines")}</dt>

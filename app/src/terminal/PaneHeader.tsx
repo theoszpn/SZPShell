@@ -104,6 +104,38 @@ export function PaneHeader({ paneId, info, maximized, onDragStart }: Props) {
   );
 }
 
+/** The header of a Claude Code pane whose program is not running: it moves, splits and closes like any pane. */
+export function IdleHeader({ paneId, name, folder, maximized, onDragStart }: { paneId: string; name: string; folder: string | null; maximized: boolean; onDragStart: (event: PointerEvent) => void }) {
+  const { open, closePane, toggleMaximize } = useWorkspaces.getState();
+  const Kind = KIND_ICONS.claude;
+  return (
+    <header className={styles.header} data-testid="pane-header" aria-label={t("pane.header", { name })} onPointerDown={onDragStart} onDoubleClick={(e) => !(e.target as Element).closest("button") && toggleMaximize(paneId)}>
+      <span className={styles.kind} role="img" aria-label={t("pane.kind.claude")} title={`${t("pane.kind.claude")} · ${name}`}>
+        <Kind />
+      </span>
+      <span className={styles.unknown} title={folder ?? undefined}>
+        {name}
+      </span>
+      <span className={styles.end}>
+        <span className={styles.actions}>
+          <IconButton size="s" label={t("pane.splitRight")} data-testid="split-right" onClick={() => void open({ beside: paneId, side: "right" })}>
+            <Columns2 />
+          </IconButton>
+          <IconButton size="s" label={t("pane.splitDown")} data-testid="split-down" onClick={() => void open({ beside: paneId, side: "bottom" })}>
+            <Rows2 />
+          </IconButton>
+          <IconButton size="s" label={t(maximized ? "pane.restore" : "pane.maximize")} data-testid="maximize" onClick={() => toggleMaximize(paneId)}>
+            {maximized ? <Minimize2 /> : <Maximize2 />}
+          </IconButton>
+          <IconButton size="s" label={t("pane.close")} data-testid="close-pane" onClick={() => void closePane(paneId)}>
+            <X />
+          </IconButton>
+        </span>
+      </span>
+    </header>
+  );
+}
+
 function Subfolders({ anchor, path, onClose, onGo }: { anchor: HTMLElement | null; path: string | null; onClose: () => void; onGo: (path: string) => void }) {
   const [dirs, setDirs] = useState<{ name: string; path: string }[] | "loading" | "failed">("loading");
   useEffect(() => {

@@ -10,7 +10,8 @@ import { t } from "../../i18n";
 import { grouped } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
 import { useClaude } from "../../state/claude";
-import { elapsed } from "./model/age";
+import { elapsed, sessionDuration } from "./model/age";
+import { actionText, eventText } from "./model/events";
 import { byAttention } from "./model/order";
 import { cluster, clockRange, KINDS, kindOf, packLanes, pauses, rangeFacts, ticks, type Kind } from "./model/timeline";
 import { clockTime, sessionName } from "./model/words";
@@ -54,8 +55,9 @@ export function Timeline({ sessions }: { sessions: ClaudeSession[] }) {
 
 function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSession[] }) {
   const events = useClaude((s) => s.events[session.id]);
-  const live = session.state.value !== "ended" && session.terminalId !== null;
-  const now = useNow(live);
+  const open = session.endedAt === null;
+  const live = open && session.terminalId !== null;
+  const now = useNow(open);
   const [off, setOff] = useState<Set<Kind>>(new Set());
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
@@ -77,8 +79,7 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
 
   const list = events ?? [];
   const start = session.startedAt;
-  const last = Math.max(start, ...list.map((e) => e.time), ...session.subagents.map((a) => a.endedAt ?? a.startedAt));
-  const end = Math.max(start + 60_000, session.endedAt ?? (live ? now : last));
+  const end = Math.max(start + 60_000, start + sessionDuration(session, now));
   const inner = Math.max(0, width * zoom);
   const usable = Math.max(1, inner - MARK);
   const x = (time: number) => MARK / 2 + ((time - start) / (end - start)) * usable;
@@ -159,8 +160,9 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
       label: t("claude.details.subagents"),
       lanes: lanes.lanes,
       content: bars.map(({ agent, left, width: w }) => {
-        const label = `${agent.task || agent.type}`;
-        const name = t("claude.timeline.agent", { task: label, state: t(`claude.agents.state.${agent.state}`), from: clockTime(agent.startedAt), to: agent.endedAt ? clockTime(agent.endedAt) : t("claude.timeline.stillRunning") });
+        const label = agent.task || agent.type;
+        const spoken = agent.task && agent.type ? `${agent.type} · ${agent.task}` : label;
+        const name = t("claude.timeline.agent", { task: spoken, state: t(`claude.agents.state.${agent.state}`), from: clockTime(agent.startedAt), to: agent.endedAt ? clockTime(agent.endedAt) : t("claude.timeline.stillRunning") });
         const Icon = agent.state === "failed" && fits(w, "") ? CircleX : null;
         const written = w >= 8 * GLYPH;
         const initial = Icon ? null : (
@@ -197,12 +199,14 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
       key: kind,
       label: t(`claude.timeline.kind.${kind}`),
       content: cluster(own, MARK * msPerPixel).map((group) => {
-        const failed = kind === "tests" && group.items.some((e) => e.details.passed === false);
+        // Several runs close together: the last one is what stands.
+        const failed = kind === "tests" && group.items[group.items.length - 1]!.details.passed === false;
+        const result = t(failed ? "claude.summary.failed" : "claude.summary.passed");
         const Icon = failed ? CircleX : ICONS[kind];
         const name =
           group.items.length === 1
-            ? `${clockTime(group.time)} ${group.items[0]!.label}${kind === "tests" ? `: ${t(failed ? "claude.summary.failed" : "claude.summary.passed")}` : ""}`
-            : t("claude.timeline.group", { count: group.items.length, kind: t(`claude.timeline.kind.${kind}`), time: clockTime(group.time) });
+            ? `${clockTime(group.time)} ${eventText(group.items[0]!)}${kind === "tests" ? ` · ${result}` : ""}`
+            : `${t("claude.timeline.group", { count: group.items.length, kind: t(`claude.timeline.kind.${kind}`), time: clockTime(group.time) })}${kind === "tests" ? `, ${t("claude.timeline.lastResult", { result })}` : ""}`;
         return (
           <button
             key={`${group.time}-${group.items.length}`}
@@ -235,7 +239,7 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
           <Select label={t("claude.timeline.choose")} value={session.id} onChange={(id) => useClaude.getState().select(id)} options={sessions.map((s) => ({ value: s.id, label: sessionName(s) }))} />
         </span>
         <StateBadge session={session} />
-        <span className={styles.muted}>{t("claude.timeline.length", { from: clockTime(start), to: clockTime(end), time: elapsed(end - start) })}</span>
+        <span className={styles.muted}>{t("claude.timeline.length", { from: clockTime(start), to: clockTime(end), time: elapsed(sessionDuration(session, now)) })}</span>
         <span className={styles.gap} />
         <span className={styles.zoom}>
           <IconButton size="s" label={t("claude.timeline.zoomOut")} data-testid="zoom-out" disabled={zoom <= 1} onClick={() => zoomTo(zoom / 2)}>
@@ -264,6 +268,8 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
           </button>
         ))}
       </div>
+
+      {events !== undefined && <Legend kinds={POINTS.filter((kind) => !off.has(kind) && counts(kind) > 0)} agents={!off.has("agents") && session.subagents.length > 0} />}
 
       {events === undefined ? (
         <p className={styles.muted}>{t("claude.timeline.loading")}</p>
@@ -327,6 +333,28 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
   );
 }
 
+/** What the marks and letters of the chart mean: none of them says it by colour alone. */
+function Legend({ kinds, agents }: { kinds: Point[]; agents: boolean }) {
+  if (kinds.length === 0 && !agents) return null;
+  const entry = (Icon: LucideIcon, words: string, tone?: string) => (
+    <li key={words}>
+      <Icon aria-hidden className={tone} />
+      {words}
+    </li>
+  );
+  return (
+    <ul className={styles.legend} aria-label={t("claude.timeline.legend")} data-testid="timeline-legend">
+      {kinds.flatMap((kind) =>
+        kind === "tests"
+          ? [entry(CircleCheck, t("claude.timeline.legend.passed"), styles["mark-tests"]), entry(CircleX, t("claude.timeline.legend.failed"), styles["mark-errors"])]
+          : [entry(ICONS[kind], t(`claude.timeline.kind.${kind}`), styles[`mark-${kind}`])],
+      )}
+      {kinds.length > 0 && <li>{t("claude.timeline.legend.count")}</li>}
+      {agents && <li>{t("claude.timeline.legend.initial")}</li>}
+    </ul>
+  );
+}
+
 function PickedDetail({ picked }: { picked: Picked }) {
   if (!picked) return <p className={styles.muted}>{t("claude.timeline.pickHint")}</p>;
   if (picked.type === "pause") return <p>{t("claude.timeline.pause", { from: clockTime(picked.from), to: clockTime(picked.to) })}</p>;
@@ -342,7 +370,7 @@ function PickedDetail({ picked }: { picked: Picked }) {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {agent.lastAction && <p className={styles.mono}>{agent.lastAction}</p>}
+        {agent.lastAction && <p className={styles.mono}>{actionText(agent.lastAction)}</p>}
         {agent.finalMessage && <p>{agent.finalMessage}</p>}
       </div>
     );
@@ -353,7 +381,7 @@ function PickedDetail({ picked }: { picked: Picked }) {
         <li key={`${event.time}-${i}`}>
           <time>{clockTime(event.time)}</time>
           <span>
-            {event.label}
+            {eventText(event)}
             {event.type === "test-run" && <strong> · {t(event.details.passed === false ? "claude.summary.failed" : "claude.summary.passed")}</strong>}
             {event.details.message && <span className={styles.muted}> {event.details.message}</span>}
             {event.details.reason && event.type === "permission-denied" && <span className={styles.muted}> {event.details.reason}</span>}
@@ -395,7 +423,7 @@ function Range({ events, agents, from, to }: { events: ClaudeEvent[]; agents: Cl
           {facts.items.map((event, i) => (
             <li key={`${event.time}-${i}`}>
               <time>{clockTime(event.time)}</time>
-              <span>{event.label}</span>
+              <span>{eventText(event)}</span>
             </li>
           ))}
         </ul>

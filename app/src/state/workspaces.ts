@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { t } from "../i18n";
 import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
 import { platform } from "../platform";
+import { attempt } from "./attempt";
 import { useSettings } from "./settings";
 import { isBusy, useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -212,7 +213,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       try {
         const info = await platform.terminals.create({ ...(await connection(pane)), profileId: pane.profileId, cwd: pane.cwd, title: pane.title, cols: 80, rows: 24, mode: pane.mode ?? settings.defaultMode, paneId });
         // The pane may have been closed while the shell was starting.
-        if (!workspaceOfPane(get().workspaces, paneId)) return void platform.terminals.close(info.id, true);
+        if (!workspaceOfPane(get().workspaces, paneId)) return void attempt(platform.terminals.close(info.id, true));
         // A newer update may have arrived already: it wins.
         if (!useTerminals.getState().infos[info.id]) useTerminals.getState().put(info);
         set((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: info.id } }));
@@ -225,11 +226,12 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
     async closePane(paneId) {
       const terminal = get().terminalOf[paneId];
       if (terminal) {
-        const closed = await platform.terminals.close(terminal, false);
+        const closed = await attempt(platform.terminals.close(terminal, false));
+        if (closed === null) return;
         if (!closed) {
           const yes = await useUi.getState().ask({ title: t("confirm.closePane.title"), body: t("confirm.closePane.body"), action: t("action.close"), danger: true });
           if (!yes) return;
-          await platform.terminals.close(terminal, true);
+          if ((await attempt(platform.terminals.close(terminal, true))) === null) return;
         }
       }
       detach(paneId);
@@ -252,7 +254,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         const workspaces = s.workspaces.filter((w) => w.id !== id);
         return { workspaces, activeId: s.activeId === id ? (workspaces[0]?.id ?? null) : s.activeId };
       });
-      await Promise.all(terminals.map((terminal) => platform.terminals.close(terminal, true)));
+      await Promise.all(terminals.map((terminal) => attempt(platform.terminals.close(terminal, true))));
     },
 
     newWorkspace() {
@@ -366,7 +368,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         .catch(() => null);
       if (!started) return false;
       if (!workspaceOfPane(get().workspaces, paneId)) {
-        void platform.terminals.close(started.id, true);
+        void attempt(platform.terminals.close(started.id, true));
         return true;
       }
       useTerminals.getState().put(started);

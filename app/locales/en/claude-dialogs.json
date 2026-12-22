@@ -86,5 +86,8 @@
   "claude.past.resumeTitle": "Resume a session",
   "claude.past.forkTitle": "Copy as a new session",
   "claude.new.resumeOf": "Resumed session:",
-  "claude.new.copyOf": "Copied session:"
+  "claude.new.copyOf": "Copied session:",
+  "claude.new.commandNeedsFolder": "Choose a folder to see the command.",
+  "claude.new.commandFailed": "The command cannot be shown.",
+  "claude.new.browseFailed": "The folder picker could not be opened."
 }

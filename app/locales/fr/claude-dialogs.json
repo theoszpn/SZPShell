@@ -86,5 +86,8 @@
   "claude.past.resumeTitle": "Reprendre une session",
   "claude.past.forkTitle": "Copier en nouvelle session",
   "claude.new.resumeOf": "Session reprise :",
-  "claude.new.copyOf": "Session copiée :"
+  "claude.new.copyOf": "Session copiée :",
+  "claude.new.commandNeedsFolder": "Choisissez un dossier pour voir la commande.",
+  "claude.new.commandFailed": "La commande ne peut pas être affichée.",
+  "claude.new.browseFailed": "Le choix d’un dossier n’a pas pu s’ouvrir."
 }

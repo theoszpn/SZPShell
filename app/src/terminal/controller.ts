@@ -17,6 +17,7 @@ import { useSerial } from "../state/serial";
 import { useSettings } from "../state/settings";
 import { stampLines, timeOfDay } from "../lib/stamps";
 import { noteTyping, useTerminals } from "../state/terminals";
+import { mustSucceed } from "../state/attempt";
 import { useUi } from "../state/ui";
 import { BlockKeeper } from "./blocks/keeper";
 import { claudeHasKeyboard, routeKey } from "./keys";
@@ -491,7 +492,7 @@ export class TerminalController {
 
   private openLink(uri: string): void {
     if (!/^https?:\/\//i.test(uri)) return;
-    void platform.files.openLink(uri).then((opened) => opened || useUi.getState().fail(t("link.failed")));
+    mustSucceed(platform.files.openLink(uri), "link.failed");
   }
 
   showTarget(uri: string | null): void {

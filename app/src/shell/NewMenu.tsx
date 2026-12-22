@@ -23,7 +23,7 @@ export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClo
   useEffect(() => {
     if (!anchor) return;
     platform.terminals.profiles().then(setProfiles, () => setProfiles("failed"));
-    void platform.claude.available().then((a) => setClaude(a.installed));
+    void platform.claude.available().then((a) => setClaude(a.installed), () => setClaude(false));
   }, [anchor]);
 
   const choose = (action: () => unknown) => () => {

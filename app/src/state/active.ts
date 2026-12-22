@@ -83,7 +83,7 @@ export async function submitTo(info: TerminalInfo, text: string): Promise<boolea
     return false;
   }
   const controller = existingController(info.id);
-  const sent = controller ? await controller.submit(text) : (await platform.terminals.submit(info.id, text)).ok;
+  const sent = controller ? await controller.submit(text) : (await platform.terminals.submit(info.id, text).catch(() => ({ ok: false }))).ok;
   if (sent) remember(text, info.cwd);
   else useUi.getState().fail(t("run.refused"));
   return sent;

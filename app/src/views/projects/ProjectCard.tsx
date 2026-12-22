@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { isLive } from "../../lib/projectRun";
 import { middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
+import { mustSucceed } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
 import { actionsOf, mainAction, runKey, useProjects } from "../../state/projects";
 import { useSettings } from "../../state/settings";
@@ -44,7 +45,6 @@ export function ProjectCard({ project, first }: { project: Project; first: boole
     useUi.getState().show("claude");
     useClaude.getState().openDialog({ type: "new", night: false, folder: project.path });
   };
-  const failed = (done: boolean) => done || useUi.getState().fail(t("error.folder"));
   const erase = async () => {
     const yes = await useUi.getState().ask({ title: t("projects.removeTitle", { name: project.name }), body: t("projects.removeBody"), action: t("projects.remove"), danger: true });
     if (yes) await remove(project.id);
@@ -119,11 +119,11 @@ export function ProjectCard({ project, first }: { project: Project; first: boole
           </Button>
         )}
         {vscode && (
-          <Button size="s" variant="ghost" icon={<Code />} onClick={() => void platform.files.openInEditor(project.path).then(failed)}>
+          <Button size="s" variant="ghost" icon={<Code />} onClick={() => mustSucceed(platform.files.openInEditor(project.path), "error.folder")}>
             VS Code
           </Button>
         )}
-        <Button size="s" variant="ghost" icon={<FolderOpen />} data-testid="project-folder" onClick={() => void platform.files.showInFolder(project.path).then(failed)}>
+        <Button size="s" variant="ghost" icon={<FolderOpen />} data-testid="project-folder" onClick={() => mustSucceed(platform.files.showInFolder(project.path), "error.folder")}>
           {t("projects.folder")}
         </Button>
       </div>

@@ -14,7 +14,8 @@ export async function guard(info: TerminalInfo, text: string): Promise<{ caution
   const worst = findings[0];
   if (worst?.level === "destructive") {
     const context = { kind: info.kind, cwd: info.cwd, home: useSettings.getState().info?.home ?? "" };
-    const targets = await inspectTargets(findings, context, platform.files);
+    // Targets that cannot be looked at are left out: the question is asked all the same.
+    const targets = await inspectTargets(findings, context, platform.files).catch(() => []);
     const rules = [...new Set(findings.filter((f) => f.level === "destructive").map((f) => f.rule))];
     return (await useUi.getState().askDanger({ command: text, rules, targets })) ? { caution: null } : null;
   }

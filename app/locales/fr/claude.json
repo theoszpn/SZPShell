@@ -168,5 +168,7 @@
   "claude.remove.body": "La session quitte cette liste et ses événements enregistrés sont supprimés. L’historique de Claude Code est conservé.",
   "claude.remove.failed": "Cette session n’a pas pu être retirée.",
   "claude.state.starting": "Démarrage",
-  "claude.head.starting": "Claude Code n’a pas encore répondu : regardez son terminal"
+  "claude.head.starting": "Claude Code n’a pas encore répondu : regardez son terminal",
+  "claude.openFor": "Ouverte depuis",
+  "claude.request.scroll": "Faites défiler la demande jusqu’au bout pour pouvoir l’autoriser."
 }

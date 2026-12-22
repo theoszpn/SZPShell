@@ -124,6 +124,7 @@
   "error.create": "Le terminal n’a pas pu être ouvert.",
   "error.folder": "Ce dossier n’a pas pu être ouvert.",
   "error.save": "Les réglages n’ont pas pu être enregistrés.",
+  "error.action": "L’action n’a pas abouti.",
   "error.clipboard": "Le presse-papiers n’est pas accessible.",
   "error.start": "SZPShell n’a pas pu démarrer.",
   "split.width": "Redimensionner en largeur",

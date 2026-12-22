@@ -84,5 +84,7 @@
   "claude.night.awake.off": "SZPShell is not keeping the computer awake: check the sleep settings.",
   "claude.night.windows-update.pauseUnknown": "Whether updates are paused could not be read.",
   "claude.night.permission-mode.unknown": "The permission mode could not be read.",
-  "claude.night.permission-mode.deniesUnknown": "Whether the project denies questions could not be read."
+  "claude.night.permission-mode.deniesUnknown": "Whether the project denies questions could not be read.",
+  "claude.night.openFailed": "The Windows page could not be opened.",
+  "claude.summary.recorded": "{{time}} until the last recorded activity"
 }

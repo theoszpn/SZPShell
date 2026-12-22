@@ -1,0 +1,81 @@
+{
+  "name": "@szpshell/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SZPShell desktop shell",
+  "author": "SZP",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --dir tests --passWithNoTests",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0",
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@szpshell/core": "1.0.0",
+    "@types/node": "^24.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/addon-serialize": "^0.14.0"
+  },
+  "build": {
+    "appId": "fr.szpshell.app",
+    "productName": "SZPShell",
+    "electronVersion": "45.8.2",
+    "copyright": "Copyright © 2026 SZP",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json",
+      "!node_modules/node-pty/{src,deps,third_party,scripts,typings}/**",
+      "!node_modules/node-pty/binding.gyp",
+      "!node_modules/**/prebuilds/{android-arm,android-arm64,darwin-x64+arm64,linux-arm,linux-arm64,linux-x64,win32-arm64,win32-ia32}/**",
+      "!node_modules/**/*.{pdb,map,md,ts}",
+      "!node_modules/@serialport/bindings-cpp/{src,binding.gyp}"
+    ],
+    "extraResources": [
+      {
+        "from": "integration",
+        "to": "integration"
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "SZPShell-${version}-windows-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "asarUnpack": [
+      "node_modules/**"
+    ]
+  }
+}

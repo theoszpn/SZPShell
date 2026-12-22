@@ -1,0 +1,28 @@
+{
+  "name": "szpshell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SZPShell: pleasant terminals for Windows, with a control room for Claude Code.",
+  "license": "MIT",
+  "workspaces": [
+    "core",
+    "app",
+    "desktop",
+    "e2e"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app",
+    "typecheck": "npm run typecheck -w core && npm run typecheck -w app && npm run typecheck -w desktop && npm run typecheck -w e2e",
+    "lint": "node scripts/lint-tokens.mjs && node scripts/lint-i18n.mjs",
+    "unit": "npm run test -w core && npm run test -w app && npm run test -w desktop",
+    "icon": "node scripts/build-icon.mjs",
+    "e2e:web": "npm run test:web -w e2e",
+    "pack": "npm run pack -w desktop",
+    "e2e:desktop": "npm run test:desktop -w e2e",
+    "e2e:claude": "npm run test:claude -w e2e",
+    "dist": "npm run dist -w desktop",
+    "verify": "npm run typecheck && npm run lint && npm run unit && npm run build && npm run e2e:web",
+    "verify:all": "npm run verify && npm run pack && npm run e2e:desktop && npm run dist"
+  }
+}

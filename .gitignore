@@ -1,0 +1,21 @@
+# Private or local material. Never commit.
+reference/
+claude-setup/
+LAUNCH.md
+GOAL.md
+notes/
+.playwright-browsers/
+
+node_modules/
+dist/
+release/
+.tmp/
+*.log
+*.tsbuildinfo
+e2e/shots/
+e2e/test-results/
+e2e/playwright-report/
+.claude/settings.local.json
+.env
+.env.*
+!.env.example

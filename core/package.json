@@ -1,0 +1,20 @@
+{
+  "name": "@szpshell/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SZPShell logic: pure TypeScript, no Electron, no React",
+  "exports": {
+    "./types": "./src/types.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --dir tests --passWithNoTests"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

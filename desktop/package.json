@@ -11,7 +11,8 @@
     "test": "vitest run --dir tests --passWithNoTests",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "check:host": "npm run build && electron scripts/host-check.cjs"
   },
   "dependencies": {
     "node-pty": "1.1.0",
@@ -40,13 +41,25 @@
       "dist/**/*",
       "!dist/**/*.map",
       "package.json",
+      "icons/icon.png",
       "!node_modules/node-pty/{src,deps,third_party,scripts,typings}/**",
       "!node_modules/node-pty/binding.gyp",
+      "!node_modules/node-pty/prebuilds/{darwin-arm64,darwin-x64,win32-arm64}/**",
       "!node_modules/**/prebuilds/{android-arm,android-arm64,darwin-x64+arm64,linux-arm,linux-arm64,linux-x64,win32-arm64,win32-ia32}/**",
       "!node_modules/**/*.{pdb,map,md,ts}",
-      "!node_modules/@serialport/bindings-cpp/{src,binding.gyp}"
+      "!node_modules/**/*.test.js",
+      "!node_modules/@serialport/bindings-cpp/{src,binding.gyp}",
+      "!node_modules/node-addon-api/**"
     ],
     "extraResources": [
+      {
+        "from": "../app/dist",
+        "to": "app",
+        "filter": [
+          "**/*",
+          "!**/*.map"
+        ]
+      },
       {
         "from": "integration",
         "to": "integration"
@@ -64,7 +77,8 @@
           ]
         }
       ],
-      "artifactName": "SZPShell-${version}-windows-x64.${ext}"
+      "artifactName": "SZPShell-${version}-windows-x64.${ext}",
+      "icon": "icons/icon.ico"
     },
     "nsis": {
       "oneClick": true,

@@ -14,9 +14,11 @@ if [ -z "$SZP_NO_PROFILE" ]; then
   unset __szp_f __szp_found
 fi
 
+# Set by SZPShell's own tests: nothing they run may reach the user's history file.
+[ -n "$SZP_NO_HISTORY" ] && unset HISTFILE
 __szp_nonce=$SZP_NONCE
 # Programs started from this shell must not learn the nonce.
-unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE
+unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE SZP_NO_HISTORY
 __szp_ran=
 __szp_first=1
 # Must be set and non-empty: bash skips the offset of an unset variable, and with it the flag.
@@ -44,7 +46,7 @@ __szp_preexec() {
   c=${c//\\/\\\\}
   c=${c//$'\n'/\\n}
   c=${c//[[:cntrl:]]/}
-  printf '\e]7717;%s;E;%s\a\e]133;C;szp=%s\a' "$__szp_nonce" "$c" "$__szp_nonce"
+  printf '\e]7717;%s;E;esc:%s\a\e]133;C;szp=%s\a' "$__szp_nonce" "$c" "$__szp_nonce"
 }
 
 # Some prompt tools rebuild PS1 at every prompt: wrap it again when our marks are gone.

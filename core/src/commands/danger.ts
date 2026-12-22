@@ -1,0 +1,197 @@
+// Danger rules (SPEC 10.1). A command is only ever READ here, never run.
+// `destructive` asks for a second confirmation; `caution` shows one quiet line.
+// False alarms matter as much as misses: text inside quotes is never a command.
+import type { DangerFinding, DangerLevel } from "../types";
+import { programOf, splitCommand, type Segment, type Word } from "./split";
+
+const flags = (args: Word[]) => args.filter((a) => !a.quoted && /^(-|\/[A-Za-z?])/.test(a.text)).map((a) => a.text);
+const plain = (args: Word[]) => args.filter((a) => a.quoted || !/^-/.test(a.text)).map((a) => a.text);
+const hasFlag = (args: Word[], re: RegExp) => flags(args).some((f) => re.test(f));
+/** bash short flags may be grouped: -rf, -fr, -Rf. */
+const hasShort = (args: Word[], letter: string) => flags(args).some((f) => /^-[A-Za-z]+$/.test(f) && f.toLowerCase().includes(letter));
+const psFlag = (args: Word[], name: string) => {
+  // PowerShell accepts any unambiguous prefix: -Rec, -Recurse, -r is ambiguous but common.
+  const re = new RegExp(`^-(${name.slice(0, 1)}|${name.slice(0, 3)}[a-z]*)$`, "i");
+  return flags(args).some((f) => re.test(f) && name.toLowerCase().startsWith(f.slice(1).toLowerCase()));
+};
+
+interface Hit {
+  level: DangerLevel;
+  rule: string;
+  targets?: string[];
+}
+
+const DOWNLOADERS = /^(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)$/;
+const SHELLS = /^(bash|sh|zsh|iex|invoke-expression|powershell|pwsh|cmd|python|python3|node)$/;
+const REG_PATH = /^(hk(lm|cu|cr|u|cc)|hkey_[a-z_]+|registry::)[:\\]/i;
+
+function check(segment: Segment, previous: Segment | null): Hit[] {
+  const { name, args } = programOf(segment);
+  const hits: Hit[] = [];
+  const sub = args.find((a) => !a.quoted && !/^-/.test(a.text))?.text.toLowerCase() ?? "";
+  const rest = args.slice(args.findIndex((a) => a.text.toLowerCase() === sub) + 1);
+  const targets = plain(args);
+
+  switch (name) {
+    case "rm":
+    case "rmdir":
+    case "rd":
+    case "del":
+    case "erase":
+    case "ri":
+    case "remove-item": {
+      const recursive = hasShort(args, "r") || hasFlag(args, /^--recursive$/i) || psFlag(args, "recurse") || hasFlag(args, /^\/s$/i);
+      const forced = hasShort(args, "f") || hasFlag(args, /^--force$/i) || psFlag(args, "force") || hasFlag(args, /^\/[fq]$/i);
+      const registry = targets.some((t) => REG_PATH.test(t));
+      if (registry) hits.push({ level: "destructive", rule: "registry-delete", targets });
+      else if (recursive) hits.push({ level: "destructive", rule: "delete-recursive", targets: targets.filter((t) => !/^\/[a-z]$/i.test(t)) });
+      else if (forced) hits.push({ level: "destructive", rule: "delete-forced", targets: targets.filter((t) => !/^\/[a-z]$/i.test(t)) });
+      else if (targets.some((t) => /[*?]/.test(t))) hits.push({ level: "caution", rule: "delete-wildcard", targets });
+      break;
+    }
+    case "format":
+      if (targets.some((t) => /^[a-z]:$/i.test(t))) hits.push({ level: "destructive", rule: "format-disk", targets });
+      break;
+    case "diskpart":
+    case "format-volume":
+    case "clear-disk":
+    case "initialize-disk":
+    case "remove-partition":
+    case "mkfs":
+    case "fdisk":
+    case "parted":
+      hits.push({ level: "destructive", rule: "disk-tool", targets });
+      break;
+    case "dd":
+      if (args.some((a) => /^of=/.test(a.text))) hits.push({ level: "destructive", rule: "disk-tool", targets: args.filter((a) => /^of=/.test(a.text)).map((a) => a.text.slice(3)) });
+      break;
+    case "git": {
+      if (sub === "reset" && hasFlag(rest, /^--hard$/)) hits.push({ level: "destructive", rule: "git-reset-hard" });
+      else if (sub === "clean" && (hasShort(rest, "f") || hasFlag(rest, /^--force$/))) hits.push({ level: "destructive", rule: "git-clean" });
+      else if (sub === "push" && (hasFlag(rest, /^(--force|--force-with-lease(=.*)?|--mirror|--delete)$/) || hasShort(rest, "f") || plain(rest).some((t) => /^\+|^:/.test(t)))) hits.push({ level: "destructive", rule: "git-push-force" });
+      else if ((sub === "checkout" && rest.some((a) => a.text === "--") && plain(rest).some((t) => t === ".")) || (sub === "restore" && plain(rest).some((t) => t === "."))) hits.push({ level: "caution", rule: "git-discard" });
+      else if (sub === "branch" && hasShort(rest, "d") && flags(rest).some((f) => f === "-D")) hits.push({ level: "caution", rule: "git-branch-delete" });
+      else if (sub === "stash" && /^(drop|clear)$/.test(plain(rest)[0] ?? "")) hits.push({ level: "caution", rule: "git-stash-drop" });
+      break;
+    }
+    case "shutdown":
+    case "restart-computer":
+    case "stop-computer":
+    case "reboot":
+    case "poweroff":
+      if (!(name === "shutdown" && hasFlag(args, /^[/-]a$/i))) hits.push({ level: "caution", rule: "shutdown" });
+      break;
+    case "reg":
+      if (/^(delete|import|restore|unload)$/.test(sub)) hits.push({ level: "destructive", rule: "registry-delete", targets: plain(rest) });
+      else if (/^(add|copy)$/.test(sub)) hits.push({ level: "caution", rule: "registry-edit", targets: plain(rest) });
+      break;
+    case "regedit":
+      hits.push({ level: "caution", rule: "registry-edit", targets });
+      break;
+    case "set-itemproperty":
+    case "new-itemproperty":
+    case "new-item":
+    case "sp":
+      if (targets.some((t) => REG_PATH.test(t))) hits.push({ level: "caution", rule: "registry-edit", targets });
+      break;
+    case "remove-itemproperty":
+    case "rp":
+      if (targets.some((t) => REG_PATH.test(t))) hits.push({ level: "destructive", rule: "registry-delete", targets });
+      break;
+    case "taskkill":
+    case "stop-process":
+    case "kill":
+    case "pkill":
+    case "killall":
+      if (hasFlag(args, /^(\/f|-9|-kill|-sigkill)$/i) || psFlag(args, "force") || name === "killall" || name === "pkill") hits.push({ level: "caution", rule: "kill-forced", targets });
+      break;
+    case "chmod":
+    case "chown":
+    case "icacls":
+    case "takeown":
+      if (hasShort(args, "r") || hasFlag(args, /^(\/t|\/r|--recursive)$/i)) hits.push({ level: "caution", rule: "permissions-recursive", targets });
+      break;
+    case "set-executionpolicy":
+      hits.push({ level: "caution", rule: "execution-policy" });
+      break;
+    case "mv":
+    case "move":
+    case "move-item":
+    case "cp":
+    case "copy":
+    case "copy-item":
+    case "xcopy":
+    case "robocopy":
+      if (name === "robocopy" && hasFlag(args, /^\/(mir|purge)$/i)) hits.push({ level: "destructive", rule: "mirror-copy", targets });
+      break;
+    case "docker":
+      if ((sub === "system" && plain(rest)[0] === "prune") || (sub === "volume" && /^(rm|prune)$/.test(plain(rest)[0] ?? ""))) hits.push({ level: "caution", rule: "docker-prune" });
+      break;
+    case "npm":
+    case "pnpm":
+    case "yarn":
+      break;
+    default:
+      break;
+  }
+
+  // Something downloaded and handed straight to a shell.
+  if (segment.joinedBy === "|" && previous && DOWNLOADERS.test(programOf(previous).name) && SHELLS.test(name)) {
+    hits.push({ level: "destructive", rule: "download-run", targets: plain(programOf(previous).args).filter((t) => /^https?:/i.test(t)) });
+  }
+  if ((name === "iex" || name === "invoke-expression") && args.some((a) => /\b(iwr|irm|invoke-webrequest|invoke-restmethod|downloadstring|curl|wget)\b/i.test(a.text))) {
+    hits.push({ level: "destructive", rule: "download-run" });
+  }
+  if (/^(bash|sh|zsh)$/.test(name) && args.some((a) => /^<\(/.test(a.text)) && args.some((a) => /curl|wget/.test(a.text))) hits.push({ level: "destructive", rule: "download-run" });
+
+  // `>` replaces a file's content; `>>` only adds.
+  const overwrites = segment.redirects.filter((r) => r.op === ">" && !/^(nul|\/dev\/null|\$null|&\d)$/i.test(r.target)).map((r) => r.target);
+  if (overwrites.length > 0) hits.push({ level: "caution", rule: "overwrite-redirect", targets: overwrites });
+  if ((name === "out-file" || name === "set-content") && !psFlag(args, "append") && previous) hits.push({ level: "caution", rule: "overwrite-redirect", targets });
+  return hits;
+}
+
+/** Every danger found in a command line, most serious first. Empty for a normal command. */
+export function findDangers(line: string): DangerFinding[] {
+  if (line.length > 20000) line = line.slice(0, 20000);
+  const segments = splitCommand(line);
+  const out: DangerFinding[] = [];
+  segments.forEach((segment, i) => {
+    const previous = i > 0 ? segments[i - 1]! : null;
+    for (const hit of check(segment, previous)) {
+      const match = segment.words.map((w) => (w.quoted ? `"${w.text}"` : w.text)).join(" ");
+      if (!out.some((o) => o.rule === hit.rule && o.match === match)) out.push({ level: hit.level, rule: hit.rule, match, targets: (hit.targets ?? []).slice(0, 20) });
+    }
+  });
+  const rank: Record<DangerLevel, number> = { destructive: 0, caution: 1, normal: 2 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
+}
+
+export function dangerLevel(line: string): DangerLevel {
+  return findDangers(line)[0]?.level ?? "normal";
+}
+
+/** Every rule id, for translations and tests. */
+export const DANGER_RULES = [
+  "delete-recursive",
+  "delete-forced",
+  "delete-wildcard",
+  "format-disk",
+  "disk-tool",
+  "git-reset-hard",
+  "git-clean",
+  "git-push-force",
+  "git-discard",
+  "git-branch-delete",
+  "git-stash-drop",
+  "shutdown",
+  "registry-delete",
+  "registry-edit",
+  "kill-forced",
+  "permissions-recursive",
+  "execution-policy",
+  "mirror-copy",
+  "docker-prune",
+  "download-run",
+  "overwrite-redirect",
+] as const;

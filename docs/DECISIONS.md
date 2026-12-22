@@ -15,3 +15,10 @@ One line each: what, and why. Newest at the bottom.
 - **`subagentStatusLine` is not used.** Why: Claude Code 2.1.355 prints a deprecation warning on screen when it is set. Subagents come from hooks; their tokens and model show "Not available".
 - **The Restricted policy is simulated in tests with `PSExecutionPolicyPreference` for one process.** Why: the machine's policy must never change.
 - **`*.bash` files are stored with LF endings (`.gitattributes`).** Why: bash fails on CRLF.
+
+## S1 to S4
+
+- **A question card shows the question and its options, and answers through "Open terminal".** Why: answering from a card needs a `PreToolUse` hook that Claude Code waits for, and while it waits the terminal's own dialog is not shown, which breaks "answering in either place works". Permissions keep both ways.
+- **Secret masking is SZPFlow's `core/src/security`, copied unchanged.** Why: SPEC 8.2 asks for the same rules.
+- **Danger rules read a command with a small splitter that keeps quoted text as one word.** Why: `echo "rm -rf /"` and a commit message must never raise a warning.
+- **Detected project commands never contain a name that needs quoting** (script names, file names outside a safe set are left out). Why: a hostile `package.json` must not be able to build a command line.

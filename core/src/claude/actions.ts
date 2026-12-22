@@ -1,0 +1,95 @@
+// Turns a tool call into plain words and into the few details that are safe to store
+// (SPEC 8.2: tool name, file path, first line of a command — never contents or full output).
+import { maskSecrets } from "../security/mask";
+import { bag, baseName, clean, firstLine, str } from "./read";
+
+export interface ToolWords {
+  /** Translation key of the sentence: "claude.now.editing". */
+  key: string;
+  /** What the sentence is about: a file name, a command, a count. */
+  detail: string;
+  /** Short English label stored with the event: "Edit tokens.css". */
+  label: string;
+  path?: string;
+  command?: string;
+  /** Set for commands that run tests. */
+  testRun?: boolean;
+  /** Set for `git commit`. */
+  commit?: boolean;
+}
+
+const TEST_RUN = /(?:^|[\s;&|(])(?:npm\s+(?:run\s+)?(?:test|verify|unit|e2e)[\w:-]*|npx\s+(?:vitest|jest|playwright\s+test)|pnpm\s+(?:run\s+)?test|yarn\s+test|vitest|jest|pytest|python\s+-m\s+(?:pytest|unittest)|cargo\s+test|go\s+test|dotnet\s+test|pio\s+test)\b/i;
+const COMMIT = /(?:^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?commit\b/i;
+
+export function describeTool(toolName: string, input: unknown): ToolWords {
+  const tool = clean(toolName, 80) || "Tool";
+  const data = bag(input) ?? {};
+  const file = str(data.file_path) ?? str(data.path) ?? str(data.notebook_path);
+  switch (tool) {
+    case "Bash":
+    case "PowerShell": {
+      const command = maskSecrets(firstLine(str(data.command, 20000) ?? ""));
+      const full = str(data.command, 20000) ?? "";
+      const testRun = TEST_RUN.test(full);
+      const commit = COMMIT.test(full);
+      return { key: testRun ? "claude.now.tests" : "claude.now.running", detail: command, label: `Run ${command}`.trim(), command, testRun, commit };
+    }
+    case "Write":
+      return fileWords("claude.now.writing", "Write", file);
+    case "Edit":
+    case "MultiEdit":
+    case "NotebookEdit":
+      return fileWords("claude.now.editing", "Edit", file);
+    case "Read":
+      return fileWords("claude.now.reading", "Read", file);
+    case "Glob":
+    case "Grep": {
+      const pattern = clean(str(data.pattern) ?? "", 80);
+      return { key: "claude.now.searching", detail: pattern, label: `Search ${pattern}`.trim() };
+    }
+    case "WebFetch":
+    case "WebSearch": {
+      const what = clean(str(data.url) ?? str(data.query) ?? "", 120);
+      return { key: "claude.now.web", detail: what, label: `Web ${what}`.trim() };
+    }
+    case "Agent":
+    case "Task": {
+      const task = clean(str(data.description) ?? firstLine(str(data.prompt) ?? ""), 120);
+      return { key: "claude.now.startingAgent", detail: task, label: `Start agent: ${task}` };
+    }
+    case "TodoWrite":
+    case "TaskCreate":
+    case "TaskUpdate":
+      return { key: "claude.now.planning", detail: "", label: "Update the task list" };
+    case "AskUserQuestion":
+      return { key: "claude.now.asking", detail: "", label: "Ask a question" };
+    case "ExitPlanMode":
+      return { key: "claude.now.plan", detail: "", label: "Present a plan" };
+    default:
+      return { key: "claude.now.tool", detail: tool, label: tool };
+  }
+}
+
+function fileWords(key: string, verb: string, file: string | null): ToolWords {
+  const path = file ? clean(file, 500) : undefined;
+  const name = path ? baseName(path) : "";
+  return { key, detail: name, label: `${verb} ${name}`.trim(), path };
+}
+
+/** The complete command or file of a permission request, for the card. Secrets stay: the user must see what he approves. */
+export function permissionDetail(toolName: string, input: unknown): string {
+  const data = bag(input) ?? {};
+  const command = str(data.command, 20000);
+  if (command !== null) return clean(command.replace(/\r?\n/g, "\n"), 20000);
+  const file = str(data.file_path) ?? str(data.path) ?? str(data.notebook_path);
+  if (file !== null) return clean(file, 2000);
+  const url = str(data.url) ?? str(data.query);
+  if (url !== null) return clean(url, 2000);
+  let text = "";
+  try {
+    text = JSON.stringify(data, null, 1) ?? "";
+  } catch {
+    text = "";
+  }
+  return clean(text.replace(/\n\s*/g, " "), 2000) || clean(toolName, 80);
+}

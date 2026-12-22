@@ -1,0 +1,60 @@
+// What is sent to a shell for a text of the input box, or for a paste.
+import type { ShellFamily } from "../types";
+
+/** The chord PowerShell's integration binds to "fetch the box text and run it". */
+export const PS_RUN_CHORD = "\x1b[24;6~";
+/** The same, inserting without running. */
+export const PS_INSERT_CHORD = "\x1b[23;6~";
+
+/** CRLF becomes LF; every control character except tab and newline is removed. */
+export function sanitizePaste(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+export interface ShellInput {
+  family: ShellFamily;
+  /** PowerShell reported that PSReadLine can take the box text. */
+  box: boolean;
+  /** The program asked for bracketed paste. */
+  bracketedPaste: boolean;
+  /** Keys were typed at this prompt: the line may not be empty. */
+  dirty: boolean;
+}
+
+export type SubmitPlan =
+  /** Hand `text` over the private pipe, then write `keys`. */
+  | { method: "pipe"; text: string; keys: string }
+  | { method: "paste"; keys: string }
+  /** `before` (clearing the line) is written on its own first; then one line per prompt. */
+  | { method: "typed"; before: string; lines: string[] };
+
+/** Null when the text cannot be handed over exactly: it must then be refused. */
+export function planSubmit(raw: string, shell: ShellInput): SubmitPlan | null {
+  const text = sanitizePaste(raw).replace(/\n+$/, "");
+  if (shell.family === "powershell") {
+    if (!shell.box) return null;
+    return text ? { method: "pipe", text, keys: PS_RUN_CHORD } : { method: "typed", before: "", lines: [""] };
+  }
+  if (shell.family === "bash") {
+    // Ctrl+E, Ctrl+U: what was typed directly must not join the box text.
+    const clear = shell.dirty ? "\x05\x15" : "";
+    if (!text) return { method: "typed", before: clear, lines: [""] };
+    if (shell.bracketedPaste) return { method: "paste", keys: `${clear}\x1b[200~${text}\x1b[201~\r` };
+    // Typed, a tab would ask for completion instead of being written.
+    if (text.includes("\t")) return null;
+    return { method: "typed", before: clear, lines: [text.replace(/\n/g, "\r")] };
+  }
+  // cmd clears its line with Escape and has no multi-line input.
+  return { method: "typed", before: shell.dirty ? "\x1b" : "", lines: text.replace(/\t/g, " ").split("\n") };
+}
+
+/**
+ * Keys for a paste that must not run anything by itself. At a prompt without bracketed paste a
+ * newline would be Enter, so the lines are joined; a running program receives them as typed.
+ */
+export function pasteKeys(raw: string, options: { bracketedPaste: boolean; atPrompt: boolean }): string {
+  const text = sanitizePaste(raw);
+  if (options.bracketedPaste) return `\x1b[200~${text.replace(/\n/g, "\r")}\x1b[201~`;
+  if (options.atPrompt) return text.replace(/\n+$/, "").replace(/\n+/g, " ");
+  return text.replace(/\n/g, "\r");
+}

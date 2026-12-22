@@ -1,0 +1,59 @@
+# Not run in GitHub Actions as of 2026-12-22: nothing has been pushed or tagged.
+name: Release
+
+# Pushing a tag `v1...` checks the project, builds the unsigned Windows installer and publishes it as
+# a GitHub release. The tag must be "v" + the version in package.json. A tag with a suffix
+# (`v1.1.0-beta.1`) is published as a pre-release.
+on:
+  push:
+    tags: ["v1*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}\.playwright-browsers
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Fails in seconds rather than after the build.
+      - name: Check the tag
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version" -and -not $env:GITHUB_REF_NAME.StartsWith("v$version-")) {
+            throw "tag $env:GITHUB_REF_NAME does not match version $version"
+          }
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run verify
+      - run: npm run pack
+      - run: npm run e2e:desktop
+      - run: npm run dist -w desktop -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          if-no-files-found: error
+          path: desktop/release/SZPShell-*.exe
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-windows
+          path: installers
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: SZPShell ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: installers/SZPShell-*.exe

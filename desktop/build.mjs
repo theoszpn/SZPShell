@@ -2,18 +2,20 @@
 // node-pty and serialport stay outside the bundles: electron-builder copies them, unpacked,
 // next to the asar (asarUnpack), and the host loads them from there at run time.
 import { build } from "esbuild";
-import { existsSync } from "node:fs";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const entries = ["src/main.ts", "src/preload.ts", "src/host/index.ts", "src/proof/host.ts"].filter((f) =>
-  existsSync(path.join(here, f)),
-);
+rmSync(path.join(here, "dist"), { recursive: true, force: true });
 
 await build({
   absWorkingDir: here,
-  entryPoints: entries.map((f) => ({ in: f, out: f.replace(/^src\//, "").replace(/\/index\.ts$/, "").replace(/\.ts$/, "").replace(/\//g, "-") })),
+  entryPoints: [
+    { in: "src/main.ts", out: "main" },
+    { in: "src/preload.ts", out: "preload" },
+    { in: "src/host/index.ts", out: "host" },
+  ],
   bundle: true,
   platform: "node",
   format: "cjs",

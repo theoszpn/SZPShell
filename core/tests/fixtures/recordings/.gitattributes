@@ -1,0 +1,2 @@
+# Recorded terminal bytes: git must not change their line endings.
+*.bin -text

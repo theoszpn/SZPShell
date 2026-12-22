@@ -1,0 +1,228 @@
+[1t[c[?1004h[?9001h]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cecho 'été à Noël, ça coûte 5 €'
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:echo 'été à Noël, ça coûte 5 €']133;C;szp=3039b609a2638974e5242e5cété à Noël, ça coûte 5 €
+]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5c(exit 7)
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:(exit 7)]133;C;szp=3039b609a2638974e5242e5c]133;D;7;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5ccd 'sous dossier'
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:cd 'sous dossier']133;C;szp=3039b609a2638974e5242e5c]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)/sous dossier
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cfor i in {1..200}; do echo "ligne-$i"; done
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:for i in {1..200}; do echo "ligne-$i"; done]133;C;szp=3039b609a2638974e5242e5cligne-1
+ligne-2
+ligne-3
+ligne-4
+ligne-5
+ligne-6
+ligne-7
+ligne-8
+ligne-9
+ligne-10
+ligne-11
+ligne-12
+ligne-13
+ligne-14
+ligne-15
+ligne-16
+ligne-17
+ligne-18
+ligne-19
+ligne-20
+ligne-21
+ligne-22
+ligne-23
+ligne-24
+ligne-25
+ligne-26
+ligne-27
+ligne-28
+ligne-29
+ligne-30
+ligne-31
+ligne-32
+ligne-33
+ligne-34
+ligne-35
+ligne-36
+ligne-37
+ligne-38
+ligne-39
+ligne-40
+ligne-41
+ligne-42
+ligne-43
+ligne-44
+ligne-45
+ligne-46
+ligne-47
+ligne-48
+ligne-49
+ligne-50
+ligne-51
+ligne-52
+ligne-53
+ligne-54
+ligne-55
+ligne-56
+ligne-57
+ligne-58
+ligne-59
+ligne-60
+ligne-61
+ligne-62
+ligne-63
+ligne-64
+ligne-65
+ligne-66
+ligne-67
+ligne-68
+ligne-69
+ligne-70
+ligne-71
+ligne-72
+ligne-73
+ligne-74
+ligne-75
+ligne-76
+ligne-77
+ligne-78
+ligne-79
+ligne-80
+ligne-81
+ligne-82
+ligne-83
+ligne-84
+ligne-85
+ligne-86
+ligne-87
+ligne-88
+ligne-89
+ligne-90
+ligne-91
+ligne-92
+ligne-93
+ligne-94
+ligne-95
+ligne-96
+ligne-97
+ligne-98
+ligne-99
+ligne-100
+ligne-101
+ligne-102
+ligne-103
+ligne-104
+ligne-105
+ligne-106
+ligne-107
+ligne-108
+ligne-109
+ligne-110
+ligne-111
+ligne-112
+ligne-113
+ligne-114
+ligne-115
+ligne-116
+ligne-117
+ligne-118
+ligne-119
+ligne-120
+ligne-121
+ligne-122
+ligne-123
+ligne-124
+ligne-125
+ligne-126
+ligne-127
+ligne-128
+ligne-129
+ligne-130
+ligne-131
+ligne-132
+ligne-133
+ligne-134
+ligne-135
+ligne-136
+ligne-137
+ligne-138
+ligne-139
+ligne-140
+ligne-141
+ligne-142
+ligne-143
+ligne-144
+ligne-145
+ligne-146
+ligne-147
+ligne-148
+ligne-149
+ligne-150
+ligne-151
+ligne-152
+ligne-153
+ligne-154
+ligne-155
+ligne-156
+ligne-157
+ligne-158
+ligne-159
+ligne-160
+ligne-161
+ligne-162
+ligne-163
+ligne-164
+ligne-165
+ligne-166
+ligne-167
+ligne-168
+ligne-169
+ligne-170
+ligne-171
+ligne-172
+ligne-173
+ligne-174
+ligne-175
+ligne-176
+ligne-177
+ligne-178
+ligne-179
+ligne-180
+ligne-181
+ligne-182
+ligne-183
+ligne-184
+ligne-185
+ligne-186
+ligne-187
+ligne-188
+ligne-189
+ligne-190
+ligne-191
+ligne-192
+ligne-193
+ligne-194
+ligne-195
+ligne-196
+ligne-197
+ligne-198
+ligne-199
+ligne-200
+]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)/sous dossier
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cfor i in {1..20}; do printf '\rprogression %s/20' "$i"; sleep 0.01; done; echo
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:for i in {1..20}; do printf '\\rprogression %s/20' "$i"; sleep 0.01; done; echo]133;C;szp=3039b609a2638974e5242e5cprogression 1/20progression 2/20progression 3/20progression 4/20progression 5/20progression 6/20progression 7/20progression 8/20progression 9/20progression 10/20progression 11/20progression 12/20progression 13/20progression 14/20progression 15/20progression 16/20progression 17/20progression 18/20progression 19/20progression 20/20
+]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)/sous dossier
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cclear
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:clear]133;C;szp=3039b609a2638974e5242e5c[H[2J[3J]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)/sous dossier
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cecho 'après effacement'
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:echo 'après effacement']133;C;szp=3039b609a2638974e5242e5caprès effacement
+]133;D;0;szp=3039b609a2638974e5242e5c]7717;3039b609a2638974e5242e5c;W;/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[?2004h]133;A;szp=3039b609a2638974e5242e5c]0;MINGW64:/c/SZPShell/.tmp/record/travail été (démo)/sous dossier
+[32msam@atelier [35mMINGW64 [33m/c/SZPShell/.tmp/record/travail été (démo)/sous dossier[36m (main)[0m
+$ ]133;B;szp=3039b609a2638974e5242e5cexit
+[?2004l]7717;3039b609a2638974e5242e5c;E;esc:exit]133;C;szp=3039b609a2638974e5242e5cexit

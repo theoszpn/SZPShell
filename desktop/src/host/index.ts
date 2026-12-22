@@ -1,0 +1,146 @@
+// The terminal host: one utility process that owns every terminal. A window that reloads or dies
+// does not touch them.
+import { randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import type * as NodePty from "node-pty";
+import type { CreateTerminalOptions } from "@szpshell/core/api";
+import type { TerminalInfo } from "@szpshell/core/types";
+import type { FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
+import { detectShells, type Shell } from "./profiles";
+import { Session, type SessionOwner } from "./session";
+
+const parent = process.parentPort;
+const sessions = new Map<string, Session>();
+let config: HostConfig | null = null;
+let port: Electron.MessagePortMain | null = null;
+let shells: Promise<Shell[]> | null = null;
+let ptyModule: typeof NodePty | null = null;
+
+function current(): HostConfig {
+  if (!config) throw new Error("the host is not configured");
+  return config;
+}
+
+function pty(): typeof NodePty {
+  ptyModule ??= createRequire(path.join(current().nativeDir, "index.js"))("node-pty") as typeof NodePty;
+  return ptyModule;
+}
+
+const post = (message: PortMessage) => port?.postMessage(message);
+
+const owner: SessionOwner = {
+  config: current,
+  data: (id, data) => post({ type: "data", id, data }),
+  info: (info) => post({ type: "info", info }),
+};
+
+const allShells = () => (shells ??= detectShells());
+
+function isFolder(folder: string): boolean {
+  try {
+    return statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function create(options: CreateTerminalOptions): Promise<TerminalInfo> {
+  if (options.sshHostId !== undefined || options.serial !== undefined) throw new Error("not-available");
+  const shell = (await allShells()).find((s) => s.profile.id === options.profileId);
+  if (!shell) throw new Error("unknown-profile");
+  const settings = current();
+  const cwd = [options.cwd, settings.startFolder, settings.home].find((f): f is string => !!f && isFolder(f)) ?? settings.home;
+  const id = `t-${randomUUID()}`;
+  const session = new Session(
+    {
+      id,
+      shell,
+      cwd,
+      cols: options.cols,
+      rows: options.rows,
+      mode: options.mode ?? settings.defaultMode,
+      paneId: options.paneId ?? null,
+      title: options.title ?? shell.profile.label,
+      pty: pty(),
+    },
+    owner,
+  );
+  sessions.set(id, session);
+  const info = session.info();
+  post({ type: "info", info });
+  return info;
+}
+
+async function close(id: string, force: boolean): Promise<boolean> {
+  const session = sessions.get(id);
+  if (!session) return true;
+  if (!force && session.busy) return false;
+  sessions.delete(id);
+  await session.dispose();
+  post({ type: "closed", id });
+  return true;
+}
+
+const requests: { [K in keyof HostRequests]: (...args: HostRequests[K][0]) => HostRequests[K][1] | Promise<HostRequests[K][1]> } = {
+  profiles: async () => (await allShells()).map((s) => s.profile),
+  create,
+  list: () => [...sessions.values()].map((s) => s.info()),
+  attach: (id, reqId) => {
+    const session = sessions.get(id);
+    if (!session || !port) return false;
+    session.attach(reqId, (answered, snapshot) => post({ type: "snapshot", reqId: answered, snapshot }));
+    return true;
+  },
+  submit: async (id, text) => (await sessions.get(id)?.submit(text)) ?? { ok: false, reason: "unknown-terminal" },
+  close,
+  busy: () => [...sessions.values()].filter((s) => s.busy).length,
+};
+
+async function shutdown(): Promise<void> {
+  await Promise.all([...sessions.values()].map((s) => s.dispose()));
+  sessions.clear();
+  process.exit(0);
+}
+
+const sends: { [K in keyof HostSends]: (...args: HostSends[K]) => void } = {
+  write: (id, data) => sessions.get(id)?.write(data),
+  paste: (id, text) => sessions.get(id)?.paste(text),
+  resize: (id, cols, rows) => sessions.get(id)?.resize(cols, rows),
+  ack: (id, chars) => sessions.get(id)?.ack(chars),
+  setMode: (id, mode) => sessions.get(id)?.setMode(mode),
+  setNotifications: (id, on) => sessions.get(id)?.setNotifications(on),
+  rename: (id, title) => sessions.get(id)?.rename(title),
+  shutdown: () => void shutdown(),
+};
+
+async function handle(message: ToHost, ports: Electron.MessagePortMain[]): Promise<void> {
+  if (message.type === "config") config = message.config;
+  else if (message.type === "port") {
+    port?.close();
+    // A new window page: nothing is attached to it yet.
+    for (const session of sessions.values()) session.detach();
+    port = ports[0] ?? null;
+    port?.start();
+  } else if (message.type === "send") {
+    (sends[message.method] as (...args: unknown[]) => void)(...message.args);
+  } else {
+    let reply: FromHost;
+    try {
+      const value = await (requests[message.method] as (...args: unknown[]) => unknown)(...message.args);
+      reply = { type: "reply", id: message.id, ok: true, value };
+    } catch (error) {
+      reply = { type: "reply", id: message.id, ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    parent.postMessage(reply);
+  }
+}
+
+parent.on("message", (event) => {
+  handle(event.data as ToHost, event.ports).catch((error: unknown) => console.error("host:", error));
+});
+
+// One failing terminal must not end all the others.
+process.on("uncaughtException", (error) => console.error("host:", error));
+process.on("unhandledRejection", (error) => console.error("host:", error));

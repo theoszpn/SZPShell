@@ -1,0 +1,126 @@
+// Starts the PACKAGED app (what users get) with throw-away user data and an invented home folder
+// under .tmp/, so that a test never reads or writes the user's settings, history or ~/.claude.
+// `claude` resolves to the fake: every folder that holds a real one is taken off PATH.
+import { _electron as electron, expect } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const projectRoot = path.resolve(here, "../../..");
+export const executable = process.env["SZPSHELL_EXE"] || path.join(projectRoot, "desktop/release/win-unpacked/SZPShell.exe");
+export const fakeClaude = path.join(projectRoot, "e2e/fixtures/fake-claude/fake-claude.mjs");
+
+/** A new folder under .tmp/e2e for one test. */
+export function newTestFolder(prefix = "run-"): string {
+  const base = path.join(projectRoot, ".tmp/e2e");
+  mkdirSync(base, { recursive: true });
+  return mkdtempSync(path.join(base, prefix));
+}
+
+export interface LaunchOptions {
+  /** Reuse the data of an earlier launch, to test what survives a restart. */
+  userData?: string;
+  /** Extra variables, such as FAKE_CLAUDE_SCENARIO. Terminals inherit them. */
+  env?: Record<string, string>;
+}
+
+export interface App {
+  app: ElectronApplication;
+  page: Page;
+  userData: string;
+  home: string;
+  /** Where new terminals start: an invented folder, with a space and an accent. */
+  startFolder: string;
+  /** Console errors and uncaught exceptions since the window was found. */
+  problems: string[];
+  /** Ends this app, and only this one. */
+  close: () => Promise<void>;
+}
+
+const HOLDS_CLAUDE = ["claude.exe", "claude.cmd", "claude.bat", "claude.ps1"];
+
+/** `claude` on the test PATH: the fake, started with the Node that runs the tests. */
+function claudeShim(folder: string): string {
+  const bin = path.join(folder, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(bin, "claude.cmd"), `@echo off\r\n"${process.execPath}" "${fakeClaude}" %*\r\n`);
+  const slash = (file: string) => file.replaceAll("\\", "/");
+  writeFileSync(path.join(bin, "claude"), `#!/bin/sh\nexec "${slash(process.execPath)}" "${slash(fakeClaude)}" "$@"\n`);
+  return bin;
+}
+
+function environment(folder: string, userData: string, home: string, extra: Record<string, string>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value === undefined || /^(CLAUDE_CODE_|CLAUDECODE$|ELECTRON_|NODE_OPTIONS$|SZP_|SZPSHELL_|FAKE_CLAUDE_)/i.test(key)) continue;
+    env[key] = value;
+  }
+  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "Path";
+  const folders = (env[pathKey] ?? "").split(";").filter((entry) => entry && !HOLDS_CLAUDE.some((name) => existsSync(path.join(entry, name))));
+  env[pathKey] = [claudeShim(folder), ...folders].join(";");
+  const roaming = path.join(home, "AppData", "Roaming");
+  const local = path.join(home, "AppData", "Local");
+  for (const needed of [roaming, path.join(local, "Temp")]) mkdirSync(needed, { recursive: true });
+  return {
+    ...env,
+    SZPSHELL_USER_DATA: userData,
+    SZPSHELL_TEST: "1",
+    USERPROFILE: home,
+    HOME: home,
+    APPDATA: roaming,
+    LOCALAPPDATA: local,
+    CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+    FAKE_CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+    ...extra,
+  };
+}
+
+export async function launchApp(options: LaunchOptions = {}): Promise<App> {
+  expect(existsSync(executable), `packaged app missing: run "npm run pack" first (${executable})`).toBe(true);
+  const folder = newTestFolder();
+  const userData = options.userData ?? path.join(folder, "user-data");
+  const home = path.join(folder, "home");
+  mkdirSync(userData, { recursive: true });
+  const app = await electron.launch({ executablePath: executable, env: environment(folder, userData, home, options.env ?? {}) });
+  const page = await app.firstWindow();
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`));
+  await page.waitForLoadState("domcontentloaded");
+  // Without this, shells start in the real home folder: the app asks Windows for it, not USERPROFILE.
+  const startFolder = path.join(home, "projet été");
+  mkdirSync(startFolder, { recursive: true });
+  await page.waitForFunction(() => "szpshell" in window);
+  await page.evaluate((folder) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: folder }), startFolder);
+  return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, page) };
+}
+
+/** Closes like the user would, confirming the question about running commands. */
+async function closeApp(app: ElectronApplication, page: Page): Promise<void> {
+  const process_ = app.process();
+  if (process_.exitCode !== null) return;
+  const closed = app.waitForEvent("close", { timeout: 15_000 }).then(
+    () => true,
+    () => false,
+  );
+  void app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => undefined);
+  const confirm = page.getByTestId("dialog-confirm");
+  await Promise.race([closed, confirm.click({ timeout: 10_000 }).catch(() => undefined)]);
+  if (await closed) return;
+  // Still there: end the process tree this test started, by its own id.
+  if (process_.pid !== undefined) spawnSync("taskkill", ["/pid", String(process_.pid), "/T", "/F"], { stdio: "ignore" });
+}
+
+/** Requests the page tried to make outside its own bundle; the shell refuses and records them. */
+export function externalRequests(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate(() => (globalThis as unknown as { __szpExternalRequests: string[] }).__szpExternalRequests);
+}
+
+export function shot(page: Page, name: string): Promise<Buffer> {
+  return page.screenshot({ path: path.join(projectRoot, "e2e/shots", `${name}.png`) });
+}

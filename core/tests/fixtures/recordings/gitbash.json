@@ -1,0 +1,552 @@
+{
+ "shell": "gitbash",
+ "nonce": "3039b609a2638974e5242e5c",
+ "cols": 100,
+ "rows": 30,
+ "chunks": [
+  "G1sxdA==",
+  "G1tjG1s/MTAwNGgbWz85MDAxaA==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQc=",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQc=",
+  "DQo=",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIg",
+  "G1szNW0=",
+  "TUlOR1c2NCA=",
+  "G1szM20=",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8p",
+  "G1szNm0=",
+  "IChtYWluKQ==",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "ZWNobyAnw6l0w6kgw6AgTm/Dq2wsIMOnYSBjb8O7dGUgNSDigqwn",
+  "DQobWz8yMDA0bA0=",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzplY2hvICfDqXTDqSDDoCBOb8OrbCwgw6dhIGNvw7t0ZSA1IOKCrCcH",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjB8OpdMOpIMOgIE5vw6tsLCDDp2EgY2/Du3RlIDUg4oKsDQo=",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQc=",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQcNCg==",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIg",
+  "G1szNW0=",
+  "TUlOR1c2NCAbWzMzbQ==",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8p",
+  "G1szNm0=",
+  "IChtYWluKQ==",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "KGV4aXQgNyk=",
+  "DQobWz8yMDA0bA==",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzooZXhpdCA3KQc=",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "G10xMzM7RDs3O3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQc=",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "G10wO01JTkdXNjQ6L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pBw==",
+  "DQo=",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIg",
+  "G1szNW0=",
+  "TUlOR1c2NCAbWzMzbS9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKQ==",
+  "G1szNm0=",
+  "IChtYWluKQ==",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "Y2QgJ3NvdXMgZG9zc2llcicNCg==",
+  "G1s/MjAwNGwN",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzpjZCAnc291cyBkb3NzaWVyJwc=",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIHDQo=",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIgG1szNW1NSU5HVzY0IA==",
+  "G1szM20=",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llchtbMzZt",
+  "IChtYWluKQ==",
+  "G1swbQ0K",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "Zm9yIGkgaW4gezEuLjIwMH07IGRvIGVjaG8gImxpZ25lLSRpIjsgZG9uZQ==",
+  "DQo=",
+  "G1s/MjAwNGw=",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzpmb3IgaSBpbiB7MS4uMjAwfTsgZG8gZWNobyAibGlnbmUtJGkiOyBkb25lBw==",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "bGlnbmUtMQ0K",
+  "bGlnbmUtMg0K",
+  "bGlnbmUtMw0K",
+  "bGlnbmUtNA0K",
+  "bGlnbmUtNQ0K",
+  "bGlnbmUtNg0K",
+  "bGlnbmUtNw0KbGlnbmUtOA0KbGlnbmUtOQ0K",
+  "bGlnbmUtMTANCg==",
+  "bGlnbmUtMTENCg==",
+  "bGlnbmUtMTINCg==",
+  "bGlnbmUtMTMNCg==",
+  "bGlnbmUtMTQNCg==",
+  "bGlnbmUtMTUNCg==",
+  "bGlnbmUtMTYNCg==",
+  "bGlnbmUtMTcNCg==",
+  "bGlnbmUtMTgNCg==",
+  "bGlnbmUtMTkNCg==",
+  "bGlnbmUtMjANCg==",
+  "bGlnbmUtMjENCg==",
+  "bGlnbmUtMjINCg==",
+  "bGlnbmUtMjMNCg==",
+  "bGlnbmUtMjQNCg==",
+  "bGlnbmUtMjUNCg==",
+  "bGlnbmUtMjYNCg==",
+  "bGlnbmUtMjcNCg==",
+  "bGlnbmUtMjgNCg==",
+  "bGlnbmUtMjkNCg==",
+  "bGlnbmUtMzANCg==",
+  "bGlnbmUtMzENCg==",
+  "bGlnbmUtMzINCg==",
+  "bGlnbmUtMzMNCg==",
+  "bGlnbmUtMzQNCg==",
+  "bGlnbmUtMzUNCg==",
+  "bGlnbmUtMzYNCg==",
+  "bGlnbmUtMzcNCg==",
+  "bGlnbmUtMzgNCg==",
+  "bGlnbmUtMzkNCmxpZ25lLTQwDQo=",
+  "bGlnbmUtNDENCg==",
+  "bGlnbmUtNDINCg==",
+  "bGlnbmUtNDMNCg==",
+  "bGlnbmUtNDQNCg==",
+  "bGlnbmUtNDUNCmxpZ25lLTQ2DQo=",
+  "bGlnbmUtNDcNCg==",
+  "bGlnbmUtNDgNCg==",
+  "bGlnbmUtNDkNCg==",
+  "bGlnbmUtNTANCmxpZ25lLTUxDQo=",
+  "bGlnbmUtNTINCg==",
+  "bGlnbmUtNTMNCg==",
+  "bGlnbmUtNTQNCg==",
+  "bGlnbmUtNTUNCg==",
+  "bGlnbmUtNTYNCg==",
+  "bGlnbmUtNTcNCg==",
+  "bGlnbmUtNTgNCmxpZ25lLTU5DQo=",
+  "bGlnbmUtNjANCg==",
+  "bGlnbmUtNjENCg==",
+  "bGlnbmUtNjINCg==",
+  "bGlnbmUtNjMNCg==",
+  "bGlnbmUtNjQNCg==",
+  "bGlnbmUtNjUNCg==",
+  "bGlnbmUtNjYNCg==",
+  "bGlnbmUtNjcNCg==",
+  "bGlnbmUtNjgNCg==",
+  "bGlnbmUtNjkNCg==",
+  "bGlnbmUtNzANCg==",
+  "bGlnbmUtNzENCg==",
+  "bGlnbmUtNzINCg==",
+  "bGlnbmUtNzMNCg==",
+  "bGlnbmUtNzQNCg==",
+  "bGlnbmUtNzUNCg==",
+  "bGlnbmUtNzYNCg==",
+  "bGlnbmUtNzcNCg==",
+  "bGlnbmUtNzgNCg==",
+  "bGlnbmUtNzkNCg==",
+  "bGlnbmUtODANCg==",
+  "bGlnbmUtODENCg==",
+  "bGlnbmUtODINCg==",
+  "bGlnbmUtODMNCg==",
+  "bGlnbmUtODQNCg==",
+  "bGlnbmUtODUNCg==",
+  "bGlnbmUtODYNCg==",
+  "bGlnbmUtODcNCg==",
+  "bGlnbmUtODgNCg==",
+  "bGlnbmUtODkNCg==",
+  "bGlnbmUtOTANCg==",
+  "bGlnbmUtOTENCg==",
+  "bGlnbmUtOTINCg==",
+  "bGlnbmUtOTMNCg==",
+  "bGlnbmUtOTQNCg==",
+  "bGlnbmUtOTUNCg==",
+  "bGlnbmUtOTYNCg==",
+  "bGlnbmUtOTcNCg==",
+  "bGlnbmUtOTgNCg==",
+  "bGlnbmUtOTkNCg==",
+  "bGlnbmUtMTAwDQo=",
+  "bGlnbmUtMTAxDQo=",
+  "bGlnbmUtMTAyDQo=",
+  "bGlnbmUtMTAzDQo=",
+  "bGlnbmUtMTA0DQo=",
+  "bGlnbmUtMTA1DQo=",
+  "bGlnbmUtMTA2DQo=",
+  "bGlnbmUtMTA3DQo=",
+  "bGlnbmUtMTA4DQo=",
+  "bGlnbmUtMTA5DQpsaWduZS0xMTANCg==",
+  "bGlnbmUtMTExDQo=",
+  "bGlnbmUtMTEyDQpsaWduZS0xMTMNCmxpZ25lLTExNA0KbGlnbmUtMTE1DQpsaWduZS0xMTYNCmxpZ25lLTExNw0KbGlnbmUtMTE4DQpsaWduZS0xMTkNCg==",
+  "bGlnbmUtMTIwDQo=",
+  "bGlnbmUtMTIxDQpsaWduZS0xMjINCg==",
+  "bGlnbmUtMTIzDQo=",
+  "bGlnbmUtMTI0DQo=",
+  "bGlnbmUtMTI1DQpsaWduZS0xMjYNCg==",
+  "bGlnbmUtMTI3DQo=",
+  "bGlnbmUtMTI4DQo=",
+  "bGlnbmUtMTI5DQo=",
+  "bGlnbmUtMTMwDQo=",
+  "bGlnbmUtMTMxDQo=",
+  "bGlnbmUtMTMyDQo=",
+  "bGlnbmUtMTMzDQpsaWduZS0xMzQNCg==",
+  "bGlnbmUtMTM1DQo=",
+  "bGlnbmUtMTM2DQpsaWduZS0xMzcNCg==",
+  "bGlnbmUtMTM4DQo=",
+  "bGlnbmUtMTM5DQo=",
+  "bGlnbmUtMTQwDQo=",
+  "bGlnbmUtMTQxDQo=",
+  "bGlnbmUtMTQyDQo=",
+  "bGlnbmUtMTQzDQpsaWduZS0xNDQNCg==",
+  "bGlnbmUtMTQ1DQpsaWduZS0xNDYNCmxpZ25lLTE0Nw0K",
+  "bGlnbmUtMTQ4DQpsaWduZS0xNDkNCg==",
+  "bGlnbmUtMTUwDQpsaWduZS0xNTENCmxpZ25lLTE1Mg0KbGlnbmUtMTUzDQo=",
+  "bGlnbmUtMTU0DQo=",
+  "bGlnbmUtMTU1DQpsaWduZS0xNTYNCg==",
+  "bGlnbmUtMTU3DQpsaWduZS0xNTgNCmxpZ25lLTE1OQ0KbGlnbmUtMTYwDQpsaWduZS0xNjENCg==",
+  "bGlnbmUtMTYyDQo=",
+  "bGlnbmUtMTYzDQo=",
+  "bGlnbmUtMTY0DQo=",
+  "bGlnbmUtMTY1DQo=",
+  "bGlnbmUtMTY2DQo=",
+  "bGlnbmUtMTY3DQo=",
+  "bGlnbmUtMTY4DQo=",
+  "bGlnbmUtMTY5DQo=",
+  "bGlnbmUtMTcwDQo=",
+  "bGlnbmUtMTcxDQo=",
+  "bGlnbmUtMTcyDQo=",
+  "bGlnbmUtMTczDQpsaWduZS0xNzQNCmxpZ25lLTE3NQ0K",
+  "bGlnbmUtMTc2DQo=",
+  "bGlnbmUtMTc3DQo=",
+  "bGlnbmUtMTc4DQo=",
+  "bGlnbmUtMTc5DQo=",
+  "bGlnbmUtMTgwDQo=",
+  "bGlnbmUtMTgxDQo=",
+  "bGlnbmUtMTgyDQo=",
+  "bGlnbmUtMTgzDQo=",
+  "bGlnbmUtMTg0DQo=",
+  "bGlnbmUtMTg1DQo=",
+  "bGlnbmUtMTg2DQpsaWduZS0xODcNCg==",
+  "bGlnbmUtMTg4DQpsaWduZS0xODkNCg==",
+  "bGlnbmUtMTkwDQo=",
+  "bGlnbmUtMTkxDQo=",
+  "bGlnbmUtMTkyDQo=",
+  "bGlnbmUtMTkzDQo=",
+  "bGlnbmUtMTk0DQpsaWduZS0xOTUNCg==",
+  "bGlnbmUtMTk2DQo=",
+  "bGlnbmUtMTk3DQo=",
+  "bGlnbmUtMTk4DQo=",
+  "bGlnbmUtMTk5DQo=",
+  "bGlnbmUtMjAwDQo=",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIHDQo=",
+  "G1szMm1zYW1AYXRlbGllciAbWzM1bQ==",
+  "TUlOR1c2NCA=",
+  "G1szM20=",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llcg==",
+  "G1szNm0=",
+  "IChtYWluKRtbMG0=",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "Zm9yIGkgaW4gezEuLjIwfTsgZG8gcHJpbnRmICdccnByb2dyZXNzaW9uICVzLzIwJyAiJGkiOyBzbGVlcCAwLjAxOyBkb25lOyBlY2hv",
+  "DQobWz8yMDA0bA==",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzpmb3IgaSBpbiB7MS4uMjB9OyBkbyBwcmludGYgJ1xccnByb2dyZXNzaW9uICVzLzIwJyAiJGkiOyBzbGVlcCAwLjAxOyBkb25lOyBlY2hvBw==",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw1wcm9ncmVzc2lvbiAxLzIw",
+  "DXByb2dyZXNzaW9uIDIvMjA=",
+  "DXByb2dyZXNzaW9uIDMvMjA=",
+  "DXByb2dyZXNzaW9uIDQvMjA=",
+  "DXByb2dyZXNzaW9uIDUvMjA=",
+  "DXByb2dyZXNzaW9uIDYvMjA=",
+  "DXByb2dyZXNzaW9uIDcvMjA=",
+  "DXByb2dyZXNzaW9uIDgvMjA=",
+  "DXByb2dyZXNzaW9uIDkvMjA=",
+  "DXByb2dyZXNzaW9uIDEwLzIw",
+  "DXByb2dyZXNzaW9uIDExLzIw",
+  "DXByb2dyZXNzaW9uIDEyLzIw",
+  "DXByb2dyZXNzaW9uIDEzLzIw",
+  "DXByb2dyZXNzaW9uIDE0LzIw",
+  "DXByb2dyZXNzaW9uIDE1LzIw",
+  "DXByb2dyZXNzaW9uIDE2LzIw",
+  "DXByb2dyZXNzaW9uIDE3LzIw",
+  "DXByb2dyZXNzaW9uIDE4LzIw",
+  "DXByb2dyZXNzaW9uIDE5LzIw",
+  "DXByb2dyZXNzaW9uIDIwLzIw",
+  "DQo=",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIHDQo=",
+  "G1szMm1zYW1AYXRlbGllciA=",
+  "G1szNW1NSU5HVzY0IBtbMzNt",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llchtbMzZtIChtYWluKQ==",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "Y2xlYXI=",
+  "DQo=",
+  "G1s/MjAwNGw=",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzpjbGVhcgc=",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "G1tI",
+  "G1sySg==",
+  "G1szSg==",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBxtdMDtNSU5HVzY0Oi9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "DQo=",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIgG1szNW0=",
+  "TUlOR1c2NCA=",
+  "G1szM20=",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llcg==",
+  "G1szNm0gKG1haW4p",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "ZWNobyAnYXByw6hzIGVmZmFjZW1lbnQn",
+  "DQobWz8yMDA0bA==",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzplY2hvICdhcHLDqHMgZWZmYWNlbWVudCcH",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjB2FwcsOocyBlZmZhY2VtZW50DQo=",
+  "G10xMzM7RDswO3N6cD0zMDM5YjYwOWEyNjM4OTc0ZTUyNDJlNWMH",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztXOy9jL1NaUFNoZWxsLy50bXAvcmVjb3JkL3RyYXZhaWwgw6l0w6kgKGTDqW1vKS9zb3VzIGRvc3NpZXIH",
+  "G1s/MjAwNGg=",
+  "G10xMzM7QTtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "G10wO01JTkdXNjQ6L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llcgc=",
+  "DQo=",
+  "G1szMm0=",
+  "c2FtQGF0ZWxpZXIg",
+  "G1szNW0=",
+  "TUlOR1c2NCA=",
+  "G1szM20=",
+  "L2MvU1pQU2hlbGwvLnRtcC9yZWNvcmQvdHJhdmFpbCDDqXTDqSAoZMOpbW8pL3NvdXMgZG9zc2llcg==",
+  "G1szNm0=",
+  "IChtYWluKQ==",
+  "G1swbQ==",
+  "DQo=",
+  "JCA=",
+  "G10xMzM7QjtzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "ZXhpdA==",
+  "DQo=",
+  "G1s/MjAwNGw=",
+  "DQ==",
+  "G103NzE3OzMwMzliNjA5YTI2Mzg5NzRlNTI0MmU1YztFO2VzYzpleGl0Bw==",
+  "G10xMzM7QztzenA9MzAzOWI2MDlhMjYzODk3NGU1MjQyZTVjBw==",
+  "ZXhpdA0K"
+ ],
+ "marks": [
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "echo 'été à Noël, ça coûte 5 €'"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "(exit 7)"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 7
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "cd 'sous dossier'"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)/sous dossier"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "for i in {1..200}; do echo \"ligne-$i\"; done"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)/sous dossier"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "for i in {1..20}; do printf '\\rprogression %s/20' \"$i\"; sleep 0.01; done; echo"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)/sous dossier"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "clear"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)/sous dossier"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "echo 'après effacement'"
+  },
+  {
+   "type": "output-start"
+  },
+  {
+   "type": "command-end",
+   "exitCode": 0
+  },
+  {
+   "type": "cwd",
+   "path": "/c/SZPShell/.tmp/record/travail été (démo)/sous dossier"
+  },
+  {
+   "type": "prompt-start"
+  },
+  {
+   "type": "prompt-end"
+  },
+  {
+   "type": "command-text",
+   "text": "exit"
+  },
+  {
+   "type": "output-start"
+  }
+ ],
+ "steps": [
+  {
+   "command": "echo 'été à Noël, ça coûte 5 €'",
+   "exitCode": 0
+  },
+  {
+   "command": "(exit 7)",
+   "exitCode": 7
+  },
+  {
+   "command": "cd 'sous dossier'",
+   "exitCode": 0
+  },
+  {
+   "command": "for i in {1..200}; do echo \"ligne-$i\"; done",
+   "exitCode": 0
+  },
+  {
+   "command": "for i in {1..20}; do printf '\\rprogression %s/20' \"$i\"; sleep 0.01; done; echo",
+   "exitCode": 0
+  },
+  {
+   "command": "clear",
+   "exitCode": 0
+  },
+  {
+   "command": "echo 'après effacement'",
+   "exitCode": 0
+  }
+ ]
+}

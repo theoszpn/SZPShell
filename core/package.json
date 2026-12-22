@@ -6,6 +6,10 @@
   "description": "SZPShell logic: pure TypeScript, no Electron, no React",
   "exports": {
     "./types": "./src/types.ts",
+    "./api": "./src/api.ts",
+    "./settings": "./src/settings.ts",
+    "./shell": "./src/shell/index.ts",
+    "./shell/*": "./src/shell/*.ts",
     "./*": "./src/*"
   },
   "scripts": {

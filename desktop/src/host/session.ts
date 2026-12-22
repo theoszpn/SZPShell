@@ -1,0 +1,492 @@
+// One terminal: its pty, the headless copy of its screen, and what is known about it.
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { SerializeAddon } from "@xterm/addon-serialize";
+import { Terminal, type IMarker } from "@xterm/headless";
+import type * as NodePty from "node-pty";
+import type { SubmitResult, TerminalSnapshot } from "@szpshell/core/api";
+import { PS_INSERT_CHORD, pasteKeys, planSubmit, sanitizePaste } from "@szpshell/core/shell/input";
+import { launchPlan } from "@szpshell/core/shell/launch";
+import { parseOsc } from "@szpshell/core/shell/marks";
+import { familyOf } from "@szpshell/core/shell/paths";
+import { BlockTracker } from "@szpshell/core/shell/tracker";
+import type { Block, TerminalInfo, TerminalMode } from "@szpshell/core/types";
+import { gitBranch } from "../gitHead";
+import type { HostConfig } from "../hostProtocol";
+import { InputPipe } from "./inputPipe";
+import { OutputFlow } from "./output";
+import type { Shell } from "./profiles";
+
+export interface SessionOwner {
+  config(): HostConfig;
+  data(id: string, data: string): void;
+  info(info: TerminalInfo): void;
+}
+
+export interface SessionOptions {
+  id: string;
+  shell: Shell;
+  cwd: string;
+  cols: number;
+  rows: number;
+  mode: TerminalMode;
+  paneId: string | null;
+  title: string;
+  pty: typeof NodePty;
+}
+
+interface BlockMarkers {
+  line: IMarker | null;
+  output: IMarker | null;
+  end: IMarker | null;
+}
+
+const PIPE_TIMEOUT_MS = 3000;
+const NO_MARKS_MS = 8000;
+const WSL_NO_MARKS_MS = 20000;
+
+export class Session {
+  private readonly nonce = randomBytes(16).toString("hex");
+  private readonly pipe = new InputPipe();
+  private readonly term: Terminal;
+  private readonly serializer = new SerializeAddon();
+  private readonly process: NodePty.IPty;
+  private readonly tracker: BlockTracker;
+  private readonly flow: OutputFlow;
+  private readonly markers = new Map<string, BlockMarkers>();
+  private promptMarker: IMarker | null = null;
+  private readonly startTimer: ReturnType<typeof setTimeout>;
+  /** Lines still to type, one per prompt (cmd). */
+  private queue: string[] = [];
+  private submitting = false;
+  private attaching: Array<{ reqId: string; reply: (reqId: string, snapshot: TerminalSnapshot | null) => void }> = [];
+  private attachGeneration = 0;
+  private gitBranch: string | null = null;
+  private branchRequest = 0;
+  private title: string;
+  private mode: TerminalMode;
+  private notifications: boolean;
+  private cols: number;
+  private rows: number;
+  private readonly startedAt = Date.now();
+  private lastInfo = "";
+  private infoDue = false;
+  private disposed = false;
+  private readonly exitedPromise: Promise<void>;
+
+  constructor(
+    private readonly options: SessionOptions,
+    private readonly owner: SessionOwner,
+  ) {
+    const { shell, cols, rows } = options;
+    const config = owner.config();
+    this.cols = cols;
+    this.rows = rows;
+    this.title = options.title;
+    this.mode = options.mode;
+    this.notifications = config.notifications;
+    const { kind, distro } = shell.profile;
+
+    this.tracker = new BlockTracker({
+      terminalId: options.id,
+      kind,
+      startCwd: options.cwd,
+      paths: { ...(distro ? { distro } : {}), ...(shell.gitRoot ? { gitRoot: shell.gitRoot } : {}), temp: process.env.TEMP ?? "" },
+    });
+
+    const integration = existsSync(config.integrationDir);
+    const plan = launchPlan({
+      profile: shell.profile,
+      executable: shell.executable,
+      cwd: options.cwd,
+      integrationDir: config.integrationDir,
+      integration,
+      nonce: this.nonce,
+      pipeName: this.pipe.name,
+      env: process.env,
+    });
+
+    const build = Number((process.getSystemVersion?.() ?? "").split(".")[2]) || Number(process.env.SZP_WINDOWS_BUILD) || 21376;
+    this.term = new Terminal({
+      cols,
+      rows,
+      scrollback: config.scrollback,
+      allowProposedApi: true,
+      scrollOnEraseInDisplay: true,
+      windowsPty: { backend: "conpty", buildNumber: build },
+    });
+    this.term.loadAddon(this.serializer as unknown as Parameters<Terminal["loadAddon"]>[0]);
+
+    try {
+      this.process = options.pty.spawn(plan.file, plan.args, {
+        name: "xterm-256color",
+        cols,
+        rows,
+        cwd: plan.cwd ?? config.home,
+        env: plan.env,
+        useConptyDll: true,
+      } as NodePty.IWindowsPtyForkOptions);
+    } catch (error) {
+      this.pipe.close();
+      this.term.dispose();
+      throw error;
+    }
+
+    this.flow = new OutputFlow({
+      send: (data) => owner.data(options.id, data),
+      pause: () => this.process.pause(),
+      resume: () => this.process.resume(),
+    });
+    this.watch();
+
+    this.process.onData((data) => {
+      this.flow.push(data);
+      this.term.write(data, () => this.flow.parsed(data.length));
+    });
+    // The headless terminal answers the programs' questions (the bundled ConPTY waits 3 s for one
+    // at start). The window's terminal must not answer them a second time.
+    this.term.onData((data) => this.toProcess(data));
+    this.exitedPromise = new Promise((resolve) => {
+      this.process.onExit(({ exitCode }) => {
+        if (this.disposed) return resolve();
+        // After the last output has been read, so that its marks count.
+        this.term.write("", () => {
+          this.flow.flush();
+          this.queue = [];
+          this.tracker.exited(exitCode, Date.now());
+          this.changed();
+          resolve();
+        });
+      });
+    });
+
+    this.startTimer = setTimeout(
+      () => {
+        this.tracker.noMarks();
+        this.changed();
+      },
+      integration && plan.integration ? (kind === "wsl" ? WSL_NO_MARKS_MS : NO_MARKS_MS) : 0,
+    );
+    void this.readBranch();
+  }
+
+  private toProcess(data: string): void {
+    if (this.tracker.state === "exited" || this.disposed) return;
+    try {
+      this.process.write(data);
+    } catch {
+      /* the program is ending */
+    }
+  }
+
+  private watch(): void {
+    const { term } = this;
+    for (const code of ["133", "7717"] as const) {
+      term.parser.registerOscHandler(Number(code), (body) => {
+        const parsed = parseOsc(code, body, this.nonce);
+        if (parsed.kind === "mark") this.mark(parsed.mark);
+        return true;
+      });
+    }
+    // Colour questions (OSC 10 and 11): a headless terminal has no theme of its own.
+    for (const code of [10, 11]) {
+      term.parser.registerOscHandler(code, (body) => {
+        if (body !== "?") return true;
+        const config = this.owner.config();
+        const hex = code === 10 ? config.foreground : config.background;
+        const rgb = [1, 3, 5].map((i) => hex.slice(i, i + 2).repeat(2)).join("/");
+        this.toProcess(`\x1b]${code};rgb:${rgb}\x1b\\`);
+        return true;
+      });
+    }
+    for (const final of ["h", "l"] as const) {
+      term.parser.registerCsiHandler({ prefix: "?", final }, (params) => {
+        if (params.includes(2004)) {
+          this.tracker.bracketedPaste = final === "h";
+          this.changed();
+        }
+        return false;
+      });
+    }
+    term.buffer.onBufferChange((buffer) => {
+      this.tracker.altScreen(buffer.type === "alternate");
+      this.changed();
+    });
+  }
+
+  private cursorLine(): number {
+    const buffer = this.term.buffer.normal;
+    return buffer.baseY + buffer.cursorY;
+  }
+
+  private mark(mark: Parameters<BlockTracker["apply"]>[0]): void {
+    if (mark.type === "prompt-end") this.promptMarker = this.term.registerMarker(0) ?? null;
+    this.track(() => this.tracker.apply(mark, this.cursorLine(), Date.now()));
+    if (mark.type === "prompt-end") {
+      void this.readBranch();
+      if (this.queue.length > 0) queueMicrotask(() => this.nextLine());
+    } else if (mark.type === "cwd") void this.readBranch();
+  }
+
+  /** Runs a tracker change and pins the blocks it opens or closes to the buffer. */
+  private track(change: () => void): void {
+    const open = this.tracker.openBlock;
+    change();
+    const now = this.tracker.openBlock;
+    if (now && now !== open) {
+      this.markers.set(now.id, { line: this.promptMarker, output: this.term.registerMarker(0) ?? null, end: null });
+    }
+    if (open && open !== now && open.state !== "running") {
+      // A line typed and entered at once had not been echoed yet at Enter: it has now.
+      if (!open.command) {
+        open.command = this.promptText();
+        if (open.command) this.tracker.lastCommand = open.command;
+      }
+      const held = this.markers.get(open.id);
+      if (held) held.end = this.term.registerMarker(0) ?? null;
+    }
+    this.changed();
+  }
+
+  /** Blocks with their present lines. Those scrolled out or cleared are forgotten. */
+  private blocks(): Block[] {
+    const kept: Block[] = [];
+    for (const block of this.tracker.blocks) {
+      const held = this.markers.get(block.id);
+      if (!held) continue;
+      if (held.end && held.end.line < 0) {
+        this.markers.delete(block.id);
+        continue;
+      }
+      // A submit of a shell without output marks starts one line below the prompt.
+      const marked = held.output && held.output.line >= 0 ? held.output.line : null;
+      const line = held.line && held.line.line >= 0 ? held.line.line : 0;
+      const outputLine = marked === null ? line + 1 : marked > line ? marked : line + 1;
+      kept.push({ ...block, line, outputLine, endLine: held.end ? held.end.line : null });
+    }
+    this.tracker.blocks = this.tracker.blocks.filter((block) => this.markers.has(block.id));
+    return kept;
+  }
+
+  /** What is written after the prompt (to name a cmd command typed directly). */
+  private promptText(): string {
+    const marker = this.promptMarker;
+    if (!marker || marker.line < 0) return "";
+    const buffer = this.term.buffer.normal;
+    const prompt = buffer.getLine(marker.line)?.translateToString(true) ?? "";
+    // The mark sits just after the prompt: everything after its last ">" or "$" is the command.
+    const start = /^.*?[>$#] ?/.exec(prompt)?.[0].length ?? 0;
+    let text = prompt.slice(start);
+    for (let i = marker.line + 1; buffer.getLine(i)?.isWrapped; i++) text += buffer.getLine(i)?.translateToString(true) ?? "";
+    return text.trim();
+  }
+
+  private async readBranch(): Promise<void> {
+    const request = ++this.branchRequest;
+    const cwd = this.tracker.cwd;
+    const branch = cwd ? await gitBranch(cwd) : null;
+    if (request !== this.branchRequest || branch === this.gitBranch) return;
+    this.gitBranch = branch;
+    this.changed();
+  }
+
+  info(): TerminalInfo {
+    const { shell, id, paneId } = this.options;
+    const t = this.tracker;
+    return {
+      id,
+      kind: shell.profile.kind,
+      profileId: shell.profile.id,
+      title: this.title,
+      cwd: t.cwd,
+      shellCwd: t.shellCwd,
+      gitBranch: this.gitBranch,
+      mode: this.mode,
+      state: t.state,
+      integration: t.integration,
+      exactInput: t.exactInput,
+      bracketedPaste: t.bracketedPaste,
+      cols: this.cols,
+      rows: this.rows,
+      startedAt: this.startedAt,
+      runningSince: t.runningSince,
+      lastCommand: t.lastCommand,
+      exitCode: t.exitCode,
+      claudeSessionId: null,
+      paneId,
+      notifications: this.notifications,
+    };
+  }
+
+  /** Sends the info once per turn of the event loop, and only when it differs. */
+  private changed(): void {
+    if (this.infoDue || this.disposed) return;
+    this.infoDue = true;
+    setImmediate(() => {
+      this.infoDue = false;
+      if (this.disposed) return;
+      const info = this.info();
+      const text = JSON.stringify(info);
+      if (text === this.lastInfo) return;
+      this.lastInfo = text;
+      this.owner.info(info);
+    });
+  }
+
+  get busy(): boolean {
+    return this.tracker.state === "running" || this.tracker.state === "fullscreen";
+  }
+
+  attach(reqId: string, reply: (reqId: string, snapshot: TerminalSnapshot | null) => void): void {
+    this.attaching.push({ reqId, reply });
+    if (this.attaching.length > 1) return;
+    const generation = this.attachGeneration;
+    this.flow.hold();
+    // The callback runs once everything received so far is on the headless screen, and before
+    // anything received later: the snapshot and the following data fit exactly.
+    this.term.write("", () => {
+      if (generation !== this.attachGeneration || this.disposed) return;
+      const snapshot: TerminalSnapshot = { info: this.info(), screen: this.serializer.serialize(), blocks: this.blocks(), nonce: this.nonce };
+      for (const waiting of this.attaching.splice(0)) waiting.reply(waiting.reqId, snapshot);
+      this.flow.attach();
+    });
+  }
+
+  detach(): void {
+    this.attachGeneration++;
+    this.attaching = [];
+    this.flow.detach();
+  }
+
+  ack(chars: number): void {
+    this.flow.ack(chars);
+  }
+
+  write(data: string): void {
+    if (data.includes("\x03")) {
+      this.queue = [];
+      this.flow.release();
+    }
+    const state = this.tracker.state;
+    this.track(() => this.tracker.typed(data, Date.now(), () => this.promptText()));
+    this.toProcess(data);
+    if (state === "starting") this.changed();
+  }
+
+  paste(text: string): void {
+    const state = this.tracker.state;
+    if (state === "exited") return;
+    const atPrompt = state === "prompt";
+    const family = familyOf(this.options.shell.profile.kind);
+    // PSReadLine takes the text as one piece: several lines are inserted without running.
+    if (atPrompt && family === "powershell" && this.tracker.exactInput && !this.tracker.bracketedPaste) {
+      const clean = sanitizePaste(text);
+      if (!clean || this.pipe.busy) return;
+      void this.pipe.offer(clean, PIPE_TIMEOUT_MS);
+      this.toProcess(PS_INSERT_CHORD);
+    } else {
+      this.toProcess(pasteKeys(text, { bracketedPaste: this.tracker.bracketedPaste, atPrompt }));
+    }
+    this.tracker.inserted();
+  }
+
+  async submit(text: string): Promise<SubmitResult> {
+    const t = this.tracker;
+    if (t.state === "exited") return { ok: false, reason: "exited" };
+    const family = familyOf(this.options.shell.profile.kind);
+    const refused: SubmitResult = { ok: false, reason: "not-at-prompt" };
+    if (t.state !== "prompt" || this.submitting || this.queue.length > 0 || this.pipe.busy || !family) return refused;
+    const plan = planSubmit(text, { family, box: t.exactInput, bracketedPaste: t.bracketedPaste, dirty: t.dirty });
+    if (!plan || t.integration === "none") return refused;
+    const sent = sanitizePaste(text).replace(/\n+$/, "");
+    this.submitting = true;
+    try {
+      if (plan.method === "pipe") {
+        this.track(() => t.submitted(sent, Date.now()));
+        const read = this.pipe.offer(plan.text, PIPE_TIMEOUT_MS);
+        this.toProcess(plan.keys);
+        if (!(await read)) {
+          this.track(() => t.cancelSubmit());
+          return refused;
+        }
+      } else if (plan.method === "paste") {
+        this.track(() => t.submitted(sent, Date.now()));
+        this.toProcess(plan.keys);
+      } else {
+        if (plan.before) {
+          this.toProcess(plan.before);
+          // An Escape followed at once by text would be read as an Alt chord.
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          if (this.tracker.state !== "prompt") return refused;
+        }
+        const [line = "", ...rest] = plan.lines;
+        this.queue = rest;
+        this.track(() => t.submitted(family === "cmd" ? line : sent, Date.now()));
+        this.toProcess(`${line}\r`);
+      }
+      return { ok: true, method: plan.method };
+    } finally {
+      this.submitting = false;
+    }
+  }
+
+  private nextLine(): void {
+    if (this.tracker.state !== "prompt") return;
+    const line = this.queue.shift();
+    if (line === undefined) return;
+    this.track(() => this.tracker.submitted(line, Date.now()));
+    this.toProcess(`${line}\r`);
+  }
+
+  resize(cols: number, rows: number): void {
+    if (cols === this.cols && rows === this.rows) return;
+    this.cols = cols;
+    this.rows = rows;
+    this.term.resize(cols, rows);
+    if (this.tracker.state !== "exited") {
+      try {
+        this.process.resize(cols, rows);
+      } catch {
+        /* the program ended meanwhile */
+      }
+    }
+    this.changed();
+  }
+
+  setMode(mode: TerminalMode): void {
+    this.mode = mode;
+    this.changed();
+  }
+
+  setNotifications(on: boolean): void {
+    this.notifications = on;
+    this.changed();
+  }
+
+  rename(title: string): void {
+    this.title = title;
+    this.changed();
+  }
+
+  /** Ends the program and frees everything. */
+  dispose(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    const running = this.tracker.state !== "exited";
+    this.disposed = true;
+    for (const waiting of this.attaching.splice(0)) waiting.reply(waiting.reqId, null);
+    clearTimeout(this.startTimer);
+    this.flow.detach();
+    this.pipe.close();
+    this.markers.clear();
+    if (running) {
+      try {
+        this.process.resume();
+        this.process.kill();
+      } catch {
+        /* already gone */
+      }
+    }
+    this.term.dispose();
+    return running ? Promise.race([this.exitedPromise, new Promise<void>((r) => setTimeout(r, 1000))]) : Promise.resolve();
+  }
+}

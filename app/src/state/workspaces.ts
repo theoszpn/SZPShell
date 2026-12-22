@@ -112,10 +112,13 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
     async init() {
       const [stored, live] = await Promise.all([platform.state.workspaces().catch(() => ({ saved: [], last: null })), platform.terminals.list().catch(() => [])]);
       set({ saved: stored.saved, previous: stored.last && stored.last.workspaces.some((w) => w.root) ? stored.last : null });
-      if (live.length === 0) return;
+      // Claude Code terminals opened from the Claude view have no pane: they stay there.
+      const panes = live.filter((info) => info.kind !== "claude" || info.paneId);
+      for (const info of live) if (!panes.includes(info)) useTerminals.getState().put(info);
+      if (panes.length === 0) return;
       // The window reloaded while programs kept running: put them back where they were.
       const terminalOf: Record<string, string> = {};
-      for (const info of live) {
+      for (const info of panes) {
         useTerminals.getState().put(info);
         if (info.paneId) terminalOf[info.paneId] = info.id;
       }
@@ -125,7 +128,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         return root ? [{ ...w, root }] : [];
       });
       const placed = new Set(workspaces.flatMap((w) => panesOf(w.root).map((p) => p.id)));
-      for (const info of live) {
+      for (const info of panes) {
         const paneId = info.paneId ?? newId("pane");
         if (placed.has(paneId)) continue;
         terminalOf[paneId] = info.id;

@@ -19,6 +19,7 @@
 }
 
 .item {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -49,4 +50,19 @@
 
 .gap {
   flex: 1;
+}
+
+.asking {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: var(--icon-s);
+  padding: 0 var(--space-0);
+  border-radius: var(--radius-full);
+  background: var(--color-warning);
+  color: var(--color-window);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--icon-s);
+  text-align: center;
 }

@@ -79,13 +79,17 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
   // Plain mode, full-screen programs, Claude Code and ended terminals use the whole pane.
   const boxed = info.mode === "improved" && info.kind !== "claude" && info.state !== "fullscreen" && info.state !== "exited" && info.integration !== "none";
 
+  // A Claude Code terminal is one xterm: the Claude view borrows it, and the pane takes it back after.
+  const lent = view === "claude" && info.kind === "claude";
+
   useLayoutEffect(() => {
+    if (lent) return;
     const found = controller(info.id);
     found.mount(screen.current!, surface);
     setTerminal(found);
     return () => found.unmount();
     // The surface is applied by the effect below; mounting again for it would blink.
-  }, [info.id]); // eslint-disable-line
+  }, [info.id, lent]); // eslint-disable-line
 
   useEffect(() => terminal?.setSurface(surface), [terminal, surface]);
 
@@ -100,7 +104,7 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
       <Offer paneId={pane.id} info={info} />
       <div className={styles.body}>
         <div ref={screen} className={styles.screen} data-testid="terminal-screen" />
-        {terminal && info.mode === "improved" && info.state !== "fullscreen" && <BlockLayer terminal={terminal} info={info} />}
+        {terminal && info.mode === "improved" && info.kind !== "claude" && info.state !== "fullscreen" && <BlockLayer terminal={terminal} info={info} />}
         {findOpen && terminal && <FindBar terminal={terminal} />}
       </div>
       {info.mode === "improved" && info.integration === "none" && info.state !== "starting" && <p className={styles.quiet}>{t("pane.noMarkers")}</p>}

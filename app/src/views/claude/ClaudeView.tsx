@@ -1,16 +1,130 @@
-// The Claude Code control room is built in this folder. For now: what will appear here.
-import { Bot } from "lucide-react";
-import { EmptyState } from "../../components/Feedback";
+// The control room of Claude Code (SPEC 8): one bar with the four views, the plan limits and who needs
+// the user; below it, the chosen view.
+import type { ClaudeSession } from "@szpshell/core/types";
+import { Bot, Copy, Hand, History, Library as LibraryIcon, Moon, Plus } from "lucide-react";
+import { useEffect } from "react";
+import { Button, IconButton } from "../../components/Button";
+import { Segmented } from "../../components/Choice";
+import { EmptyState, ErrorState, Skeleton } from "../../components/Feedback";
+import { Callout } from "../../components/Text";
 import { t } from "../../i18n";
-import page from "../Page.module.css";
+import { useClaude, type ClaudeMode } from "../../state/claude";
+import { useSettings } from "../../state/settings";
+import { useUi } from "../../state/ui";
+import { copyText, hasTerminal, showTerminal } from "./actions";
+import { Dashboard } from "./Dashboard";
+import { ClaudeDialogs } from "./Dialogs";
+import { Focus } from "./Focus";
+import { Grid } from "./Grid";
+import { Limits } from "./Limits";
+import { byAttention } from "./model/order";
+import { INSTALL_COMMAND } from "./NewSession";
+import { Timeline } from "./Timeline";
+import styles from "./claude.module.css";
+
+const MODES: ClaudeMode[] = ["grid", "focus", "dashboard", "timeline"];
+const VIEWS = { grid: Grid, focus: Focus, dashboard: Dashboard, timeline: Timeline };
 
 export function ClaudeView() {
+  const loaded = useClaude((s) => s.loaded);
+  const installed = useClaude((s) => s.installed);
+  const map = useClaude((s) => s.sessions);
+  const mode = useClaude((s) => s.mode);
+  const open = useClaude((s) => s.openDialog);
+  const bridge = useSettings((s) => s.settings.claudeBridge.enabled);
+  const sessions = Object.values(map);
+  const asking = sessions.filter((s) => s.state.value === "needs-you").sort(byAttention);
+
+  // Claude Code may have been installed since the window opened.
+  useEffect(() => void useClaude.getState().refresh(), []);
+
+  const go = (session: ClaudeSession) => {
+    if (hasTerminal(session)) showTerminal(session.id);
+    else open({ type: "details", sessionId: session.id });
+  };
+
+  const View = VIEWS[mode];
+  let body;
+  if (loaded === "loading") body = <Skeleton lines={6} />;
+  else if (loaded === "failed") {
+    body = <ErrorState title={t("claude.failed")} action={<Button onClick={() => void useClaude.getState().refresh()}>{t("action.retry")}</Button>} />;
+  } else if (sessions.length > 0) body = <View sessions={sessions} />;
+  else if (!installed) {
+    body = (
+      <div data-testid="claude-missing">
+        <EmptyState icon={<Bot />} title={t("claude.missing.title")}>
+          {t("claude.missing.body")}
+        </EmptyState>
+        <div className={styles.install}>
+          <code>{INSTALL_COMMAND}</code>
+          <IconButton size="s" label={t("claude.missing.copy")} onClick={() => copyText(INSTALL_COMMAND, t("claude.copied"))}>
+            <Copy />
+          </IconButton>
+        </div>
+      </div>
+    );
+  } else {
+    body = (
+      <div data-testid="claude-empty">
+        <EmptyState
+          icon={<Bot />}
+          title={t("claude.empty.title")}
+          action={
+            <span className={styles.buttons}>
+              <Button variant="primary" icon={<Plus />} onClick={() => open({ type: "new", night: false })}>
+                {t("claude.action.new")}
+              </Button>
+              <Button icon={<History />} onClick={() => open({ type: "past" })}>
+                {t("claude.action.past")}
+              </Button>
+            </span>
+          }
+        >
+          {t("claude.empty.body")}
+        </EmptyState>
+      </div>
+    );
+  }
+
   return (
-    <div className={page.column} data-testid="view-claude">
-      <h1 className={page.title}>{t("claude.title")}</h1>
-      <EmptyState icon={<Bot />} title={t("claude.empty.title")}>
-        {t("claude.empty.body")}
-      </EmptyState>
+    <div className={styles.view} data-testid="view-claude">
+      <h1 className={styles.hidden}>{t("claude.title")}</h1>
+      <header className={styles.bar}>
+        <Segmented label={t("claude.views")} value={mode} onChange={(next) => useClaude.getState().setMode(next)} options={MODES.map((value) => ({ value, label: <span data-testid={`claude-mode-${value}`}>{t(`claude.view.${value}`)}</span> }))} />
+        {asking.length > 0 && (
+          <button type="button" className={styles.attention} data-testid="claude-attention" onClick={() => go(asking[0]!)}>
+            <Hand aria-hidden />
+            {t("claude.attention", { count: asking.length })}
+          </button>
+        )}
+        <Limits />
+        <span className={styles.tools}>
+          <IconButton label={t("claude.action.past")} data-testid="open-past" disabled={!installed} onClick={() => open({ type: "past" })}>
+            <History />
+          </IconButton>
+          <IconButton label={t("claude.action.library")} data-testid="open-library" onClick={() => open({ type: "library" })}>
+            <LibraryIcon />
+          </IconButton>
+          <IconButton label={t("claude.action.night")} data-testid="open-night" disabled={!installed} onClick={() => open({ type: "new", night: true })}>
+            <Moon />
+          </IconButton>
+          <Button variant="primary" icon={<Plus />} data-testid="new-session-button" disabled={!installed} onClick={() => open({ type: "new", night: false })}>
+            {t("claude.action.new")}
+          </Button>
+        </span>
+      </header>
+      {!bridge && (
+        <div className={styles.banner}>
+          <Callout tone="warning">
+            {t("claude.bridgeOff")}{" "}
+            <button type="button" className={styles.link} onClick={() => useUi.getState().show("settings")}>
+              {t("claude.bridgeOff.settings")}
+            </button>
+          </Callout>
+        </div>
+      )}
+      <div className={styles.body}>{body}</div>
+      <ClaudeDialogs />
     </div>
   );
 }

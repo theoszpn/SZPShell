@@ -26,7 +26,12 @@ export function Popover({ open, onClose, anchor, children, align = "start", labe
     const below = window.innerHeight - rect.bottom;
     const above = height > below && rect.top > below;
     const vertical: CSSProperties = above ? { bottom: window.innerHeight - rect.top, maxHeight: rect.top } : { top: rect.bottom, maxHeight: below };
-    const horizontal: CSSProperties = align === "end" ? { right: window.innerWidth - rect.right } : { left: rect.left };
+    // Aligned on the anchor, then pushed back inside the window: a popover is never clipped.
+    // Measured from the left edge, where nothing squeezes it.
+    if (ref.current) Object.assign(ref.current.style, { left: "0", right: "auto" });
+    const width = ref.current?.offsetWidth ?? 0;
+    const wanted = align === "end" ? rect.right - width : rect.left;
+    const horizontal: CSSProperties = { left: Math.max(0, Math.min(wanted, window.innerWidth - width)) };
     setStyle({ ...vertical, ...horizontal, overflowY: "auto" });
   }, [open, anchor, align]);
   if (!open) return null;

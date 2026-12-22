@@ -1,0 +1,412 @@
+.timeline {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+
+.toolbar,
+.filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.filters {
+  gap: var(--space-1);
+}
+
+.session {
+  display: inline-flex;
+  width: var(--mini-card);
+}
+
+.session > span {
+  width: 100%;
+}
+
+.gap {
+  flex: 1;
+}
+
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+/* A filter that is off is struck through as well as faded. */
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-s);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  font-size: var(--text-caption);
+}
+
+.filter span {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter[aria-pressed="false"] {
+  background: transparent;
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+}
+
+.chart {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+}
+
+.labels {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--timeline-labels);
+  border-right: var(--hairline) solid var(--color-border);
+}
+
+.axisLabel,
+.axis {
+  height: var(--timeline-row);
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.label,
+.row {
+  flex: none;
+  height: var(--timeline-row);
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.viewport {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.viewport:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+
+.inner {
+  position: relative;
+}
+
+.axis {
+  position: relative;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.axis span {
+  position: absolute;
+  top: var(--space-1);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.gridline {
+  position: absolute;
+  top: var(--timeline-row);
+  bottom: 0;
+  width: var(--hairline);
+  background: var(--color-border);
+  pointer-events: none;
+}
+
+.row {
+  position: relative;
+}
+
+.track {
+  position: absolute;
+  inset: var(--space-1) 0;
+}
+
+.span {
+  position: absolute;
+  top: calc(50% - var(--space-0));
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-active);
+}
+
+/* A pause is striped: it reads without colour. */
+.pause {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: var(--hairline) dashed var(--color-border-strong);
+  border-radius: var(--radius-s);
+  background: repeating-linear-gradient(135deg, var(--color-fill), var(--color-fill) var(--space-1), transparent var(--space-1), transparent var(--space-2));
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.pause span {
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+}
+
+.bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(var(--timeline-lane) - var(--space-0));
+  padding: 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-fill);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.bar span {
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  text-overflow: ellipsis;
+}
+
+.bar svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  margin-left: var(--space-1);
+}
+
+.bar-running {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.bar-failed {
+  border-color: var(--color-danger);
+  background: var(--tint-danger);
+  color: var(--ink-danger);
+}
+
+.bar-unknown {
+  border-style: dashed;
+}
+
+/* Still running: the end is open. */
+.openEnd {
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bar[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 var(--hairline) var(--accent);
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--timeline-mark);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text-secondary);
+  transform: translateX(-50%);
+}
+
+.mark:hover {
+  background: var(--color-fill-hover);
+}
+
+.mark svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.mark sup {
+  position: absolute;
+  top: calc(-1 * var(--space-0));
+  left: 62%;
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.mark-prompts {
+  color: var(--accent-ink);
+}
+
+.mark-tests {
+  color: var(--ink-success);
+}
+
+.mark-questions {
+  color: var(--ink-warning);
+}
+
+.mark-refusals,
+.mark-errors,
+.mark-tests.failed {
+  color: var(--ink-danger);
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--hairline);
+  background: var(--accent);
+}
+
+.below {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.range label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.range input {
+  height: var(--control-m);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.counts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-0) 0;
+  overflow-wrap: anywhere;
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--space-5);
+}
+
+.events time {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.long {
+  max-height: var(--preview-max);
+  overflow: auto;
+}
+
+@media (max-width: 70em) {
+  .below {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

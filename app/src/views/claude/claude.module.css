@@ -1,0 +1,874 @@
+/* The Claude Code view: one bar, then terminals or cards that fill what is left. */
+.view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: var(--hairline);
+  height: var(--hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.attention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-m);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--color-warning);
+  border-radius: var(--radius-full);
+  background: var(--tint-warning);
+  color: var(--ink-warning);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.attention svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.banner {
+  flex: none;
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+/* A value that stopped updating. */
+.old,
+.old .number {
+  color: var(--color-text-tertiary);
+}
+
+.age {
+  margin-left: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.warn {
+  color: var(--ink-warning);
+}
+
+.warn svg,
+.lineFact svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  margin-right: var(--space-0);
+  vertical-align: text-bottom;
+}
+
+.added {
+  color: var(--ink-success);
+}
+
+.removed {
+  color: var(--ink-danger);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- States: one icon, one word, one colour ---------- */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--space-5);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.badge svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.badgeMore {
+  font-weight: var(--weight-regular);
+}
+
+.badgeMore::before {
+  content: "· ";
+}
+
+/* Needs you is the only state that is filled: it is the one to find at a glance. */
+.state-needs-you {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--tint-warning);
+  box-shadow: inset 0 0 0 var(--hairline) var(--color-warning);
+  color: var(--ink-warning);
+}
+
+.state-working {
+  color: var(--accent-ink);
+}
+
+.state-waiting-limit {
+  color: var(--color-text);
+}
+
+.state-done {
+  color: var(--ink-success);
+}
+
+.state-error {
+  color: var(--ink-danger);
+}
+
+.state-ended {
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Plan limits ---------- */
+.limits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-caption);
+}
+
+.meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.track {
+  width: var(--meter-width);
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-fill-active);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.high {
+  background: var(--color-warning);
+}
+
+.full {
+  background: var(--color-danger);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Terminals ---------- */
+.terminal {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--term-bg);
+  color: var(--term-fg);
+}
+
+.screen {
+  position: absolute;
+  isolation: isolate;
+  inset: var(--space-1) 0 0 var(--space-2);
+}
+
+.screen :global(.xterm .xterm-viewport) {
+  background-color: var(--term-bg);
+}
+
+.gone,
+.noTerminal {
+  display: grid;
+  height: 100%;
+  padding: var(--space-6);
+  place-content: center;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.cell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+.chosen {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--color-window));
+}
+
+.cell.asking,
+.card.asking,
+.mini.asking {
+  border-color: var(--color-warning);
+  box-shadow: 0 0 0 var(--hairline) var(--color-warning);
+}
+
+/* ---------- Grid ---------- */
+.gridView {
+  display: flex;
+  flex: 1;
+  gap: var(--pane-gap);
+  min-height: 0;
+  padding: var(--pane-gap);
+}
+
+.grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--pane-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.grid[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--claude-line);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-top: var(--hairline) solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--text-caption);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.line:hover {
+  background: var(--color-surface-raised);
+}
+
+.line:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+
+.lineName {
+  overflow: hidden;
+  max-width: 24%;
+  text-overflow: ellipsis;
+}
+
+.lineText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineFact {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--pane-gap);
+  width: var(--side-column);
+  overflow: auto;
+}
+
+.sideOnly {
+  flex: 1;
+  width: auto;
+}
+
+/* ---------- Cards of the other sessions ---------- */
+.mini {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.mini:hover {
+  background: var(--color-surface-raised);
+}
+
+.miniHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.miniHead strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.miniText {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Focus ---------- */
+.focus {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.focusMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--pane-gap);
+  min-width: 0;
+  padding: var(--pane-gap);
+}
+
+.noTerminal {
+  flex: 1;
+}
+
+.strip {
+  display: flex;
+  flex: none;
+  gap: var(--pane-gap);
+  overflow-x: auto;
+}
+
+.strip .mini {
+  width: var(--mini-card);
+}
+
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--details-width);
+  min-height: 0;
+  border-left: var(--hairline) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.panelHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panelTitle h2 {
+  overflow: hidden;
+  font-size: var(--text-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Rename and end stay together at the far end. */
+.tail {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+/* On a card all the actions flow in one row. */
+.cardFoot .actions {
+  display: contents;
+}
+
+/* ---------- Details ---------- */
+.details {
+  display: flex;
+  flex-direction: column;
+}
+
+.details > .request {
+  margin-top: var(--space-3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.section:last-child {
+  border-bottom: 0;
+}
+
+.section h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.limited {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--color-fill);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--line-body);
+}
+
+.current {
+  overflow-wrap: anywhere;
+}
+
+.message {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goal p {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.goal strong {
+  font-size: var(--text-caption);
+}
+
+.tasks,
+.agents,
+.files,
+.commits {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-0) 0;
+}
+
+.tasks svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  margin-top: var(--space-0);
+  color: var(--color-text-secondary);
+}
+
+.tasks li[data-state="completed"] svg {
+  color: var(--ink-success);
+}
+
+.tasks li[data-state="in_progress"] svg {
+  color: var(--accent-ink);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Sixty rows: those out of sight are not laid out. */
+.agents li {
+  padding-left: calc(var(--depth) * var(--space-4));
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--space-10);
+}
+
+.agents button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+
+.agents button svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--color-text-secondary);
+}
+
+.agents li[data-state="running"] > button svg:first-child {
+  color: var(--accent-ink);
+}
+
+.agents li[data-state="done"] > button svg:first-child {
+  color: var(--ink-success);
+}
+
+.agents li[data-state="failed"] > button svg:first-child {
+  color: var(--ink-danger);
+}
+
+.agents button[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+
+.agentTask {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agentLine {
+  overflow: hidden;
+  padding-left: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agentMore {
+  padding: var(--space-2) 0 var(--space-2) var(--space-5);
+  font-size: var(--text-caption);
+}
+
+.final {
+  margin-top: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.files button {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-0) 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  text-align: left;
+}
+
+.files button:hover {
+  background: var(--color-fill);
+}
+
+.files button span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.commits li {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.commits code {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+}
+
+.commits span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- A request ---------- */
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--tint-warning);
+}
+
+.requestTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.requestTitle span:last-child {
+  font-weight: var(--weight-regular);
+}
+
+/* The whole command, however long: it scrolls, it is never cut. */
+.detail {
+  max-height: var(--preview-max);
+  margin: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question ol {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.refusal {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Dashboard ---------- */
+.scroll {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cardHead h2 {
+  order: -1;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.stats dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.stats dt svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.about {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.install code {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--color-fill);
+  font-family: var(--font-mono);
+}
+
+/* A narrow window: the other sessions go under the terminals, the panel narrows. */
+@media (max-width: 70em) {
+  .gridView {
+    flex-direction: column;
+  }
+
+  .side {
+    flex-direction: row;
+    width: auto;
+  }
+
+  .side .mini {
+    width: var(--mini-card);
+  }
+
+  .lineModel {
+    display: none;
+  }
+
+  .panel {
+    width: var(--panel-width);
+  }
+}

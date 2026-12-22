@@ -188,6 +188,8 @@ export interface ClaudeApi {
   /** Types a prompt into the session's terminal and presses Enter. Only on a click or Ctrl+Enter. */
   sendPrompt(sessionId: string, text: string): Promise<boolean>;
   rename(sessionId: string, name: string): Promise<void>;
+  /** Removes an ended session from the list, with its stored events. Refused while it is alive. */
+  remove(sessionId: string): Promise<boolean>;
   past(query: string, limit: number): Promise<{ sessions: PastSession[]; cleanupDays: number | null }>;
   preview(sessionId: string): Promise<Array<{ role: "user" | "assistant"; text: string; time: number | null }> | null>;
   nightChecks(folder: string, mode: NewSessionOptions["mode"]): Promise<NightCheck[]>;

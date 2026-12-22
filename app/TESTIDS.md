@@ -12,6 +12,8 @@ Open the browser build with `?test` to get `window.__szpTest` (in Electron: `SZP
 | `blocks(id)` | the live blocks of the window: command, state, exit code and buffer lines |
 | `boxText(id)` | the text in the input box |
 | `foldedBlocks(id)` | ids of the folded blocks |
+| `claudeSessions()` | copy of the Claude Code sessions (core `ClaudeSession`) |
+| `claudeView()` | `{ loaded, installed, mode, selected, slots, dialog, limits, drafts }` |
 | `state()` | copy of `{ view, panel, workspaces, activeId, saved, terminalOf, terminals, settings }` |
 
 The terminal is painted on a canvas: assert on its text with `terminalText`, never on the DOM.
@@ -55,6 +57,34 @@ The terminal is painted on a canvas: assert on its text with `terminalText`, nev
 | `output-sheet` | a block's output in the side view |
 
 Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` reaches the actions.
+
+## Claude Code view
+
+| Id | What |
+|---|---|
+| `claude-mode-grid`, `-focus`, `-dashboard`, `-timeline` | segments of the view switch |
+| `claude-limits`, `claude-attention`, `rail-asking` | plan limits; "N need you" in the bar and on the rail |
+| `new-session-button`, `open-past`, `open-library`, `open-night` | bar actions |
+| `claude-empty`, `claude-missing` | no session; Claude Code not installed |
+| `claude-grid`, `grid-cell`, `grid-line`, `mini-card` (`data-session`) | grid and side cards |
+| `claude-focus`, `session-details`, `details-now`, `details-subagents`, `details-progress`, `details-model`, `details-files`, `subagent` | focus and details |
+| `claude-dashboard`, `session-card`, `card-terminal`, `open-details` | dashboard |
+| `claude-timeline`, `timeline-agent` (`data-lane`), `timeline-mark` (`data-kind`), `filter-<kind>`, `zoom-in`, `zoom-out`, `timeline-detail`, `timeline-range`, `range-from`, `range-to`, `range-summary` | timeline |
+| `request` (`data-kind`), `request-detail`, `allow`, `deny`, `deny-message`, `open-terminal` | what a session asks |
+| `open-composer`, `stop-session`, `open-summary`, `rename-session`, `end-session` | session actions |
+| `new-session`, `first-prompt`, `session-name`, `command-line`, `start-session`, `night-checks`, `check-<id>` | New session and night checklist |
+| `past-sessions`, `past-search`, `past-item`, `resume-session`, `fork-session` | find and resume |
+| `prompt-library`, `prompt-item`, `new-prompt`, `prompt-title`, `prompt-text`, `save-prompt`, `use-prompt`, `send-prompt` | prompt library |
+| `composer`, `composer-text`, `composer-send` | composer |
+| `night-summary`, `copy-markdown`, `open-report` | morning summary |
+| `delete-claude-events`, `help-claude-states`, `quit-night` | Settings, Help, second question on quit |
+
+## Simulated Claude Code (browser only)
+
+`?claude=<name>`. Played by "New session": `simple`, `subagents`, `permission`, `question`, `plan`, `limit`,
+`error`, `compaction`. Already there at start: `four`, `night`, `limited`. Other states: `missing` (not
+installed), `empty` (no past session). Without the parameter a new session waits for a prompt, or plays
+`simple` with the one given. The simulated terminal answers `1`/Enter and `3`/Esc.
 
 ## Simulated shell (browser only)
 

@@ -1,0 +1,349 @@
+/* The forms, lists and summaries of the Claude view. */
+.muted {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.inline,
+.row,
+.send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inline > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.textarea {
+  width: 100%;
+  min-height: var(--textarea-min);
+  padding: var(--space-2);
+  resize: vertical;
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  line-height: var(--line-body);
+}
+
+.textarea:focus-visible {
+  border-color: var(--accent);
+}
+
+.tall {
+  min-height: var(--composer-min);
+}
+
+.command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--color-fill);
+}
+
+.command code {
+  flex: 1;
+  min-width: 0;
+  max-height: var(--textarea-min);
+  padding: var(--space-1) 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.checks h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.checks ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.checks li > svg {
+  flex: none;
+  width: var(--icon-m);
+  height: var(--icon-m);
+  color: var(--color-text-secondary);
+}
+
+.checks li[data-state="ok"] > svg {
+  color: var(--ink-success);
+}
+
+.checks li[data-state="warning"] > svg {
+  color: var(--ink-warning);
+}
+
+.checks li[data-state="problem"] > svg {
+  color: var(--ink-danger);
+}
+
+.checkState {
+  margin-left: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--list-column)) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.listColumn,
+.detailColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.detailColumn h3 {
+  margin: 0;
+  font-size: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.list {
+  max-height: calc(100vh - var(--composer-min) - var(--space-12) * 2);
+  margin: 0;
+  padding: var(--space-0);
+  overflow: auto;
+  list-style: none;
+}
+
+.list li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--space-12);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+
+.item:hover {
+  background: var(--color-fill-hover);
+}
+
+.item.on {
+  background: var(--color-fill-active);
+}
+
+/* Quiet text on the chosen row keeps its contrast. */
+.item.on .muted {
+  color: var(--color-text);
+}
+
+.item strong,
+.item > span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item svg,
+.warning svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  margin-right: var(--space-1);
+  vertical-align: text-bottom;
+}
+
+.warn {
+  color: var(--ink-warning);
+}
+
+.warning {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--tint-warning);
+  color: var(--ink-warning);
+}
+
+.preview {
+  max-height: var(--preview-max);
+  overflow: auto;
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.preview p {
+  padding: var(--space-2) 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview strong {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.promptText {
+  max-height: var(--preview-max);
+  padding: var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-m);
+  background: var(--color-fill);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+}
+
+.send {
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.note {
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  line-height: var(--line-body);
+}
+
+.hint {
+  margin-right: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.addImage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  height: var(--control-m);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.addImage:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.addImage svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+/* The file field stays reachable by keyboard behind its label. */
+.addImage input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.summary dt {
+  color: var(--color-text-secondary);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.summary h3 {
+  margin: 0 0 var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--hairline) solid var(--color-border);
+  font-size: var(--text-ui);
+}
+
+.summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary li {
+  padding: var(--space-0) 0;
+  overflow-wrap: anywhere;
+}
+
+.summary code {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.sheetHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 56em) {
+  .columns,
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    max-height: var(--preview-max);
+  }
+}

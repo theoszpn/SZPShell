@@ -4,7 +4,8 @@ import type { FilesApi, PlatformApi, StateApi, SystemApi } from "@szpshell/core/
 import type { SavedCommand, SavedPrompt, SessionSnapshot, Settings, SshHost, StoredDataInfo, Workspace } from "@szpshell/core/types";
 import { DEFAULT_SETTINGS } from "../../state/defaults";
 import { HOME, branchOf, entryKind, list } from "./disk";
-import { claude, folderSearch, projects, serialPorts } from "./later";
+import { createClaude } from "./claude";
+import { folderSearch, projects, serialPorts } from "./later";
 import { readJson, removeKey, storedBytes, writeJson } from "./storage";
 import { createTerminals } from "./terminals";
 
@@ -74,7 +75,8 @@ const files: FilesApi = {
   gitBranch: async (path) => branchOf(path),
   gitBranches: async (path) => (branchOf(path) ? [branchOf(path)!] : []),
   npmScripts: async () => [],
-  saveImage: async () => null,
+  // Nothing is written: the path is where the desktop would have put the image.
+  saveImage: async (name) => `${HOME}\\AppData\\Roaming\\SZPShell\\images\\${name.replace(/[^\w.-]+/g, "-")}`,
   saveText: async () => false,
 };
 
@@ -104,5 +106,7 @@ const system: SystemApi = {
 };
 
 export function createBrowserPlatform(): PlatformApi {
-  return { terminals: createTerminals(), state, files, projects, claude, system };
+  const terminals = createTerminals();
+  const { api: claude } = createClaude(terminals, new URLSearchParams(location.search).get("claude"));
+  return { terminals, state, files, projects, claude, system };
 }

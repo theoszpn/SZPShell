@@ -3,6 +3,7 @@ import { Card } from "../../components/Surface";
 import { Kbd } from "../../components/Feedback";
 import { t } from "../../i18n";
 import { chordsOf, SHORTCUTS } from "../../shortcuts";
+import { STATE_ICONS, STATES as CLAUDE_STATES, stateWord } from "../claude/StateBadge";
 import { useSettings } from "../../state/settings";
 import page from "../Page.module.css";
 import styles from "./Help.module.css";
@@ -38,6 +39,21 @@ export function HelpView() {
               <span>{t(`help.state.${state}`)}</span>
             </li>
           ))}
+        </ul>
+      </Card>
+      <h2 className={page.section}>{t("help.claude")}</h2>
+      <Card>
+        <ul className={styles.states} data-testid="help-claude-states">
+          {CLAUDE_STATES.map((state) => {
+            const Icon = STATE_ICONS[state];
+            return (
+              <li key={state}>
+                <Icon aria-hidden />
+                <strong>{stateWord(state)}</strong>
+                <span>{t(`help.claude.${state}`)}</span>
+              </li>
+            );
+          })}
         </ul>
       </Card>
       <h2 className={page.section}>{t("help.shortcuts")}</h2>

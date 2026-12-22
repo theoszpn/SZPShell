@@ -2,14 +2,20 @@ import { Bot, FolderOpen, FolderTree, Settings, SquareTerminal, Command, CircleH
 import { cx } from "../components/cx";
 import { Logo } from "../components/Logo";
 import { t } from "../i18n";
+import { useClaude } from "../state/claude";
 import { useUi, type Panel, type View } from "../state/ui";
 import styles from "./Rail.module.css";
 
-function Item({ id, icon: Icon, current, onClick }: { id: View | Panel; icon: LucideIcon; current: boolean; onClick: () => void }) {
-  const label = t(`rail.${id}`);
+function Item({ id, icon: Icon, current, onClick, asking = 0 }: { id: View | Panel; icon: LucideIcon; current: boolean; onClick: () => void; asking?: number }) {
+  const label = asking > 0 ? t("rail.claudeAsking", { count: asking }) : t(`rail.${id}`);
   return (
     <button type="button" className={cx(styles.item, current && styles.current)} aria-label={label} title={label} aria-current={current || undefined} data-testid={`rail-${id}`} onClick={onClick}>
       <Icon aria-hidden />
+      {asking > 0 && (
+        <span className={styles.asking} data-testid="rail-asking" aria-hidden>
+          {asking}
+        </span>
+      )}
     </button>
   );
 }
@@ -18,7 +24,9 @@ export function Rail() {
   const view = useUi((s) => s.view);
   const panel = useUi((s) => s.panel);
   const { show, togglePanel } = useUi.getState();
-  const page = (id: View, icon: LucideIcon) => <Item id={id} icon={icon} current={view === id} onClick={() => show(view === id && id !== "terminals" ? "terminals" : id)} />;
+  // Seen from anywhere: how many Claude Code sessions wait for the user.
+  const asking = useClaude((s) => Object.values(s.sessions).filter((each) => each.state.value === "needs-you").length);
+  const page = (id: View, icon: LucideIcon) => <Item id={id} icon={icon} asking={id === "claude" ? asking : 0} current={view === id} onClick={() => show(view === id && id !== "terminals" ? "terminals" : id)} />;
   const side = (id: Panel, icon: LucideIcon) => <Item id={id} icon={icon} current={panel === id} onClick={() => togglePanel(id)} />;
   return (
     <nav className={styles.rail} aria-label={t("rail.label")} data-testid="rail">

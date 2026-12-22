@@ -1,4 +1,5 @@
 // Read-only helpers for tests, exposed only when the host says it is under test.
+import { useClaude } from "./state/claude";
 import { useSettings } from "./state/settings";
 import { useTerminals } from "./state/terminals";
 import { useUi } from "./state/ui";
@@ -13,6 +14,8 @@ export interface TestHelpers {
   boxText: (id: string) => string;
   foldedBlocks: (id: string) => string[];
   state: () => unknown;
+  claudeSessions: () => unknown[];
+  claudeView: () => unknown;
 }
 
 declare global {
@@ -33,6 +36,11 @@ export function exposeTestHelpers(): void {
     blocks: (id: string) => structuredClone(existingController(id)?.blocks?.blocks() ?? []),
     boxText: (id: string) => useTerminals.getState().boxes[id]?.draft ?? "",
     foldedBlocks: (id: string) => existingController(id)?.blocks?.foldedIds() ?? [],
+    claudeSessions: () => structuredClone(Object.values(useClaude.getState().sessions)),
+    claudeView: () => {
+      const { loaded, installed, mode, selected, slots, dialog, limits, drafts } = useClaude.getState();
+      return structuredClone({ loaded, installed, mode, selected, slots, dialog: dialog?.type ?? null, limits, drafts });
+    },
     state: () => {
       const { workspaces, activeId, saved, terminalOf } = useWorkspaces.getState();
       const { view, panel } = useUi.getState();

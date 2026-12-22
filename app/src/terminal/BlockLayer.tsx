@@ -16,15 +16,20 @@ interface Layout {
   row: number;
   /** The block whose command line has scrolled off the top. */
   sticky: Block | null;
+  /** Distance from the layer's right edge to the terminal's text area (scrollbar and spare columns). */
+  right: number;
   shown: { block: Block; row: number; rows: number } | null;
   selected: boolean;
-  notes: Array<{ id: string; row: number; wide: boolean; bare: boolean; explanation: ErrorExplanation }>;
+  /** The actions would cover the chip or label of the line just above or below: they move left of it. */
+  crowded: boolean;
+  /** Failed blocks with an explanation whose command line is on screen. */
+  notes: Array<{ block: Block; row: number; bare: boolean; explanation: ErrorExplanation }>;
 }
 
-/** Columns a "Why?" chip covers. */
-const CHIP_CELLS = 14;
+/** Columns the "Why?" chip and its exit label cover. */
+const GROUP_CELLS = 22;
 
-const EMPTY: Layout = { top: 0, row: 0, sticky: null, shown: null, selected: false, notes: [] };
+const EMPTY: Layout = { top: 0, row: 0, right: 0, sticky: null, shown: null, selected: false, crowded: false, notes: [] };
 
 function measure(terminal: TerminalController, root: HTMLElement, hover: number | null): Layout {
   const keeper = terminal.blocks;
@@ -52,25 +57,21 @@ function measure(terminal: TerminalController, root: HTMLElement, hover: number 
   }
 
   const notes: Layout["notes"] = [];
-  const last = blocks.at(-1);
   for (const block of blocks) {
     const explanation = keeper.errors.get(block.id);
-    if (!explanation || block.endLine === null || keeper.isFolded(block.id)) continue;
-    // Under the latest block there is only the prompt, so the line has room; higher up it shrinks to a
-    // chip at the end of the output, to leave the next command readable.
-    const wide = block === last && block.endLine === cursor;
-    let at = block.endLine - first;
-    if (wide) at = at + 1 < term.rows ? at + 1 : at;
-    else at -= 1;
-    // A chip over a long last line shrinks to its icon.
-    const used = buffer.getLine(first + at)?.translateToString(true).length ?? 0;
-    if (at >= 0 && at < term.rows) notes.push({ id: block.id, row: at, wide, bare: !wide && used > term.cols - CHIP_CELLS, explanation });
+    // The chip belongs to the command line, never to a line of output.
+    const at = block.line - first;
+    if (!explanation || at < 0 || at >= term.rows) continue;
+    const used = buffer.getLine(block.line)?.translateToString(true).length ?? 0;
+    notes.push({ block, row: at, bare: used > term.cols - GROUP_CELLS, explanation });
   }
-  return { top, row, sticky, shown, selected: chosen !== undefined && chosen.id === terminal.selected, notes };
+  const right = root.getBoundingClientRect().right - rect.right;
+  const crowded = shown !== null && blocks.some((b) => b.id !== shown.block.id && Math.abs(b.line - first - shown.row) === 1 && (timeLabel(b) !== "" || keeper.errors.has(b.id)));
+  return { top, row, right, sticky, shown, selected: chosen !== undefined && chosen.id === terminal.selected, crowded, notes };
 }
 
 const signature = (l: Layout) =>
-  JSON.stringify([l.top, l.row, l.sticky?.id, l.sticky?.state, l.shown?.block.id, l.shown?.block.state, l.shown?.row, l.shown?.rows, l.selected, l.notes.map((n) => [n.id, n.row, n.wide, n.bare])]);
+  JSON.stringify([l.top, l.row, l.right, l.crowded, l.sticky?.id, l.sticky?.state, l.shown?.block.id, l.shown?.block.state, l.shown?.row, l.shown?.rows, l.selected, l.notes.map((n) => [n.block.id, n.row, n.bare])]);
 
 export function BlockLayer({ terminal, info }: { terminal: TerminalController; info: TerminalInfo }) {
   const root = useRef<HTMLDivElement>(null);
@@ -114,10 +115,19 @@ export function BlockLayer({ terminal, info }: { terminal: TerminalController; i
     };
   }, [terminal, info.id, info.state]);
 
-  const { top, row, sticky, shown, notes } = layout;
+  const { top, row, right, sticky, shown, notes } = layout;
   const at = (line: number) => ({ top: top + line * row });
   // The toolbar joins the sticky strip when it is about the same block.
   const inSticky = shown !== null && sticky?.id === shown.block.id;
+  const note = (block: Block) => {
+    const explanation = terminal.blocks?.errors.get(block.id);
+    return explanation ? <ErrorNote terminal={terminal} explanation={explanation} bare={notes.find((n) => n.block.id === block.id)?.bare ?? false} /> : null;
+  };
+
+  // One right-aligned group per command line: the chip, then the exit label, which the actions replace
+  // while the block is under the pointer or chosen.
+  const lines = notes.filter((n) => n.block.id !== sticky?.id).map((n) => ({ block: n.block, row: n.row }));
+  if (shown && !inSticky && !lines.some((l) => l.block.id === shown.block.id)) lines.push({ block: shown.block, row: shown.row });
 
   return (
     <div
@@ -130,12 +140,6 @@ export function BlockLayer({ terminal, info }: { terminal: TerminalController; i
       }}
     >
       {layout.selected && shown && <div className={styles.selected} style={{ ...at(shown.row), height: shown.rows * row }} data-testid="block-selected" />}
-      {notes.map((note) =>
-        // The actions of a block take the place of the chips they would cover.
-        !note.wide && shown && Math.abs(note.row - shown.row) <= 1 ? null : (
-          <ErrorNote key={note.id} terminal={terminal} explanation={note.explanation} wide={note.wide} bare={note.bare} style={note.wide ? at(note.row) : { ...at(note.row), height: row }} />
-        ),
-      )}
       {sticky && (
         <div className={styles.sticky} data-testid="sticky-command" data-state={sticky.state}>
           <span className={styles.status} role="img" aria-label={statusLabel(sticky)} title={statusLabel(sticky)}>
@@ -144,18 +148,23 @@ export function BlockLayer({ terminal, info }: { terminal: TerminalController; i
           <button type="button" className={styles.command} title={sticky.command} onClick={() => terminal.term.scrollToLine(sticky.line)}>
             {sticky.command.replace(/\n/g, " ⏎ ")}
           </button>
-          {inSticky && <BlockToolbar terminal={terminal} info={info} block={sticky} />}
+          {note(sticky)}
+          {inSticky ? <BlockToolbar terminal={terminal} info={info} block={sticky} /> : <Meta block={sticky} />}
         </div>
       )}
-      {shown && !inSticky && (
-        <div className={styles.bar} style={at(shown.row)}>
-          {layout.selected && <span className={styles.name}>{shown.block.command.replace(/\n/g, " ⏎ ")}</span>}
-          <span className={cx(styles.meta, shown.block.state === "failed" && styles.bad)}>{timeLabel(shown.block) || statusLabel(shown.block)}</span>
-          <BlockToolbar terminal={terminal} info={info} block={shown.block} />
+      {lines.map((line) => (
+        <div key={line.block.id} className={cx(styles.bar, shown?.block.id === line.block.id && styles.open, shown?.block.id === line.block.id && layout.crowded && styles.aside)} style={{ ...at(line.row), right }}>
+          {note(line.block)}
+          {shown?.block.id === line.block.id ? <BlockToolbar terminal={terminal} info={info} block={line.block} /> : <Meta block={line.block} />}
         </div>
-      )}
+      ))}
     </div>
   );
+}
+
+function Meta({ block }: { block: Block }) {
+  const label = timeLabel(block);
+  return label ? <span className={cx(styles.meta, block.state === "failed" && styles.bad)}>{label}</span> : null;
 }
 
 /** What can change what the toolbar offers without moving anything. */

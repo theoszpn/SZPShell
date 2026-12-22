@@ -1,7 +1,8 @@
 import type { CreateTerminalOptions, TerminalsApi } from "@szpshell/core/api";
 import type { ShellProfile, TerminalInfo } from "@szpshell/core/types";
 import { HOME } from "./disk";
-import { FakeShell } from "./fakeShell";
+import { FakeShell, type ShellHost } from "./fakeShell";
+import type { Program } from "./program";
 
 const PROFILES: ShellProfile[] = [
   { id: "powershell", kind: "powershell", label: "Windows PowerShell" },
@@ -15,7 +16,7 @@ const SCREEN_LIMIT = 400_000;
 
 interface Entry {
   info: TerminalInfo;
-  shell: FakeShell;
+  shell: Program;
   screen: string;
   nonce: string;
   attached: boolean;
@@ -34,7 +35,22 @@ function listeners<A extends unknown[]>() {
   };
 }
 
-export function createTerminals(): TerminalsApi {
+export interface SpawnOptions {
+  profileId: string;
+  cwd: string;
+  cols: number;
+  rows: number;
+  title?: string | null;
+  paneId?: string | null;
+  claudeSessionId?: string | null;
+}
+
+export interface BrowserTerminals extends TerminalsApi {
+  /** A terminal running something else than the simulated shell (the simulated `claude`). */
+  spawn(options: SpawnOptions, make: (host: ShellHost) => Program): TerminalInfo;
+}
+
+export function createTerminals(): BrowserTerminals {
   const entries = new Map<string, Entry>();
   const data = listeners<[string, string]>();
   const info = listeners<[TerminalInfo]>();
@@ -43,8 +59,8 @@ export function createTerminals(): TerminalsApi {
 
   const publish = (entry: Entry) => info.emit({ ...entry.info });
 
-  function create(options: CreateTerminalOptions): TerminalInfo {
-    const profile = PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!;
+  function create(options: CreateTerminalOptions, make?: (host: ShellHost) => Program, claudeSessionId: string | null = null): TerminalInfo {
+    const profile = make ? { id: "claude", kind: "claude" as const, label: "Claude Code" } : (PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!);
     const id = `t${next++}`;
     const nonce = Math.random().toString(36).slice(2, 10);
     const entry: Entry = {
@@ -70,13 +86,13 @@ export function createTerminals(): TerminalsApi {
         runningSince: null,
         lastCommand: null,
         exitCode: null,
-        claudeSessionId: null,
+        claudeSessionId,
         paneId: options.paneId ?? null,
         notifications: true,
       },
-      shell: null as unknown as FakeShell,
+      shell: null as unknown as Program,
     };
-    entry.shell = new FakeShell(profile.kind, options.cwd ?? HOME, nonce, {
+    const host: ShellHost = {
       data(text) {
         entry.screen += text;
         if (entry.screen.length > SCREEN_LIMIT) entry.screen = entry.screen.slice(entry.screen.indexOf("\n", entry.screen.length - SCREEN_LIMIT) + 1);
@@ -89,13 +105,15 @@ export function createTerminals(): TerminalsApi {
       exit() {
         entry.shell.dispose();
       },
-    });
+    };
+    entry.shell = make ? make(host) : new FakeShell(profile.kind, options.cwd ?? HOME, nonce, host);
     entries.set(id, entry);
     entry.shell.start();
     return { ...entry.info };
   }
 
   return {
+    spawn: (options, make) => create({ ...options, mode: "improved" }, make, options.claudeSessionId ?? null),
     profiles: async () => PROFILES,
     create: async (options) => create(options),
     list: async () => [...entries.values()].map((e) => ({ ...e.info })),

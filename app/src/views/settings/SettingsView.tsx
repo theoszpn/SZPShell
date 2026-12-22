@@ -10,6 +10,7 @@ import { Card } from "../../components/Surface";
 import { t } from "../../i18n";
 import { bytes } from "../../lib/format";
 import { platform } from "../../platform";
+import { useClaude } from "../../state/claude";
 import { useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
 import page from "../Page.module.css";
@@ -114,12 +115,49 @@ export function SettingsView() {
           <Switch checked={settings.resumeHistory} onChange={(resumeHistory) => update({ resumeHistory })} label={<span className={styles.hidden}>{t("settings.resume")}</span>} />
         </Row>
       </Card>
+      <h2 className={page.section}>{t("settings.claude")}</h2>
+      <ClaudeSettings />
       <h2 className={page.section}>{t("settings.shortcuts")}</h2>
       <Shortcuts />
       <h2 className={page.section}>{t("settings.data")}</h2>
       <StoredData />
       <p className={page.muted}>{t("settings.about", { version: info?.version ?? "" })}</p>
     </div>
+  );
+}
+
+const KEPT_DAYS = [7, 30, 90, 180, 365];
+
+function ClaudeSettings() {
+  const bridge = useSettings((s) => s.settings.claudeBridge);
+  const update = useSettings((s) => s.update);
+  const set = (patch: Partial<typeof bridge>) => update({ claudeBridge: { ...bridge, ...patch } });
+  const days = [...new Set([...KEPT_DAYS, bridge.keepDays])].sort((a, b) => a - b);
+  const erase = async () => {
+    const yes = await useUi.getState().ask({ title: t("settings.claude.deleteTitle"), body: t("settings.data.confirm.body"), action: t("action.delete"), danger: true });
+    if (!yes) return;
+    await useClaude.getState().deleteEvents();
+    useUi.getState().tell(t("settings.claude.deleted"));
+  };
+  return (
+    <Card className={styles.card}>
+      <Row label={t("settings.claude.enabled")} hint={t("settings.claude.enabled.hint")}>
+        <Switch checked={bridge.enabled} onChange={(enabled) => set({ enabled })} label={<span className={styles.hidden}>{t("settings.claude.enabled")}</span>} />
+      </Row>
+      <Row label={t("settings.claude.wrap")} hint={t("settings.claude.wrap.hint")}>
+        <Switch checked={bridge.wrapTypedClaude} disabled={!bridge.enabled} onChange={(wrapTypedClaude) => set({ wrapTypedClaude })} label={<span className={styles.hidden}>{t("settings.claude.wrap")}</span>} />
+      </Row>
+      <Row label={t("settings.claude.keep")}>
+        <span className={styles.control}>
+          <Select label={t("settings.claude.keep")} value={String(bridge.keepDays)} onChange={(v) => set({ keepDays: Number(v) })} options={days.map((d) => ({ value: String(d), label: t("settings.claude.days", { count: d }) }))} />
+        </span>
+      </Row>
+      <Row label={t("settings.claude.stored")} hint={t("settings.claude.stored.hint")}>
+        <Button data-testid="delete-claude-events" onClick={() => void erase()}>
+          {t("settings.claude.delete")}
+        </Button>
+      </Row>
+    </Card>
   );
 }
 

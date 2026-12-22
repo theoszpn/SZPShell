@@ -1,7 +1,8 @@
 // The window: rail, strip, terminals, and what opens over or beside them (SPEC 7.1).
 import { useEffect } from "react";
 import { cx } from "../components/cx";
-import { useLanguage } from "../i18n";
+import { ScrollRegion } from "../components/ScrollRegion";
+import { t, useLanguage } from "../i18n";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { ClaudeView } from "../views/claude/ClaudeView";
@@ -59,9 +60,10 @@ export function App() {
               <TerminalsView />
             </div>
             {Full && (
-              <div className={cx(styles.layer, styles.full)}>
+              // A page that scrolls must be reachable by the keyboard.
+              <ScrollRegion key={view} className={cx(styles.layer, styles.full)} label={t(`rail.${view}`)}>
                 <Full />
-              </div>
+              </ScrollRegion>
             )}
             <OutputSheet />
           </main>

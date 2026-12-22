@@ -69,6 +69,8 @@
   --term-gutter: 18px;
   --block-mark: 8px;
   --block-row: 24px;
+  /* Width of a "Why?" chip with its exit label, which the actions of a neighbouring line step around. */
+  --note-reserve: 152px;
   --ghost-opacity: 0.7;
   --output-width: 640px;
   --tab-max: 176px;
@@ -82,6 +84,23 @@
   --splitter: 9px;
   --setting-control: 200px;
   --zero: 0px;
+  /* ---------- Claude Code view ---------- */
+  --claude-line: 28px;
+  --card-min: 336px;
+  --details-width: 340px;
+  --mini-card: 232px;
+  --side-column: 248px;
+  --meter-width: 48px;
+  --modal-width: 640px;
+  --modal-wide: 960px;
+  --list-column: 340px;
+  --preview-max: 240px;
+  --textarea-min: 96px;
+  --composer-min: 224px;
+  --timeline-labels: 120px;
+  --timeline-row: 26px;
+  --timeline-lane: 20px;
+  --timeline-mark: 16px;
 
   /* ---------- Motion ---------- */
   --dur-fast: 120ms;

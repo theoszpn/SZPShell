@@ -29,3 +29,12 @@ export function segments(path: string): Segment[] {
 export function baseName(path: string): string {
   return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 }
+
+/** A long path cut in the middle, keeping its start and, above all, its file name. */
+export function middlePath(path: string, max: number): string {
+  if (path.length <= max) return path;
+  const name = baseName(path);
+  if (name.length >= max - 2) return `…${name.slice(-(max - 1))}`;
+  const head = path.slice(0, Math.max(0, max - name.length - 2));
+  return `${head}…${path.slice(path.length - name.length - 1)}`;
+}

@@ -5,6 +5,7 @@ import "./design/base.css";
 import { platform } from "./platform";
 import { App } from "./shell/App";
 import { CrashBoundary } from "./shell/CrashBoundary";
+import { connectClaude } from "./state/claude";
 import { useSettings } from "./state/settings";
 import { useUi } from "./state/ui";
 import { useWorkspaces, watchSnapshot, workspaceOfPane } from "./state/workspaces";
@@ -12,6 +13,7 @@ import { connectTerminals } from "./terminal/registry";
 import { exposeTestHelpers } from "./testHelpers";
 
 connectTerminals();
+connectClaude();
 
 platform.system.onNotificationClick(({ terminalId }) => {
   const { terminalOf, workspaces, select, activate } = useWorkspaces.getState();

@@ -1,37 +1,36 @@
 // What went wrong with a failed command, in one quiet line; the fix opens from it.
 import type { ErrorExplanation } from "@szpshell/core/types";
 import { ChevronDown, Lightbulb, TriangleAlert } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../components/Button";
-import { cx } from "../components/cx";
 import { Popover } from "../components/Popover";
 import { currentLanguage, t } from "../i18n";
 import type { TerminalController } from "./controller";
 import styles from "./BlockLayer.module.css";
 
-export function ErrorNote({ terminal, explanation, wide, bare, style }: { terminal: TerminalController; explanation: ErrorExplanation; wide: boolean; bare: boolean; style: CSSProperties }) {
+export function ErrorNote({ terminal, explanation, bare }: { terminal: TerminalController; explanation: ErrorExplanation; bare: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const lang = currentLanguage();
   const what = explanation.what[lang];
   return (
-    <div className={cx(styles.note, wide ? styles.noteWide : styles.noteChip)} style={style}>
+    <>
       <button
         type="button"
         className={styles.noteButton}
         data-testid="error-note"
         data-rule={explanation.rule}
         aria-expanded={anchor !== null}
-        aria-label={wide ? undefined : what}
+        aria-label={bare ? what : `${t("blocks.why")} ${what}`}
         title={what}
         onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
       >
         <Lightbulb aria-hidden />
-        {!bare && <span className={styles.noteText}>{wide ? what : t("blocks.why")}</span>}
+        {!bare && <span className={styles.noteText}>{t("blocks.why")}</span>}
         {!bare && <ChevronDown aria-hidden />}
       </button>
       {createPortal(
-        <Popover open={anchor !== null} onClose={() => setAnchor(null)} anchor={anchor} align={wide ? "start" : "end"} label={t("blocks.explanation")} className={styles.card}>
+        <Popover open={anchor !== null} onClose={() => setAnchor(null)} anchor={anchor} align="end" label={t("blocks.explanation")} className={styles.card}>
           <div className={styles.cardBody} data-testid="error-card">
             <p className={styles.what}>{what}</p>
             {explanation.risk && (
@@ -62,6 +61,6 @@ export function ErrorNote({ terminal, explanation, wide, bare, style }: { termin
         </Popover>,
         document.body,
       )}
-    </div>
+    </>
   );
 }

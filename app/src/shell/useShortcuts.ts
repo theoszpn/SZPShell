@@ -61,7 +61,8 @@ export function useShortcuts(): void {
       if ((event.target as Element).closest?.("[data-capture-keys]")) return;
       const ui = useUi.getState();
       if (event.key === "Escape") {
-        const inPane = (event.target as Element).closest?.("[data-pane-id]");
+        // Escape in a terminal, in a pane or in the Claude view, belongs to the program.
+        const inPane = (event.target as Element).closest?.("[data-pane-id], [data-term]");
         if (hasOpenOverlay()) closeTopOverlay();
         else if (ui.panel && !inPane) ui.closePanel();
         else return;

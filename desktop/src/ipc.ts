@@ -5,6 +5,8 @@ import { ORIGIN } from "./appProtocol";
 import { CHANNEL } from "./channels";
 import * as files from "./files";
 import { gitBranch } from "./gitHead";
+import type { ClaudeBridge } from "./claude/bridge";
+import type { Home } from "./home";
 import type { HostClient } from "./hostClient";
 import type { State } from "./state";
 import * as check from "./validate";
@@ -12,6 +14,8 @@ import * as check from "./validate";
 export interface IpcContext {
   host: HostClient;
   state: State;
+  claude: ClaudeBridge;
+  home: Home;
   /** Terminals that exist. */
   terminals: Set<string>;
   settingsChanged(): void;
@@ -23,7 +27,7 @@ export interface IpcContext {
 const trusted = (event: IpcMainEvent | IpcMainInvokeEvent) => event.senderFrame?.url.startsWith(`${ORIGIN}/`) === true;
 
 export function registerIpc(context: IpcContext): void {
-  const { host, state, terminals } = context;
+  const { host, state, terminals, claude, home } = context;
 
   const handle = (name: string, fn: (...args: unknown[]) => unknown) => {
     ipcMain.handle(`szp:${name}`, (event, ...args) => {
@@ -58,7 +62,8 @@ export function registerIpc(context: IpcContext): void {
   listen(CHANNEL.portRequest, (event) => host.connect(event.sender));
   handle("terminals.profiles", () => host.request("profiles"));
   handle("terminals.create", async (options) => {
-    const info = await host.request("create", check.createOptions(options));
+    const checked = check.createOptions(options);
+    const info = await host.request("create", checked, await claude.prepareShell(checked.profileId));
     terminals.add(info.id);
     return info;
   });
@@ -106,9 +111,16 @@ export function registerIpc(context: IpcContext): void {
   handle("state.savePrompts", (value) => state.savePrompts(value));
   handle("state.sshHosts", () => state.sshHosts());
   handle("state.saveSshHosts", (value) => state.saveSshHosts(value));
-  handle("state.stored", () => state.stored());
-  handle("state.clear", async (kind) => {
-    await state.clear(check.storedKind(kind));
+  handle("state.stored", async () => {
+    const stored = await state.stored();
+    const events = await claude.stored();
+    if (events.items > 0) stored.push({ kind: "claude-events", bytes: events.bytes, items: events.items });
+    return stored;
+  });
+  handle("state.clear", async (value) => {
+    const kind = check.storedKind(value);
+    if (kind === "claude-events") return claude.deleteEvents(null);
+    await state.clear(kind);
     context.settingsChanged();
   });
 
@@ -149,14 +161,51 @@ export function registerIpc(context: IpcContext): void {
     }));
   });
 
+  // ── Claude Code ───────────────────────────────────────────────────────────
+  const optionalTime = (value: unknown) => (value === undefined || value === null ? undefined : check.integer(value, "time", 0, Number.MAX_SAFE_INTEGER));
+  handle("claude.available", () => claude.available());
+  handle("claude.sessions", () => claude.sessions());
+  handle("claude.limits", () => claude.limits());
+  handle("claude.commandLine", (options) => claude.commandLine(check.sessionOptions(options)));
+  handle("claude.start", async (options, cols, rows, paneId) => {
+    const info = await claude.startSession(
+      check.sessionOptions(options),
+      check.size(cols, "cols"),
+      check.size(rows, "rows"),
+      paneId === undefined || paneId === null ? null : check.text(paneId, "pane id", 100),
+    );
+    if (info) terminals.add(info.id);
+    return info;
+  });
+  handle("claude.events", (id, from, to) => claude.events_(check.sessionId(id), optionalTime(from), optionalTime(to)));
+  handle("claude.git", (id) => claude.git(check.sessionId(id)));
+  handle("claude.answerPermission", (id, request, answer) => claude.answerPermission(check.sessionId(id), check.claudeRequestId(request), check.permissionAnswer(answer)));
+  // Questions are answered in the terminal (docs/DECISIONS.md).
+  handle("claude.answerQuestion", () => false);
+  handle("claude.stop", (id) => claude.stop(check.sessionId(id)));
+  handle("claude.sendPrompt", (id, value) => claude.sendPrompt(check.sessionId(id), check.input(value, "prompt", check.MAX_SUBMIT)));
+  handle("claude.rename", (id, name) => claude.rename(check.sessionId(id), check.text(name, "name", 200, 0)));
+  handle("claude.remove", (id) => claude.remove(check.sessionId(id)));
+  handle("claude.past", (query, limit) => claude.past(check.text(query, "query", 500, 0), check.integer(limit, "limit", 0, 500)));
+  handle("claude.preview", (id) => claude.preview(check.sessionId(id)));
+  handle("claude.nightChecks", (folder, mode) => claude.nightChecks(check.driveFolder(folder), check.sessionMode(mode)));
+  handle("claude.keepAwake", (on) => claude.keepAwake(check.bool(on, "on")));
+  handle("claude.summary", (id) => claude.summary(check.sessionId(id)));
+  handle("claude.deleteEvents", (id) => claude.deleteEvents(id === null ? null : check.sessionId(id)));
+  handle("claude.openInSzpflow", (folder) => claude.openInSzpflow(check.driveFolder(folder)));
+  handle("system.openWindowsSettings", async (value) => {
+    const page = check.settingsPage(value);
+    await shell.openExternal(page === "power" ? "ms-settings:powersleep" : "ms-settings:windowsupdate");
+    return true;
+  });
+
   // ── System ────────────────────────────────────────────────────────────────
-  handle("system.info", (): AppInfo => ({
+  handle("system.info", async (): Promise<AppInfo> => ({
     version: app.getVersion(),
     platform: "desktop",
     systemLanguage: app.getLocale(),
-    home: app.getPath("home"),
-    // Recognising SZPFlow's installed version belongs to the Claude views.
-    szpflow: false,
+    home: home.home,
+    szpflow: await claude.szpflow(),
     vscode: files.findVsCode() !== null,
     gitBash: [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA && `${process.env.LOCALAPPDATA}\\Programs`].some(
       (root) => !!root && files.fileExists(`${root}\\Git\\bin\\bash.exe`),

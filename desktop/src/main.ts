@@ -1,11 +1,13 @@
 // SZPShell desktop shell: the interface over app://, with context isolation, a sandboxed
 // renderer, no node integration, and every renderer request outside the bundle refused.
 // Security setup adapted from SZPFlow (MIT).
-import { BrowserWindow, Menu, Notification, app, nativeTheme, session } from "electron";
+import { BrowserWindow, Menu, Notification, app, nativeTheme, powerMonitor, powerSaveBlocker, session } from "electron";
 import path from "node:path";
 import { ORIGIN, registerScheme, serveApp } from "./appProtocol";
 import { CHANNEL } from "./channels";
+import { ClaudeBridge } from "./claude/bridge";
 import { Closing } from "./closing";
+import { resolveHome } from "./home";
 import { HostClient } from "./hostClient";
 import type { HostConfig } from "./hostProtocol";
 import { registerIpc } from "./ipc";
@@ -87,6 +89,7 @@ async function start(): Promise<void> {
   const state = new State(storage);
   await state.load();
   const terminals = new Set<string>();
+  const home = resolveHome(process.env, app.getPath("home"));
 
   const isDark = () => (state.settings.theme === "system" ? nativeTheme.shouldUseDarkColors : state.settings.theme === "dark");
   dark = isDark();
@@ -96,7 +99,7 @@ async function start(): Promise<void> {
     return {
       nativeDir: app.isPackaged ? path.join(resources, "app.asar.unpacked") : path.join(root, ".."),
       integrationDir: path.join(resources, "integration"),
-      home: app.getPath("home"),
+      home: home.home,
       startFolder: s.startFolder,
       scrollback: s.scrollback,
       defaultMode: s.defaultMode,
@@ -105,11 +108,43 @@ async function start(): Promise<void> {
       background: light ? "#ffffff" : "#0c0c0d",
     };
   };
-  const host = new HostClient(config, () => {
-    terminals.clear();
-    window?.webContents.send(CHANNEL.hostGone);
+  const send = (channel: string, value: unknown) => {
+    if (window && !window.isDestroyed()) window.webContents.send(channel, value);
+  };
+  const host: HostClient = new HostClient(
+    config,
+    () => {
+      terminals.clear();
+      claude.hostGone();
+      window?.webContents.send(CHANNEL.hostGone);
+    },
+    (message) => {
+      if (message.type === "terminal") claude.terminalChanged(message.info);
+      else claude.terminalClosed(message.id);
+    },
+  );
+  const claude = new ClaudeBridge({
+    userData: app.getPath("userData"),
+    home,
+    settings: () => state.settings,
+    saveSettings: (patch) => state.saveSettings(patch),
+    createTerminal: (options, extra) => host.request("create", options, extra),
+    write: (id, data) => host.send("write", id, data),
+    setClaudeSession: (id, sessionId) => host.send("setClaudeSession", id, sessionId),
+    emit: {
+      session: (value) => send(CHANNEL.claudeSession, value),
+      event: (value) => send(CHANNEL.claudeEvent, value),
+      limits: (value) => send(CHANNEL.claudeLimits, value),
+    },
+    power: {
+      onBattery: () => powerMonitor.isOnBatteryPower(),
+      start: () => powerSaveBlocker.start("prevent-app-suspension"),
+      stop: (id) => powerSaveBlocker.stop(id),
+    },
   });
-  const closing = new Closing(host, ICON, show);
+  // Without the bridge the terminals still work; only the Claude views have less to show.
+  await claude.start().catch((error: unknown) => console.error("bridge:", error));
+  const closing = new Closing(host, ICON, show, claude);
   const applyTheme = () => {
     nativeTheme.themeSource = state.settings.theme;
   };
@@ -118,6 +153,8 @@ async function start(): Promise<void> {
   registerIpc({
     host,
     state,
+    claude,
+    home,
     terminals,
     settingsChanged: () => {
       applyTheme();
@@ -160,6 +197,7 @@ async function start(): Promise<void> {
     if (quitting) return;
     quitting = true;
     await new Promise((resolve) => setTimeout(resolve, 300));
+    await claude.shutdown().catch((error: unknown) => console.error("bridge:", error));
     await storage.settled();
     await host.stop();
     readyToQuit = true;

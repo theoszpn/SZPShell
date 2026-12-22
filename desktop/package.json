@@ -12,7 +12,8 @@
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
-    "check:host": "npm run build && electron scripts/host-check.cjs"
+    "check:host": "npm run build && electron scripts/host-check.cjs",
+    "check:claude": "npm run build && electron scripts/claude-check.cjs"
   },
   "dependencies": {
     "node-pty": "1.1.0",

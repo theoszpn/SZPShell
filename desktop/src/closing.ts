@@ -16,6 +16,7 @@ export class Closing {
     private readonly host: HostClient,
     private readonly icon: string,
     private readonly show: () => void,
+    private readonly claude: { nightSessions(): number; releaseAll(): void } = { nightSessions: () => 0, releaseAll: () => undefined },
   ) {
     ipcMain.on(CHANNEL.closeListener, (_event, count) => {
       this.listeners = typeof count === "number" ? count : 0;
@@ -54,7 +55,7 @@ export class Closing {
       const terminals = Math.max(running, 1);
       if (this.listeners > 0 && !window.webContents.isCrashed()) {
         this.show();
-        window.webContents.send(CHANNEL.closeRequest, { terminals, nightSessions: 0 });
+        window.webContents.send(CHANNEL.closeRequest, { terminals, nightSessions: this.claude.nightSessions() });
       } else {
         const french = app.getLocale().startsWith("fr");
         const result = await dialog.showMessageBox(window, {
@@ -79,6 +80,8 @@ export class Closing {
 
   private finish(window: BrowserWindow): void {
     this.allowed = true;
+    // Undecided, before anything is ended.
+    this.claude.releaseAll();
     window.close();
   }
 

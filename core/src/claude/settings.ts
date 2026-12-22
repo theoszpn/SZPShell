@@ -78,8 +78,7 @@ export function buildClaudeArgs(options: NewSessionOptions, settingsFile: string
   if (settingsFile) args.push("--settings", settingsFile);
   if (options.resumeId && SESSION_ID.test(options.resumeId)) {
     args.push("--resume", options.resumeId);
-    // A copy may be given its id in advance, so that its card exists before the first event.
-    if (options.fork) args.push("--fork-session", ...(sessionId ? ["--session-id", sessionId] : []));
+    if (options.fork) args.push("--fork-session");
   } else if (sessionId) args.push("--session-id", sessionId);
   if (options.model && MODELS.test(options.model)) args.push("--model", options.model);
   if (options.effort && EFFORTS.includes(options.effort)) args.push("--effort", options.effort);

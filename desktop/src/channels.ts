@@ -9,4 +9,7 @@ export const CHANNEL = {
   closeRequest: "szp:close-request",
   answerClose: "szp:answer-close",
   notificationClick: "szp:notification-click",
+  claudeSession: "szp:claude-session",
+  claudeEvent: "szp:claude-event",
+  claudeLimits: "szp:claude-limits",
 } as const;

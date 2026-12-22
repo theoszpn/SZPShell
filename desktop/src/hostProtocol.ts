@@ -16,10 +16,20 @@ export interface HostConfig {
   background: string;
 }
 
+/** What only the main process may decide about a new terminal; never comes from the window. */
+export interface CreateExtra {
+  id?: string;
+  /** Added to a shell's environment. */
+  env?: Record<string, string>;
+  /** A program run directly instead of a shell (Claude Code). */
+  program?: { file: string; args: string[]; env: Record<string, string> };
+  claudeSessionId?: string;
+}
+
 /** Requests that get a reply. */
 export interface HostRequests {
   profiles: [[], ShellProfile[]];
-  create: [[CreateTerminalOptions], TerminalInfo];
+  create: [[CreateTerminalOptions, CreateExtra?], TerminalInfo];
   list: [[], TerminalInfo[]];
   /** False when there is no such terminal; the snapshot itself goes over the data port. */
   attach: [[string, string], boolean];
@@ -38,6 +48,7 @@ export interface HostSends {
   setMode: [string, TerminalMode];
   setNotifications: [string, boolean];
   rename: [string, string];
+  setClaudeSession: [string, string];
   shutdown: [];
 }
 
@@ -47,7 +58,12 @@ export type ToHost =
   | { type: "request"; id: number; method: keyof HostRequests; args: unknown[] }
   | { type: "send"; method: keyof HostSends; args: unknown[] };
 
-export type FromHost = { type: "reply"; id: number; ok: true; value: unknown } | { type: "reply"; id: number; ok: false; error: string };
+export type FromHost =
+  | { type: "reply"; id: number; ok: true; value: unknown }
+  | { type: "reply"; id: number; ok: false; error: string }
+  /** News of the terminals, for the main process itself. */
+  | { type: "terminal"; info: TerminalInfo }
+  | { type: "terminalClosed"; id: string };
 
 /** Host to window, over the data port: one channel, so that the order is kept. */
 export type PortMessage =

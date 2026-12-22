@@ -1,9 +1,10 @@
 // Everything that arrives from the window is untrusted: each IPC argument is checked here before
 // it is used. These functions throw on anything unexpected. Stored files go through them too.
 import path from "node:path";
-import type { CreateTerminalOptions } from "@szpshell/core/api";
+import type { CreateTerminalOptions, PermissionAnswer } from "@szpshell/core/api";
 import { DEFAULT_SETTINGS } from "@szpshell/core/settings";
 import type {
+  NewSessionOptions,
   PaneItem,
   SavedCommand,
   SavedPrompt,
@@ -111,6 +112,53 @@ export function notifyTarget(value: unknown): { terminalId?: string; sessionId?:
   if (o.sessionId !== undefined) out.sessionId = text(o.sessionId, "session id", 100);
   return out;
 }
+
+// ── Claude Code ─────────────────────────────────────────────────────────────
+
+const word = (value: unknown, what: string, pattern: RegExp) => (typeof value === "string" && pattern.test(value) ? value : fail(what));
+export const sessionId = (value: unknown) => {
+  const id = word(value, "session id", /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/);
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(id) ? fail("session id") : id;
+};
+export const claudeRequestId = (value: unknown) => word(value, "request id", /^[A-Za-z0-9._-]{1,150}$/);
+
+/** A folder Claude Code can be started in: on a drive, never a network share. */
+export function driveFolder(value: unknown): string {
+  const folder = localPath(value, "folder");
+  return /^[A-Za-z]:\\/.test(folder) ? folder : fail("folder");
+}
+
+const SESSION_MODES = ["default", "acceptEdits", "plan", "auto"] as const;
+export const sessionMode = (value: unknown) => oneOf(value, "mode", SESSION_MODES);
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+export function sessionOptions(value: unknown): NewSessionOptions {
+  const o = object(value, "session options");
+  const out: NewSessionOptions = {
+    folder: driveFolder(o.folder),
+    // A leading "-" would be read by the program as an option.
+    model: nullable(o.model, (v) => word(v, "model", /^[A-Za-z][A-Za-z0-9._\-[\]]{0,79}$/)),
+    effort: nullable(o.effort, (v) => oneOf(v, "effort", EFFORTS)),
+    // "bypassPermissions" is not in the list, so it is refused.
+    mode: sessionMode(o.mode),
+    name: nullable(o.name, (v) => text(v, "name", 120, 0)),
+    prompt: nullable(o.prompt, (v) => text(v, "prompt", 30_000, 0)),
+  };
+  if (o.resumeId !== undefined) out.resumeId = sessionId(o.resumeId);
+  if (o.fork !== undefined) out.fork = bool(o.fork, "fork");
+  if (o.night !== undefined) out.night = bool(o.night, "night");
+  return out;
+}
+
+export function permissionAnswer(value: unknown): PermissionAnswer {
+  const o = object(value, "answer");
+  if (o.behavior === "allow") return { behavior: "allow" };
+  if (o.behavior !== "deny") return fail("answer");
+  const message = o.message === undefined ? "" : text(o.message, "message", 4000, 0);
+  return message ? { behavior: "deny", message } : { behavior: "deny" };
+}
+
+export const settingsPage = (value: unknown) => oneOf(value, "page", ["power", "windows-update"]);
 
 // ── Settings ────────────────────────────────────────────────────────────────
 

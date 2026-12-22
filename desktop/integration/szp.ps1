@@ -16,10 +16,12 @@ $Global:__szp = @{
   Fetch = $null
   Err = $null
 }
+# Settings file that connects a `claude` typed here to SZPShell, read once.
+$Global:__szp.Claude = $env:SZP_CLAUDE_SETTINGS
 # Set by SZPShell's own tests: nothing they run may reach the user's history file.
 if ($env:SZP_NO_HISTORY) { try { Set-PSReadLineOption -HistorySaveStyle SaveNothing } catch { } }
 # Programs started from this shell must not learn the nonce: they could forge markers.
-Remove-Item Env:SZP_NONCE, Env:SZP_PIPE, Env:SZP_INTEGRATION, Env:SZP_NO_HISTORY -ErrorAction Ignore
+Remove-Item Env:SZP_NONCE, Env:SZP_PIPE, Env:SZP_INTEGRATION, Env:SZP_NO_HISTORY, Env:SZP_CLAUDE_SETTINGS -ErrorAction Ignore
 
 function Global:prompt {
   $ok = $?
@@ -32,6 +34,7 @@ function Global:prompt {
   if (-not $s.First) {
     if ($h -and $h.Id -ne $s.LastId) {
       $exit = 0
+      if ($ok -and $s.ClaudeExit) { $exit = $s.ClaudeExit }
       if (-not $ok) {
         # A PowerShell error adds to $Error; a failing program does not. Without this,
         # an old $LASTEXITCODE would be reported for a later PowerShell error.
@@ -44,6 +47,7 @@ function Global:prompt {
       $out += "$e]133;D;;szp=$($s.Nonce)$b"
     }
   }
+  $s.ClaudeExit = $null
   if ($h) { $s.LastId = $h.Id }
   $s.First = $false
   $loc = $executionContext.SessionState.Path.CurrentLocation
@@ -59,6 +63,28 @@ function Global:prompt {
   try { $p = & $s.Orig } catch { $p = "PS $($loc.Path)> " }
   $global:LASTEXITCODE = $code
   "$out$p$e]133;B;szp=$($s.Nonce)$b"
+}
+
+# `claude` typed by hand: the same program with every argument unchanged, plus SZPShell's settings
+# for that run. Only when Claude Code is installed and the user has no function or alias of his own.
+if ($Global:__szp.Claude) {
+  $found = Get-Command claude -ErrorAction Ignore
+  if ($found -and ($found.CommandType -eq 'Application' -or $found.CommandType -eq 'ExternalScript')) {
+    function Global:claude {
+      $real = @(Get-Command claude -CommandType Application -ErrorAction Ignore)[0]
+      if (-not $real) { Write-Error "claude: command not found"; return }
+      $extra = @('--settings', $Global:__szp.Claude)
+      $first = [string]$args[0]
+      if (@('update', 'doctor', 'mcp', 'agents', 'config', 'install', 'plugin', 'auth', 'setup-token') -ccontains $first) { $extra = @() }
+      foreach ($a in $args) {
+        if (([string]$a) -cmatch '^(--settings(=.*)?|--version|-v|--help|-h|--print|-p)$') { $extra = @() }
+      }
+      if ($MyInvocation.ExpectingInput) { $input | & $real.Source @extra @args } else { & $real.Source @extra @args }
+      # A function reports success by itself: the prompt is told what the program said.
+      $Global:__szp.ClaudeExit = $LASTEXITCODE
+    }
+  }
+  Remove-Variable found
 }
 
 if (Get-Command PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore) {
@@ -85,14 +111,31 @@ if (Get-Command PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore)
       $c.Dispose()
     } catch { }
   }
+  # Inside a script-block key handler the console writes with the user's own code page (850 on a
+  # French or English Windows), so the line PSReadLine draws from here would show "€ œ Ω" as "? o O"
+  # although the right text runs. UTF-8 for the drawing only: the user's encoding is back before
+  # the handler returns, so before the command runs.
+  $Global:__szp.Draw = {
+    param($edit)
+    $previous = $null
+    try {
+      $previous = [Console]::OutputEncoding
+      [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    } catch { }
+    try { & $edit } finally {
+      if ($previous) { try { [Console]::OutputEncoding = $previous } catch { } }
+    }
+  }
   try {
     # Run.
     Set-PSReadLineKeyHandler -Chord 'Ctrl+Shift+F12' -ScriptBlock {
       try {
         $t = [string](& $Global:__szp.Fetch)
         if ($t.Length -gt 0) {
-          [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
-          [Microsoft.PowerShell.PSConsoleReadLine]::Insert($t)
+          & $Global:__szp.Draw {
+            [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+            [Microsoft.PowerShell.PSConsoleReadLine]::Insert($t)
+          }
           [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
         }
       } catch { }
@@ -101,7 +144,7 @@ if (Get-Command PSConsoleHostReadLine -CommandType Function -ErrorAction Ignore)
     Set-PSReadLineKeyHandler -Chord 'Ctrl+Shift+F11' -ScriptBlock {
       try {
         $t = [string](& $Global:__szp.Fetch)
-        if ($t.Length -gt 0) { [Microsoft.PowerShell.PSConsoleReadLine]::Insert($t) }
+        if ($t.Length -gt 0) { & $Global:__szp.Draw { [Microsoft.PowerShell.PSConsoleReadLine]::Insert($t) } }
       } catch { }
     }
     [Console]::Write("$([char]27)]7717;$($Global:__szp.Nonce);F;box$([char]7)")

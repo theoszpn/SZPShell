@@ -17,12 +17,31 @@ fi
 # Set by SZPShell's own tests: nothing they run may reach the user's history file.
 [ -n "$SZP_NO_HISTORY" ] && unset HISTFILE
 __szp_nonce=$SZP_NONCE
+# Settings file that connects a `claude` typed here to SZPShell, read once.
+__szp_claude=$SZP_CLAUDE_SETTINGS
 # Programs started from this shell must not learn the nonce.
-unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE SZP_NO_HISTORY
+unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE SZP_NO_HISTORY SZP_CLAUDE_SETTINGS
 __szp_ran=
 __szp_first=1
 # Must be set and non-empty: bash skips the offset of an unset variable, and with it the flag.
 __szp_dummy=x
+
+# `claude` typed by hand: the same program with every argument unchanged, plus SZPShell's settings
+# for that run. Only when Claude Code is installed and the user has no function or alias of his own.
+if [ -n "$__szp_claude" ] && [ "$(type -t claude)" = file ]; then
+  claude() {
+    local a
+    case "$1" in
+      update|doctor|mcp|agents|config|install|plugin|auth|setup-token) command claude "$@"; return ;;
+    esac
+    for a in "$@"; do
+      case "$a" in
+        --settings|--settings=*|--version|-v|--help|-h|--print|-p) command claude "$@"; return ;;
+      esac
+    done
+    command claude --settings "$__szp_claude" "$@"
+  }
+fi
 
 __szp_precmd() {
   local ec=$?

@@ -12,7 +12,7 @@ import { familyOf } from "@szpshell/core/shell/paths";
 import { BlockTracker } from "@szpshell/core/shell/tracker";
 import type { Block, TerminalInfo, TerminalMode } from "@szpshell/core/types";
 import { gitBranch } from "../gitHead";
-import type { HostConfig } from "../hostProtocol";
+import type { CreateExtra, HostConfig } from "../hostProtocol";
 import { InputPipe } from "./inputPipe";
 import { OutputFlow } from "./output";
 import type { Shell } from "./profiles";
@@ -33,6 +33,7 @@ export interface SessionOptions {
   paneId: string | null;
   title: string;
   pty: typeof NodePty;
+  extra?: CreateExtra;
 }
 
 interface BlockMarkers {
@@ -62,6 +63,7 @@ export class Session {
   private attaching: Array<{ reqId: string; reply: (reqId: string, snapshot: TerminalSnapshot | null) => void }> = [];
   private attachGeneration = 0;
   private gitBranch: string | null = null;
+  private claudeSessionId: string | null;
   private branchRequest = 0;
   private title: string;
   private mode: TerminalMode;
@@ -83,6 +85,7 @@ export class Session {
     this.cols = cols;
     this.rows = rows;
     this.title = options.title;
+    this.claudeSessionId = options.extra?.claudeSessionId ?? null;
     this.mode = options.mode;
     this.notifications = config.notifications;
     const { kind, distro } = shell.profile;
@@ -94,17 +97,21 @@ export class Session {
       paths: { ...(distro ? { distro } : {}), ...(shell.gitRoot ? { gitRoot: shell.gitRoot } : {}), temp: process.env.TEMP ?? "" },
     });
 
-    const integration = existsSync(config.integrationDir);
-    const plan = launchPlan({
-      profile: shell.profile,
-      executable: shell.executable,
-      cwd: options.cwd,
-      integrationDir: config.integrationDir,
-      integration,
-      nonce: this.nonce,
-      pipeName: this.pipe.name,
-      env: process.env,
-    });
+    const program = options.extra?.program;
+    const integration = !program && existsSync(config.integrationDir);
+    const plan = program
+      ? { file: program.file, args: program.args, env: program.env, cwd: options.cwd, integration: false }
+      : launchPlan({
+          profile: shell.profile,
+          executable: shell.executable,
+          cwd: options.cwd,
+          integrationDir: config.integrationDir,
+          integration,
+          nonce: this.nonce,
+          pipeName: this.pipe.name,
+          env: process.env,
+        });
+    if (!program && plan.integration) Object.assign(plan.env, options.extra?.env);
 
     const build = Number((process.getSystemVersion?.() ?? "").split(".")[2]) || Number(process.env.SZP_WINDOWS_BUILD) || 21376;
     this.term = new Terminal({
@@ -312,7 +319,7 @@ export class Session {
       runningSince: t.runningSince,
       lastCommand: t.lastCommand,
       exitCode: t.exitCode,
-      claudeSessionId: null,
+      claudeSessionId: this.claudeSessionId,
       paneId,
       notifications: this.notifications,
     };
@@ -450,6 +457,11 @@ export class Session {
         /* the program ended meanwhile */
       }
     }
+    this.changed();
+  }
+
+  setClaudeSession(sessionId: string): void {
+    this.claudeSessionId = sessionId;
     this.changed();
   }
 

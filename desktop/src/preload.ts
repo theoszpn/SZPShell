@@ -2,7 +2,7 @@
 // "invoke". The main process validates every argument again.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { BRIDGE_NAME, type PlatformApi, type TerminalSnapshot, type Unsubscribe } from "@szpshell/core/api";
-import type { TerminalInfo } from "@szpshell/core/types";
+import type { ClaudeEvent, ClaudeLimits, ClaudeSession, TerminalInfo, Timed } from "@szpshell/core/types";
 import { CHANNEL } from "./channels";
 import type { PortMessage } from "./hostProtocol";
 
@@ -36,6 +36,12 @@ const info = channel<[TerminalInfo]>();
 const closed = channel<[string]>();
 const notification = channel<[{ terminalId?: string; sessionId?: string }]>();
 const closeRequest = channel<[{ terminals: number; nightSessions: number }]>();
+const claudeSession = channel<[ClaudeSession]>();
+const claudeEvent = channel<[ClaudeEvent]>();
+const claudeLimits = channel<[Timed<ClaudeLimits>]>();
+ipcRenderer.on(CHANNEL.claudeSession, (_e, value: ClaudeSession) => claudeSession.emit(value));
+ipcRenderer.on(CHANNEL.claudeEvent, (_e, value: ClaudeEvent) => claudeEvent.emit(value));
+ipcRenderer.on(CHANNEL.claudeLimits, (_e, value: Timed<ClaudeLimits>) => claudeLimits.emit(value));
 
 const known = new Set<string>();
 const snapshots = new Map<string, (snapshot: TerminalSnapshot | null) => void>();
@@ -87,7 +93,7 @@ async function attach(id: string): Promise<TerminalSnapshot | null> {
 
 // ── Not built yet ───────────────────────────────────────────────────────────
 // Everything using these two belongs to a later task, which replaces it here and in the main
-// process. Calls reject; listeners never fire.
+// process. Calls reject; the listener never fires.
 const notYet = (): Promise<never> => Promise.reject(new Error("not-available"));
 const noListener = (): Unsubscribe => () => undefined;
 
@@ -161,28 +167,29 @@ const api: PlatformApi = {
     endPortUser: notYet,
   },
   claude: {
-    available: notYet,
-    sessions: notYet,
-    limits: notYet,
-    commandLine: notYet,
-    start: notYet,
-    events: notYet,
-    git: notYet,
-    answerPermission: notYet,
-    answerQuestion: notYet,
-    stop: notYet,
-    sendPrompt: notYet,
-    rename: notYet,
-    past: notYet,
-    preview: notYet,
-    nightChecks: notYet,
-    keepAwake: notYet,
-    summary: notYet,
-    deleteEvents: notYet,
-    openInSzpflow: notYet,
-    onSession: noListener,
-    onEvent: noListener,
-    onLimits: noListener,
+    available: () => call("claude.available"),
+    sessions: () => call("claude.sessions"),
+    limits: () => call("claude.limits"),
+    commandLine: (options) => call("claude.commandLine", options),
+    start: (options, cols, rows, paneId) => call("claude.start", options, cols, rows, paneId),
+    events: (sessionId, from, to) => call("claude.events", sessionId, from, to),
+    git: (sessionId) => call("claude.git", sessionId),
+    answerPermission: (sessionId, requestId, answer) => call("claude.answerPermission", sessionId, requestId, answer),
+    answerQuestion: (sessionId, requestId, answers) => call("claude.answerQuestion", sessionId, requestId, answers),
+    stop: (sessionId) => call("claude.stop", sessionId),
+    sendPrompt: (sessionId, text) => call("claude.sendPrompt", sessionId, text),
+    rename: (sessionId, name) => call("claude.rename", sessionId, name),
+    remove: (sessionId) => call("claude.remove", sessionId),
+    past: (query, limit) => call("claude.past", query, limit),
+    preview: (sessionId) => call("claude.preview", sessionId),
+    nightChecks: (folder, mode) => call("claude.nightChecks", folder, mode),
+    keepAwake: (on) => call("claude.keepAwake", on),
+    summary: (sessionId) => call("claude.summary", sessionId),
+    deleteEvents: (sessionId) => call("claude.deleteEvents", sessionId),
+    openInSzpflow: (folder) => call("claude.openInSzpflow", folder),
+    onSession: claudeSession.on,
+    onEvent: claudeEvent.on,
+    onLimits: claudeLimits.on,
   },
   system: {
     info: () => call("system.info"),
@@ -191,7 +198,7 @@ const api: PlatformApi = {
     copy: (text) => call("system.copy", text),
     readClipboard: () => call("system.readClipboard"),
     serialPorts: notYet,
-    openWindowsSettings: notYet,
+    openWindowsSettings: (page) => call("system.openWindowsSettings", page),
     setQuickTerminal: notYet,
     onQuickTerminal: noListener,
     onCloseRequest: (listener) => {

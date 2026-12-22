@@ -151,6 +151,22 @@ async function scenario(profile) {
   check(`${profile}: state of a good command`, r.block?.state === s.okState, r.block?.state);
   check(`${profile}: block lines`, !!r.block && r.block.outputLine > r.block.line && r.block.endLine >= r.block.outputLine, `line ${r.block?.line}, output ${r.block?.outputLine}, end ${r.block?.endLine}`);
 
+  if (profile === "powershell") {
+    // The line PSReadLine draws for the box text keeps characters outside the console code page,
+    // and the user's encodings are what they were before.
+    const encodings = '"enc=$([Console]::OutputEncoding.CodePage),$($OutputEncoding.CodePage)"';
+    const read = (screen) => [...screen.matchAll(/enc=(\d+,\d+)/g)].map((m) => m[1]);
+    send("write", id, `${encodings}\r`);
+    await sleep(100);
+    await atPrompt(id);
+    await sleep(150);
+    const before = read((await attach(id)).screen).at(-1);
+    const wide = await run(id, "Write-Output 'fin € œ Ω é'");
+    check(`${profile}: the echoed command keeps characters outside the code page`, wide.screen.includes("'fin € œ Ω é'"), wide.screen.match(/'fin [^']*'/g)?.join(" "));
+    const after = read((await run(id, encodings)).screen).at(-1);
+    check(`${profile}: the user's console encodings are unchanged`, !!before && after === before, `${before} then ${after}`);
+  }
+
   r = await run(id, s.multi);
   await atPrompt(id);
   await sleep(500);

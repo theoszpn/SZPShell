@@ -12,6 +12,7 @@ export class HostClient {
   constructor(
     private readonly config: () => HostConfig,
     private readonly died: () => void,
+    private readonly terminal: (message: Extract<FromHost, { type: "terminal" | "terminalClosed" }>) => void = () => undefined,
   ) {}
 
   get running(): boolean {
@@ -23,6 +24,7 @@ export class HostClient {
     const child = utilityProcess.fork(path.join(__dirname, "host.cjs"), [], { serviceName: "szpshell-terminals", stdio: "inherit" });
     this.child = child;
     child.on("message", (message: FromHost) => {
+      if (message.type !== "reply") return this.terminal(message);
       const request = this.waiting.get(message.id);
       this.waiting.delete(message.id);
       if (message.ok) request?.resolve(message.value as never);

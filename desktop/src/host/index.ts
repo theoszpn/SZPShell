@@ -7,7 +7,7 @@ import path from "node:path";
 import type * as NodePty from "node-pty";
 import type { CreateTerminalOptions } from "@szpshell/core/api";
 import type { TerminalInfo } from "@szpshell/core/types";
-import type { FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
+import type { CreateExtra, FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
 import { detectShells, type Shell } from "./profiles";
 import { Session, type SessionOwner } from "./session";
 
@@ -33,7 +33,10 @@ const post = (message: PortMessage) => port?.postMessage(message);
 const owner: SessionOwner = {
   config: current,
   data: (id, data) => post({ type: "data", id, data }),
-  info: (info) => post({ type: "info", info }),
+  info: (info) => {
+    post({ type: "info", info });
+    parent.postMessage({ type: "terminal", info } satisfies FromHost);
+  },
 };
 
 const allShells = () => (shells ??= detectShells());
@@ -46,13 +49,15 @@ function isFolder(folder: string): boolean {
   }
 }
 
-async function create(options: CreateTerminalOptions): Promise<TerminalInfo> {
+async function create(options: CreateTerminalOptions, extra: CreateExtra = {}): Promise<TerminalInfo> {
   if (options.sshHostId !== undefined || options.serial !== undefined) throw new Error("not-available");
-  const shell = (await allShells()).find((s) => s.profile.id === options.profileId);
+  const shell: Shell | undefined = extra.program
+    ? { profile: { id: "claude", kind: "claude", label: "Claude Code" }, executable: extra.program.file }
+    : (await allShells()).find((s) => s.profile.id === options.profileId);
   if (!shell) throw new Error("unknown-profile");
   const settings = current();
   const cwd = [options.cwd, settings.startFolder, settings.home].find((f): f is string => !!f && isFolder(f)) ?? settings.home;
-  const id = `t-${randomUUID()}`;
+  const id = extra.id ?? `t-${randomUUID()}`;
   const session = new Session(
     {
       id,
@@ -64,12 +69,13 @@ async function create(options: CreateTerminalOptions): Promise<TerminalInfo> {
       paneId: options.paneId ?? null,
       title: options.title ?? shell.profile.label,
       pty: pty(),
+      extra,
     },
     owner,
   );
   sessions.set(id, session);
   const info = session.info();
-  post({ type: "info", info });
+  owner.info(info);
   return info;
 }
 
@@ -80,6 +86,7 @@ async function close(id: string, force: boolean): Promise<boolean> {
   sessions.delete(id);
   await session.dispose();
   post({ type: "closed", id });
+  parent.postMessage({ type: "terminalClosed", id } satisfies FromHost);
   return true;
 }
 
@@ -112,6 +119,7 @@ const sends: { [K in keyof HostSends]: (...args: HostSends[K]) => void } = {
   setMode: (id, mode) => sessions.get(id)?.setMode(mode),
   setNotifications: (id, on) => sessions.get(id)?.setNotifications(on),
   rename: (id, title) => sessions.get(id)?.rename(title),
+  setClaudeSession: (id, sessionId) => sessions.get(id)?.setClaudeSession(sessionId),
   shutdown: () => void shutdown(),
 };
 

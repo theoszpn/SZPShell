@@ -229,7 +229,23 @@ async function night(session, firstPrompt, ending) {
   await session.stop("Night work finished. See MORNING_REPORT.md.", { helper: true });
 }
 
-export const SCENARIOS = { simple, subagents, permission, question, limit, crash, compaction, night };
+/** A tool nothing knows, asking: its arguments are all the user can decide on. */
+async function mcp(session) {
+  setLimits(session, 20);
+  await session.sleep(800);
+  await session.tool("mcp__tracker__create_issue", { project: "station-api", title: "Soil sensor drifts after a restart", labels: ["firmware", "calibration"], priority: 2 }, { ask: true, ms: 500 });
+  await session.stop("Filed.");
+}
+
+/** A command too long to be shown whole on a card. */
+async function longcommand(session) {
+  setLimits(session, 20);
+  await session.sleep(800);
+  await session.bash(`echo ${"releve ".repeat(10_000)}FIN-DE-LA-COMMANDE`, { ask: true, ms: 500 });
+  await session.stop("Done.");
+}
+
+export const SCENARIOS = { simple, subagents, permission, question, limit, crash, compaction, night, mcp, longcommand };
 
 /** Any later prompt typed by hand. */
 export async function followUp(session, prompt) {

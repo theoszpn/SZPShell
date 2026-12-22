@@ -4,6 +4,7 @@
 import { _electron as electron, expect } from "@playwright/test";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,7 +61,8 @@ function environment(folder: string, userData: string, home: string, extra: Reco
   }
   const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "Path";
   const folders = (env[pathKey] ?? "").split(";").filter((entry) => entry && !HOLDS_CLAUDE.some((name) => existsSync(path.join(entry, name))));
-  env[pathKey] = [claudeShim(folder), ...folders].join(";");
+  const bin = claudeShim(folder);
+  env[pathKey] = [bin, ...folders].join(";");
   const roaming = path.join(home, "AppData", "Roaming");
   const local = path.join(home, "AppData", "Local");
   for (const needed of [roaming, path.join(local, "Temp")]) mkdirSync(needed, { recursive: true });
@@ -68,6 +70,8 @@ function environment(folder: string, userData: string, home: string, extra: Reco
     ...env,
     SZPSHELL_USER_DATA: userData,
     SZPSHELL_TEST: "1",
+    // In test mode the app starts only this program as Claude Code.
+    SZPSHELL_CLAUDE_BIN: path.join(bin, "claude.cmd"),
     SZPSHELL_HOME: home,
     USERPROFILE: home,
     HOME: home,
@@ -86,6 +90,8 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
   const home = path.join(folder, "home");
   mkdirSync(userData, { recursive: true });
   const app = await electron.launch({ executablePath: executable, env: environment(folder, userData, home, options.env ?? {}) });
+  // Taken now: it cannot be asked for once the app is gone.
+  const child = app.process();
   const page = await app.firstWindow();
   const problems: string[] = [];
   page.on("console", (message) => {
@@ -101,13 +107,13 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
   // The window read the settings before they were saved: read them again.
   await page.reload();
   await page.getByTestId("start-screen").waitFor();
-  return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, page) };
+  return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, child, page) };
 }
 
 /** Closes like the user would, confirming the question about running commands. */
-async function closeApp(app: ElectronApplication, page: Page): Promise<void> {
-  const process_ = app.process();
-  if (process_.exitCode !== null) return;
+async function closeApp(app: ElectronApplication, process_: ChildProcess, page: Page): Promise<void> {
+  // Already gone, by its own exit or by a signal.
+  if (process_.exitCode !== null || process_.signalCode !== null) return;
   // End this app's own terminals first, so that no "commands are still running" question stays.
   await page
     .evaluate(async () => {

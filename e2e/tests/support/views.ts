@@ -70,6 +70,7 @@ const dialog = (name: string, button: string, shown: string): View => ({
 
 const CLAUDE_VIEWS: View[] = [
   { name: "claude-empty", query: "claude=empty", show: async (page) => (await claude(page), await expect(page.getByTestId("claude-empty")).toBeVisible()) },
+  ...(["starting", "mcp"] as const).map((story): View => ({ name: `claude-${story}`, main: story === "mcp", query: `claude=${story}`, show: (page) => claude(page, "dashboard") })),
   { name: "claude-missing", query: "claude=missing", show: async (page) => (await claude(page), await expect(page.getByTestId("claude-missing")).toBeVisible()) },
   ...MODES.map((mode): View => ({ name: `claude-${mode}`, main: true, query: "claude=four", controls: ["new-session-button", `claude-mode-${mode}`], show: (page) => claude(page, mode) })),
   { name: "claude-night-dashboard", query: "claude=night", show: (page) => claude(page, "dashboard") },
@@ -92,6 +93,200 @@ const CLAUDE_VIEWS: View[] = [
   dialog("claude-night-checks", "open-night", "night-checks"),
   dialog("claude-past", "open-past", "past-sessions"),
   dialog("claude-library", "open-library", "prompt-library"),
+];
+
+
+/** The views added with projects, machines, the palette and the night, appended so earlier numbers stay. */
+async function projects(page: Page): Promise<void> {
+  await rail(page, "projects", "view-projects");
+  await page.getByTestId("discover-projects").first().click();
+  for (const name of ["meteo", "carnet", "firmware"]) await page.getByTestId("discover-list").locator("li").filter({ hasText: name }).getByRole("button").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("project-card")).toHaveCount(3);
+}
+
+async function sshMachine(page: Page, host: string): Promise<void> {
+  await page.getByTestId("new-menu").click();
+  await page.getByTestId("new-ssh").click();
+  await page.getByTestId("ssh-add").click();
+  await page.getByTestId("ssh-name").fill("Raspberry du jardin");
+  await page.getByTestId("ssh-host").fill(host);
+  await page.getByTestId("ssh-save").click();
+  await expect(page.getByTestId("ssh-item")).toBeVisible();
+}
+
+const startFirst = async (page: Page) => {
+  await projects(page);
+  await page.locator('[data-testid=project-card][data-project="meteo"]').getByTestId("project-start").click();
+  await expect(page.getByTestId("confirm-command")).toBeVisible();
+};
+
+const MORE_VIEWS: View[] = [
+  { name: "projects-cards", main: true, controls: ["project-card"], show: projects },
+  { name: "projects-confirm", main: true, controls: ["confirm-run", "confirm-cancel"], show: startFirst },
+  {
+    name: "projects-running",
+    main: true,
+    show: async (page) => {
+      await startFirst(page);
+      await page.getByTestId("confirm-run").click();
+      await rail(page, "projects", "view-projects");
+      await expect(page.getByTestId("open-browser")).toBeVisible({ timeout: 20_000 });
+    },
+  },
+  {
+    name: "palette",
+    main: true,
+    controls: ["palette-input"],
+    show: async (page) => {
+      await terminal(page);
+      await page.keyboard.press("Control+Shift+P");
+      await expect(page.getByTestId("palette-item").first()).toBeVisible();
+    },
+  },
+  {
+    name: "quick-terminal",
+    main: true,
+    controls: ["quick-hide", "quick-end"],
+    show: async (page) => {
+      await page.evaluate(() => (window as unknown as { __szpTest: { quickTerminal(): void } }).__szpTest.quickTerminal());
+      await expect(page.getByTestId("quick-terminal").getByTestId("input-box")).toBeVisible();
+    },
+  },
+  {
+    name: "suggestions",
+    main: true,
+    show: async (page) => {
+      await terminal(page);
+      await box(page).click();
+      await page.keyboard.type("npm run ");
+      await expect(page.getByTestId("suggest-list")).toBeVisible();
+    },
+  },
+  {
+    name: "commands-detail",
+    show: async (page) => {
+      await terminal(page);
+      await rail(page, "commands", "panel-commands");
+      await page.getByTestId("command-search").fill("commit");
+      await page.getByTestId("command-item").first().click();
+      await expect(page.getByTestId("command-detail")).toBeVisible();
+    },
+  },
+  {
+    name: "recipe",
+    main: true,
+    controls: ["recipe-start"],
+    show: async (page) => {
+      await terminal(page);
+      await rail(page, "commands", "panel-commands");
+      await page.getByTestId("command-search").fill("git");
+      await page.getByTestId("recipe-item").first().click();
+      await expect(page.getByTestId("recipe-dialog")).toBeVisible();
+    },
+  },
+  {
+    name: "ssh-machines",
+    main: true,
+    show: async (page) => sshMachine(page, "raspberrypi.local"),
+  },
+  {
+    name: "ssh-changed-key",
+    main: true,
+    controls: ["insert-fix"],
+    show: async (page) => {
+      await sshMachine(page, "cle.local");
+      await page.getByTestId("ssh-connect").click();
+      await expect(page.getByTestId("connection-help")).toBeVisible({ timeout: 15_000 });
+    },
+  },
+  {
+    name: "serial-ports",
+    show: async (page) => {
+      await page.getByTestId("new-menu").click();
+      await page.getByTestId("new-serial").click();
+      await expect(page.getByTestId("serial-port")).toBeVisible();
+    },
+  },
+  {
+    name: "serial-board",
+    main: true,
+    controls: ["serial-bar", "serial-release"],
+    show: async (page) => {
+      await page.getByTestId("new-menu").click();
+      await page.getByTestId("new-serial").click();
+      await page.getByTestId("serial-connect").click();
+      await expect.poll(() => text(page)).toContain("temp=");
+    },
+  },
+  {
+    name: "claude-summary",
+    main: true,
+    controls: ["copy-markdown"],
+    query: "claude=night",
+    show: async (page) => {
+      await claude(page, "dashboard");
+      await page.getByTestId("open-summary").click();
+      await expect(page.getByTestId("copy-markdown")).toBeVisible();
+    },
+  },
+  {
+    name: "claude-composer",
+    main: true,
+    controls: ["composer-text", "composer-send"],
+    query: "claude=night",
+    show: async (page) => {
+      await claude(page, "dashboard");
+      await page.getByTestId("open-composer").click();
+      await page.getByTestId("composer-text").fill("Vérifie les relevés d'été, puis écris un rapport.");
+    },
+  },
+  {
+    name: "claude-details",
+    main: true,
+    query: "claude=four",
+    show: async (page) => {
+      await claude(page, "dashboard");
+      await page.locator("[data-testid=session-card]", { hasText: "station-api" }).getByTestId("open-details").click();
+      await expect(page.getByTestId("session-details")).toBeVisible();
+    },
+  },
+  {
+    name: "claude-unread",
+    query: "claude=unread",
+    show: async (page) => {
+      await claude(page);
+      await page.getByTestId("open-night").click();
+      await expect(page.getByTestId("night-checks").locator("li")).toHaveCount(8);
+    },
+  },
+  {
+    name: "claude-resume-form",
+    main: true,
+    controls: ["start-session"],
+    query: "claude=four",
+    show: async (page) => {
+      await claude(page);
+      await page.getByTestId("open-past").click();
+      await page.getByTestId("resume-session").click();
+      await expect(page.getByTestId("resume-of")).toBeVisible();
+    },
+  },
+  {
+    name: "claude-restore",
+    main: true,
+    controls: ["claude-continue"],
+    show: async (page) => {
+      await page.getByTestId("new-menu").click();
+      await page.getByTestId("new-claude").click();
+      await page.getByTestId("start-session").click();
+      await expect(page.getByTestId("pane")).toHaveCount(1);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("szpshell.workspaces") ?? "")).toContain("claude");
+      await page.reload();
+      await page.getByTestId("start-resume").click();
+      await expect(page.getByTestId("claude-restore")).toBeVisible();
+    },
+  },
 ];
 
 export const VIEWS: View[] = [
@@ -279,4 +474,5 @@ export const VIEWS: View[] = [
   { name: "claude", main: true, show: async (page) => rail(page, "claude", "view-claude") },
   { name: "projects", main: true, show: async (page) => rail(page, "projects", "view-projects") },
   ...CLAUDE_VIEWS,
+  ...MORE_VIEWS,
 ];

@@ -91,6 +91,29 @@ describe("bash", () => {
     expect(t.blocks).toMatchObject([{ command: "a=1\nb=2\necho $a$b", state: "ok" }]);
   });
 
+  // Marks as recorded in WSL: the prompt is redrawn after the submit, and the first line has no text.
+  it("keeps the whole box text when the prompt is redrawn before the output starts", () => {
+    const t = make("wsl");
+    marks(t, [A, B]);
+    t.submitted("a=20\nb=22\necho sum=$((a+b))", 1);
+    expect(t.apply(A, 0, 2)).toBe(true);
+    expect(t.apply(B, 0, 2)).toBe(false);
+    expect(t.state).toBe("running");
+    marks(t, [C, E("b=22"), C, E("echo sum=$((a+b))"), C, D(0), { type: "cwd", path: "/tmp" }, A]);
+    expect(t.apply(B, 0, 3)).toBe(true);
+    expect(t.state).toBe("prompt");
+    expect(t.blocks).toMatchObject([{ command: "a=20\nb=22\necho sum=$((a+b))", state: "ok" }]);
+  });
+
+  it("takes the prompt after a box text that started nothing", () => {
+    const t = make("gitbash");
+    marks(t, [A, B]);
+    t.submitted("# a comment", 1);
+    marks(t, [D(null), { type: "cwd", path: "/tmp" }, A, B]);
+    expect(t.state).toBe("prompt");
+    expect(t.blocks).toHaveLength(0);
+  });
+
   it("returns from full screen to what it was before", () => {
     const t = make("gitbash");
     marks(t, [A, B]);

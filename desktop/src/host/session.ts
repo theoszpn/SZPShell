@@ -298,8 +298,11 @@ export class Session {
   }
 
   private mark(mark: Parameters<BlockTracker["apply"]>[0]): void {
+    let taken = true;
+    this.track(() => (taken = this.tracker.apply(mark, this.cursorLine(), Date.now())));
+    // A redrawn prompt: nothing waiting for the next one may go yet.
+    if (!taken) return;
     if (mark.type === "prompt-end") this.promptMarker = this.term.registerMarker(0) ?? null;
-    this.track(() => this.tracker.apply(mark, this.cursorLine(), Date.now()));
     // A moment later than the mark: the shell prints it just before it starts the program.
     if (mark.type === "output-start" && this.starting) setTimeout(() => this.started(), START_SETTLE_MS);
     else if (mark.type === "prompt-end") this.started();

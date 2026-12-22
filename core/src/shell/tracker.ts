@@ -51,6 +51,8 @@ export class BlockTracker {
   private promptLine = 0;
   private reported: string | null = null;
   private sent: string | null = null;
+  /** The shell did something with the last box text: the next prompt is a new one. */
+  private answered = false;
   private interruptedAt = Number.NEGATIVE_INFINITY;
   private sequence = 0;
   private sawMark = false;
@@ -101,9 +103,17 @@ export class BlockTracker {
     return this.open;
   }
 
-  /** `line` is the absolute buffer line of the cursor when the mark arrived. */
-  apply(mark: Mark, line: number, now: number): void {
+  /**
+   * `line` is the absolute buffer line of the cursor when the mark arrived. False when the mark was
+   * set aside: a redrawn prompt, which the caller must not take for a new one either.
+   */
+  apply(mark: Mark, line: number, now: number): boolean {
     this.seen(mark);
+    // readline prints the prompt again, marks and all, while it takes a text in (seen in WSL, and
+    // after a resize). A new prompt comes after a command end or a folder from the prompt hook, or
+    // at least an output start: without one, the box text is still on its way and must be kept.
+    if (mark.type === "prompt-end" && !this.answered && this.sent?.trim()) return false;
+    if (mark.type === "output-start" || mark.type === "command-end" || mark.type === "cwd") this.answered = true;
     switch (mark.type) {
       case "prompt-start":
         if (this.open) this.close(null, line, now);
@@ -132,6 +142,7 @@ export class BlockTracker {
         if (mark.name === "box") this.box = true;
         break;
     }
+    return true;
   }
 
   private seen(mark: Mark): void {
@@ -225,6 +236,7 @@ export class BlockTracker {
   /** The input box handed `text` to the shell. */
   submitted(text: string, now: number): void {
     this.sent = text;
+    this.answered = false;
     this.interruptedAt = Number.NEGATIVE_INFINITY;
     this.state = "running";
     this.runningSince = now;

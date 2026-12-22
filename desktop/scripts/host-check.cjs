@@ -131,6 +131,33 @@ const SHELLS = {
   },
 };
 
+/** Several lines from the box: each runs once, in order, in one block that keeps the whole text. */
+async function severalLines(id, profile, s) {
+  // cmd has no multi-line input: it gets one line per prompt, and one block for each.
+  const whole = profile !== "cmd";
+  const words = ["several-one", "several-two", "several-three"];
+  const echo = profile === "powershell" ? "Write-Output" : "echo";
+  for (const [label, text, expected] of [
+    ["several lines", s.multi, ["sum=42"]],
+    ["three lines run once each", words.map((w) => `${echo} ${w}`).join("\n"), words],
+  ]) {
+    const before = (await attach(id)).blocks.length;
+    const result = await request("submit", id, text);
+    // A shell that takes the lines one by one shows a prompt between them: wait for the last one.
+    await until(() => (screens.get(id) ?? "").includes(expected.at(-1)), 15000);
+    await sleep(500);
+    await atPrompt(id);
+    await sleep(200);
+    const snap = await attach(id);
+    // Colours are removed without breaking the line: PSReadLine colours the words of the echoed command.
+    const plain = snap.screen.replace(/\x1b\[[0-9;]*m/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "\n").split(/\r?\n/).map((l) => l.trimEnd());
+    const got = plain.filter((line) => expected.includes(line));
+    check(`${profile}: ${label}`, result.ok && got.join() === expected.join(), got.join(" "));
+    const added = snap.blocks.slice(before);
+    if (whole) check(`${profile}: ${label}, one block with the submitted text`, added.length === 1 && added[0].command === text && added[0].state === s.okState, `${added.length} new, ${JSON.stringify(added.map((b) => b.command))}`);
+  }
+}
+
 async function scenario(profile) {
   const s = SHELLS[profile.startsWith("wsl:") ? "gitbash" : profile];
   const t0 = Date.now();
@@ -167,11 +194,7 @@ async function scenario(profile) {
     check(`${profile}: the user's console encodings are unchanged`, !!before && after === before, `${before} then ${after}`);
   }
 
-  r = await run(id, s.multi);
-  await atPrompt(id);
-  await sleep(500);
-  const after = await attach(id);
-  check(`${profile}: several lines`, after.screen.includes("sum=42"), `blocks now ${after.blocks.length}, last ${JSON.stringify(after.blocks.at(-1)?.command)}`);
+  await severalLines(id, profile, s);
 
   r = await run(id, s.fail);
   check(`${profile}: exit code`, r.block?.state === s.failed[0] && r.block?.exitCode === s.failed[1], `${r.block?.state} ${r.block?.exitCode}`);

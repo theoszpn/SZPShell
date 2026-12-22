@@ -84,7 +84,9 @@ Other facts used by the model: `Stop` can arrive while a background subagent sti
 
 Method chosen: `PermissionRequest` is a synchronous `curl` command hook with a long time-out; the server holds the request until the card answers or the session moves on. Questions (`AskUserQuestion`) are documented as answerable through `PreToolUse` with `updatedInput`; this was not tried with the real program, so question cards answer only when the fake and the documented format agree, and always offer "Open terminal".
 
-Real sessions used: 4 of 10.
+**Fifth session (after the hook commands were changed to quote every argument, from a folder with spaces, Claude Code 2.1.356):** `curl.exe -s --connect-timeout 0.3 -m 2 -H '@…/e dir with space/hdr.txt' -H 'Content-Type: application/json' --data-binary '@-' 'http://127.0.0.1:<port>/hook?t=<terminal>' || true`. Received with the right token and terminal marker: SessionStart, status line, UserPromptSubmit, Stop, status line, SessionEnd; the status line text was shown; no error on screen.
+
+Real sessions used: 5 of 10.
 
 ## (g) serialport — PASS
 

@@ -86,7 +86,9 @@ Method chosen: `PermissionRequest` is a synchronous `curl` command hook with a l
 
 **Fifth session (after the hook commands were changed to quote every argument, from a folder with spaces, Claude Code 2.1.356):** `curl.exe -s --connect-timeout 0.3 -m 2 -H '@…/e dir with space/hdr.txt' -H 'Content-Type: application/json' --data-binary '@-' 'http://127.0.0.1:<port>/hook?t=<terminal>' || true`. Received with the right token and terminal marker: SessionStart, status line, UserPromptSubmit, Stop, status line, SessionEnd; the status line text was shown; no error on screen.
 
-Real sessions used: 5 of 10.
+**Sixth session, through the packaged app** (`npm run e2e:claude`, `e2e/tests/claude.real.spec.ts`, 2026-12-23, passed in 6.1 s): a session started from the New session form with `--model haiku`; the card showed the complete command (`node -e "…writeFileSync…"`); the file did not exist before the answer; **Allow once** on the card made it appear; events stored: session-start, prompt, tool, permission-answered, stop; the status line gave model and context; `~/.claude/settings.json` and `settings.local.json` had the same hash before and after.
+
+Real sessions used: 6 of 10.
 
 ## (g) serialport — PASS
 

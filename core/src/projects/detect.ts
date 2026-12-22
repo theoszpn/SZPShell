@@ -180,7 +180,9 @@ export function mergeChosen(detected: ProjectAction[], chosen: ProjectAction[]):
     else if (byId.has(c.id)) {
       const d = byId.get(c.id)!;
       // A detected command that changed underneath must be confirmed again.
-      kept.push(c.command === d.command ? { ...d, ...c } : { ...c, reason: d.reason, confirmed: c.confirmed && c.command !== d.command ? c.confirmed : false });
+      // The interface marks a command the user edited as his own (source "user"), so a difference
+      // here means the project changed: take the new command and ask again before it runs.
+      kept.push(c.command === d.command ? { ...d, ...c } : { ...c, command: d.command, reason: d.reason, confirmed: false });
       byId.delete(c.id);
     }
   }

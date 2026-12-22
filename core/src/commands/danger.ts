@@ -137,6 +137,9 @@ function check(segment: Segment, previous: Segment | null): Hit[] {
     case "docker":
       if ((sub === "system" && plain(rest)[0] === "prune") || (sub === "volume" && /^(rm|prune)$/.test(plain(rest)[0] ?? ""))) hits.push({ level: "caution", rule: "docker-prune" });
       break;
+    case "find":
+      if (args.some((a) => !a.quoted && a.text === "-delete")) hits.push({ level: "destructive", rule: "delete-recursive", targets: targets.slice(0, 1) });
+      break;
     case "esptool":
     case "esptool.py":
       // Wipes the whole flash memory of a board.
@@ -163,10 +166,32 @@ function check(segment: Segment, previous: Segment | null): Hit[] {
 }
 
 /** Every danger found in a command line, most serious first. Empty for a normal command. */
-export function findDangers(line: string): DangerFinding[] {
+export function findDangers(line: string, depth = 0): DangerFinding[] {
   if (line.length > 20000) line = line.slice(0, 20000);
   const segments = splitCommand(line);
   const out: DangerFinding[] = [];
+  // A command hidden inside another: a script block (`% { Remove-Item … }`), `cmd /c …`,
+  // `xargs rm …`, `find -exec rm …`, `bash -c "…"`, `powershell -Command "…"`.
+  if (depth < 3) {
+    const inner: string[] = [];
+    if (/[{}]/.test(line)) inner.push(line.replace(/\$\{[^}]*\}/g, " ").replace(/[{}]/g, " ; "));
+    for (const segment of segments) {
+      const { name, args } = programOf(segment);
+      const words = (from: number) => args.slice(from).map((w) => (w.quoted ? `"${w.text}"` : w.text)).join(" ");
+      if (name === "cmd") {
+        const at = args.findIndex((a) => /^\/[ck]$/i.test(a.text));
+        if (at >= 0) inner.push(args.slice(at + 1).map((w) => w.text).join(" "));
+      } else if (name === "xargs") inner.push(words(args.findIndex((a) => a.quoted || !/^-/.test(a.text))));
+      else if (name === "find") {
+        const at = args.findIndex((a) => /^-(exec|execdir|ok)$/.test(a.text));
+        if (at >= 0) inner.push(words(at + 1));
+      } else if (/^(bash|sh|zsh|powershell|pwsh|wsl)$/.test(name)) {
+        const at = args.findIndex((a) => /^(-c|-command|-encodedcommand|--)$/i.test(a.text));
+        if (at >= 0 && args[at + 1]) inner.push(args.slice(at + 1).map((w) => w.text).join(" "));
+      }
+    }
+    for (const text of inner) for (const found of findDangers(text, depth + 1)) if (!out.some((o) => o.rule === found.rule)) out.push(found);
+  }
   segments.forEach((segment, i) => {
     const previous = i > 0 ? segments[i - 1]! : null;
     for (const hit of check(segment, previous)) {

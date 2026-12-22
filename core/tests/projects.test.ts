@@ -101,6 +101,10 @@ describe("keeping the user's choices", () => {
     expect(merged.map((a) => a.label)).toEqual(["Construire", "dev", "Logs", "test"]);
     expect(merged[0]!.confirmed).toBe(true);
     expect(merged[1]!.hidden).toBe(true);
+    // A detected command that changed underneath is taken, and must be confirmed again.
+    const changed = detectProject(view({ "package.json": JSON.stringify({ scripts: { dev: "vite" } }), "pnpm-lock.yaml": "", "node_modules/x": null })).detected;
+    const remerged = mergeChosen(changed, [{ ...first[0]!, confirmed: true }]);
+    expect(remerged[0]).toMatchObject({ command: "pnpm run dev", confirmed: false });
   });
 });
 

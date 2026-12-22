@@ -151,6 +151,54 @@ describe("session states", () => {
     expect(huge.tracked.session.pending[0]!.answerable).toBe(false);
   });
 
+  it("comes back to life when an ended session is resumed, and shows its requests again", () => {
+    const bash = { tool_name: "Bash", tool_input: { command: "npm install" } };
+    const first = run([{ hook_event_name: "SessionStart", source: "startup" }, { hook_event_name: "SessionEnd", reason: "prompt_input_exit" }]);
+    expect(first.tracked.session.state.value).toBe("ended");
+    const again = run([{ hook_event_name: "SessionStart", source: "resume" }, { hook_event_name: "UserPromptSubmit", prompt: "go on", prompt_id: "p9" }, { hook_event_name: "PermissionRequest", ...bash }], first.tracked, ["req-r"]);
+    expect(again.tracked.session.state.value).toBe("needs-you");
+    expect(again.tracked.session.pending).toHaveLength(1);
+    expect(again.tracked.session.endedAt).toBeNull();
+    // The same start delivered twice in one life is still dropped.
+    const twice = run([{ hook_event_name: "SessionStart", source: "startup" }, { hook_event_name: "UserPromptSubmit", prompt: "x", prompt_id: "p1" }, { hook_event_name: "SessionStart", source: "startup" }]);
+    expect(twice.tracked.session.state.value).toBe("working");
+  });
+
+  it("a compaction in the middle of a turn changes neither the state nor the requests", () => {
+    const sub = { agent_id: "ag1", agent_type: "builder" };
+    const bash = { tool_name: "Bash", tool_input: { command: "npm install" } };
+    const r = run([
+      { hook_event_name: "UserPromptSubmit", prompt: "build", prompt_id: "p1" },
+      { hook_event_name: "SubagentStart", ...sub },
+      { hook_event_name: "PermissionRequest", ...sub, ...bash },
+      { hook_event_name: "SessionStart", source: "compact", prompt_id: "p1" },
+    ], null, ["req-c"]);
+    expect(r.effects).toEqual(["open:req-c"]);
+    expect(r.tracked.session.pending).toHaveLength(1);
+    expect(r.tracked.session.state.value).toBe("needs-you");
+    const other = run([{ hook_event_name: "UserPromptSubmit", prompt: "build", prompt_id: "p1" }, { hook_event_name: "SubagentStart", ...sub }, { hook_event_name: "SessionStart", source: "compact", prompt_id: "p1" }, { hook_event_name: "SubagentStop", ...sub }]);
+    expect(other.tracked.session.state.value).toBe("working");
+  });
+
+  it("a subagent that stops takes its request with it, and a question is one card whatever the order", () => {
+    const sub = { agent_id: "ag1", agent_type: "builder" };
+    const bash = { tool_name: "Bash", tool_input: { command: "npm install" } };
+    const r = run([{ hook_event_name: "SubagentStart", ...sub }, { hook_event_name: "PermissionRequest", ...sub, ...bash }, { hook_event_name: "SubagentStop", ...sub }], null, ["req-s"]);
+    expect(r.effects).toEqual(["open:req-s", "close:req-s:gone"]);
+    expect(r.tracked.session.pending).toHaveLength(0);
+    const q = { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: "Which?", options: [{ label: "A" }] }] } };
+    const both = run([{ hook_event_name: "PermissionRequest", ...q }, { hook_event_name: "PreToolUse", ...q, tool_use_id: "q1" }]);
+    expect(both.tracked.session.pending).toHaveLength(1);
+  });
+
+  it("shows the options that change how a known tool runs, and no hidden reading-direction characters", () => {
+    const r = run([{ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "npm test \u202Ecod.exe", dangerouslyDisableSandbox: true, description: "x" } }], null, ["r1"]);
+    const detail = r.tracked.session.pending[0]!.detail;
+    expect(detail).toContain("dangerouslyDisableSandbox: true");
+    expect(detail).not.toContain("description");
+    expect(detail).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
+  });
+
   it("ignores the stop of a helper that never started", () => {
     const r = run([{ hook_event_name: "SessionStart" }, { hook_event_name: "SubagentStop", agent_id: "zz", agent_type: "" }]);
     expect(r.tracked.session.subagents).toHaveLength(0);

@@ -204,9 +204,11 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
 
   // Repeats: the same event delivered twice changes nothing. Events without an id of their own
   // are told apart by their content.
-  const key = `${name}|${str(data.tool_use_id, 100) ?? ""}|${str(data.agent_id, 100) ?? ""}|${str(data.prompt_id, 100) ?? ""}|${hashOf([data.tool_input, data.prompt, data.message, data.error, data.reason, data.last_assistant_message, data.notification_type, data.task_id, data.task])}`;
+  const key = `${name}|${str(data.tool_use_id, 100) ?? ""}|${str(data.agent_id, 100) ?? ""}|${str(data.prompt_id, 100) ?? ""}|${hashOf([data.source, data.tool_input, data.prompt, data.message, data.error, data.reason, data.last_assistant_message, data.notification_type, data.task_id, data.task])}`;
   // These carry no id of their own: a second one in the same turn (the same command asked again, a
   // second compaction or usage limit) is a new fact, not a repeat.
+  // A session that ended and is resumed lives again: what it sent in its earlier life is no repeat.
+  if (name === "SessionStart" && (s.state.value === "ended" || s.state.value === "error")) memo.seen = [];
   const repeatable = ["Notification", "Stop", "StopFailure", "PreCompact", "PostCompact", "PermissionRequest", "PermissionDenied", "Interrupt"].includes(name);
   if (!repeatable && memo.seen.includes(key)) return null;
   memo.seen.push(key);
@@ -235,11 +237,13 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
     case "SessionStart": {
       const source = str(data.source, 20) ?? "startup";
       s.endedAt = null;
-      memo.stopSeen = true;
-      closePending(t, () => true, "gone", effects);
+      // After a compaction the turn simply goes on: requests and running work are untouched.
       if (source !== "compact") {
+        memo.stopSeen = true;
+        closePending(t, () => true, "gone", effects);
         s.state = timed("done", now);
         s.now = null;
+        s.lastError = null;
       }
       event("session-start", `Session ${source}`, { reason: source });
       break;
@@ -276,7 +280,8 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
         memo.stopSeen = false;
         s.now = timed({ key: words.key, detail: words.detail }, now);
       }
-      if (tool === "AskUserQuestion" && alive) {
+      const already = s.pending.some((p) => memo.waiting[p.id]?.tool === tool && memo.waiting[p.id]?.input === hashOf(input) && memo.waiting[p.id]?.agent === agentKey);
+      if (tool === "AskUserQuestion" && alive && !already) {
         // Holding this hook would hide the terminal's own dialog, so the card only shows the question.
         const request: PendingRequest = { id: `q${memo.nextId++}`, kind: "question", toolName: tool, detail: "", questions: readQuestions(input), askedAt: now, answerable: false };
         s.pending.push(request);
@@ -370,6 +375,8 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       // Claude Code's own helpers stop without ever starting: not subagents of the user's task.
       if (agentId === null || !subagent) break;
       const message = str(data.last_assistant_message, 20000);
+      // Whatever it was asking can no longer be answered.
+      closePending(t, (pid) => memo.waiting[pid]?.agent === agentId, "gone", effects);
       if (subagent.state !== "failed") subagent.state = "done";
       subagent.endedAt = now;
       subagent.finalMessage = message !== null ? clean(message, 2000) : null;
@@ -505,7 +512,7 @@ export function loseRequest(current: Tracked, requestId: string): Tracked | null
 export function markGone(current: Tracked, now: number, crashed: boolean): Applied {
   if (current.session.state.value === "ended") return { tracked: current, events: [], effects: [] };
   const effects: Effect[] = [];
-  const t: Tracked = { session: { ...current.session, pending: [...current.session.pending], subagents: current.session.subagents.map((a) => (a.state === "running" ? { ...a, state: "unknown" as const, endedAt: now } : a)) }, memo: { ...current.memo, waiting: { ...current.memo.waiting } } };
+  const t: Tracked = { session: { ...current.session, pending: [...current.session.pending], subagents: current.session.subagents.map((a) => (a.state === "running" ? { ...a, state: "unknown" as const, endedAt: now } : a)) }, memo: { ...current.memo, seen: [], waiting: { ...current.memo.waiting } } };
   closePending(t, () => true, "gone", effects);
   const s = t.session;
   s.endedAt = now;

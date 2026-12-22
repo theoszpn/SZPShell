@@ -23,7 +23,7 @@ export function list(value: unknown, max = 500): unknown[] {
 /** Removes control characters (terminal escapes included) and trims: safe to show anywhere. */
 export function clean(text: string, max = 300): string {
   // eslint-disable-next-line no-control-regex
-  const flat = text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "").trim();
+  const flat = text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 

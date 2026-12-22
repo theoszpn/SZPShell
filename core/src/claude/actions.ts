@@ -89,6 +89,8 @@ const SHOWN_BY: Record<string, string[]> = {
   WebSearch: ["query"],
 };
 const MAX_DETAIL = 60000;
+/** Fields that describe a request without changing what it does. */
+const QUIET_KEYS = new Set(["description", "timeout", "content", "old_string", "new_string", "replace_all", "offset", "limit", "pages", "prompt", "allowed_domains", "blocked_domains", "edits", "new_source", "cell_id", "cell_type", "edit_mode", "run_in_background"]);
 
 /**
  * What a permission request asks for, for the card. Secrets stay: the user must see what he approves.
@@ -98,7 +100,12 @@ export function permissionDetail(toolName: string, input: unknown): { text: stri
   const data = bag(input) ?? {};
   const field = SHOWN_BY[toolName]?.find((f) => typeof data[f] === "string");
   let raw: string;
-  if (field !== undefined) raw = (data[field] as string).replace(/\r\n/g, "\n");
+  if (field !== undefined) {
+    raw = (data[field] as string).replace(/\r\n/g, "\n");
+    // Options that change how the tool runs are part of what is approved.
+    const extra = Object.keys(data).filter((k) => k !== field && !QUIET_KEYS.has(k) && (data[k] === true || typeof data[k] === "number"));
+    if (extra.length > 0) raw += `\n\n${extra.map((k) => `${k}: ${String(data[k])}`).join("\n")}`;
+  }
   else {
     // An unknown tool (MCP and others): every argument matters, so all of them are shown.
     try {

@@ -145,5 +145,11 @@
   "notify.command.failed": "Command failed",
   "notify.claude.needs-you": "Claude Code needs you",
   "notify.claude.done": "Claude Code has finished",
-  "notify.claude.error": "Claude Code met an error"
+  "notify.claude.error": "Claude Code met an error",
+  "pane.claude.title": "Claude Code session “{{name}}”",
+  "pane.claude.continue": "Continue this session",
+  "pane.claude.missing": "Claude Code is not found on this computer.",
+  "pane.claude.unknown": "This session cannot be found again.",
+  "pane.claude.failed": "The session could not be continued.",
+  "error.bridge": "SZPShell could not reach its desktop side. Close the window and open the app again."
 }

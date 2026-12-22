@@ -78,4 +78,18 @@ describe("blocks of a terminal", () => {
     await t.write("cls\r\n" + own("E", "esc:cls") + mark("C") + "\x1b[H\x1b[2J\x1b[3J" + mark("D;0") + prompt);
     expect(t.keeper.blocks().map((b) => b.command)).not.toContain("one");
   });
+
+  it("takes out the empty prompt that the shell's clear key left behind, so folding adds none", async () => {
+    const t = make();
+    await t.write(prompt + command("one", ["a", "b", "c"], 0));
+    // As xterm does with scrollOnEraseInDisplay: the screen, old prompt included, goes to the scrollback.
+    await t.write("\r\n".repeat(8) + "\x1b[H\x1b[2J" + prompt);
+    const before = t.keeper.blocks()[0]!;
+    await t.keeper.dropStalePrompt(t.serialize);
+    const buffer = t.term.buffer.normal;
+    const shown = Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)!.translateToString(true));
+    expect(shown.filter((line) => line.startsWith("PS C:\\p>") && !line.includes("one"))).toHaveLength(1);
+    expect(t.keeper.blocks().map((b) => [b.line, b.endLine])).toEqual([[before.line, before.endLine]]);
+    expect(t.keeper.outputText(before.id)).toBe("a\nb\nc");
+  });
 });

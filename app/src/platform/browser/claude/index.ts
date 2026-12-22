@@ -1,12 +1,15 @@
 // The whole ClaudeApi of the browser platform. `?claude=<name>` chooses the story:
 //   simple, subagents, permission, question, plan, limit, error, compaction  played by "New session"
 //   four, night, limited                                                    already there at start
+//   starting                                                                a session that has not answered yet
+//   mcp                                                                     a tool SZPShell does not know, asking
+//   unread                                                                  no night check can be read
 //   missing                                                                 Claude Code not installed
 //   empty                                                                   installed, no past session
 import type { ClaudeApi } from "@szpshell/core/api";
 import { buildClaudeArgs, displayCommand } from "@szpshell/core/claude/settings";
 import { buildSummary } from "@szpshell/core/claude/summary";
-import type { NewSessionOptions, NightCheck, TerminalInfo } from "@szpshell/core/types";
+import { NIGHT_FACTS, type NewSessionOptions, type NightCheck, type TerminalInfo } from "@szpshell/core/types";
 import { baseName } from "../../../lib/paths";
 import { branchOf } from "../disk";
 import type { BrowserTerminals } from "../terminals";
@@ -60,6 +63,10 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
   function preload(): void {
     if (scenario === "night") {
       open(METEO, NIGHT_LENGTH + 2 * MINUTE, { night: true, name: "nuit-capteurs" }, (kit) => SCENARIOS.night(kit));
+    } else if (scenario === "starting") {
+      open(CARNET, 0, { name: "first-visit" }, (kit) => SCENARIOS.starting(kit));
+    } else if (scenario === "mcp") {
+      open(METEO, 2 * MINUTE, { name: "station-api" }, (kit) => SCENARIOS.mcp(kit));
     } else if (scenario === "limited") {
       engine.create("outside-1", CARNET, clock.now() - 25 * MINUTE, { source: "limited", name: "terminal-externe", state: { value: "working", updatedAt: clock.now() } });
     } else if (scenario === "four") {
@@ -143,10 +150,17 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
     preview: async (id) => preview(id, clock.now()),
     async nightChecks(folder, mode): Promise<NightCheck[]> {
       const repository = branchOf(folder) !== null;
+      if (scenario === "unread") {
+        return Object.entries(NIGHT_FACTS).map(([checkId, keys]) => ({
+          id: checkId as NightCheck["id"],
+          state: "unknown",
+          facts: Object.fromEntries(keys.map((key) => [key, null])),
+        }));
+      }
       return [
         { id: "power", state: "ok", facts: { plugged: true } },
         { id: "disk", state: "ok", facts: { freeGb: 214 } },
-        { id: "awake", state: "ok", facts: {} },
+        { id: "awake", state: "ok", facts: { on: true } },
         { id: "windows-update", state: "unknown", facts: { restartPending: null, paused: null } },
         { id: "permission-mode", state: mode === "auto" || mode === "acceptEdits" ? "ok" : "problem", facts: { mode, deniesQuestions: false } },
         { id: "auto-continue", state: "warning", facts: { value: false } },

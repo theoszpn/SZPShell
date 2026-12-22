@@ -1,5 +1,7 @@
 // Where a key pressed in the terminal goes while the input box is on screen. Pure, so that AltGr, dead
 // keys and input methods can be checked one by one: a key must never be lost or typed twice.
+import type { ClaudeState } from "@szpshell/core/types";
+
 export interface KeyPress {
   key: string;
   ctrlKey: boolean;
@@ -22,6 +24,8 @@ export type KeyRoute =
   /** Left to the browser's own paste event. */
   | "paste"
   | "submit"
+  /** Shift+Enter: a new line in the box, never a submit. */
+  | "newline"
   | "history-up"
   | "history-search"
   /** The box takes the focus and the browser types the key there. */
@@ -43,7 +47,17 @@ export function routeKey(press: KeyPress, context: KeyContext): KeyRoute {
   if (!context.boxActive) return "terminal";
   if (plainCtrl && key === "r") return "history-search";
   if ((press.ctrlKey && !altGr) || press.metaKey || TERMINAL_KEYS.test(press.key)) return "terminal";
-  if (press.key === "Enter") return "submit";
+  if (press.key === "Enter") return press.shiftKey ? "newline" : "submit";
   if (press.key === "ArrowUp" && !press.shiftKey && !press.altKey) return "history-up";
   return press.key === "Tab" ? "box-only" : "box";
+}
+
+/**
+ * Claude Code pastes images itself, so it gets Ctrl+V: but only while its session is alive and on screen.
+ * Once `claude` has ended in a shell terminal, or the shell is back at its prompt, Ctrl+V pastes again.
+ */
+export function claudeHasKeyboard(info: { kind: string; state: string; claudeSessionId: string | null } | undefined, session: ClaudeState | undefined): boolean {
+  if (!info || (info.kind !== "claude" && !info.claudeSessionId)) return false;
+  if (info.state === "prompt" || info.state === "exited") return false;
+  return session !== "ended" && session !== "error";
 }

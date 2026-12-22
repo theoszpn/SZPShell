@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeKey, type KeyPress } from "../src/terminal/keys";
+import { claudeHasKeyboard, routeKey, type KeyPress } from "../src/terminal/keys";
 
 const press = (key: string, extra: Partial<KeyPress> = {}): KeyPress => ({ key, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, altGraph: false, ...extra });
 const shown = { boxActive: true, hasSelection: false, isClaude: false };
@@ -36,5 +36,24 @@ describe("keys pressed in the terminal while the box is shown", () => {
     expect(routeKey(press("Enter"), shown)).toBe("submit");
     expect(routeKey(press("Tab"), shown)).toBe("box-only");
     for (const key of ["Shift", "Escape", "PageUp", "F5", "AltGraph"]) expect(routeKey(press(key), shown)).toBe("terminal");
+  });
+});
+
+describe("Shift+Enter in the terminal while the box is shown", () => {
+  it("adds a line and never submits", () => {
+    expect(routeKey(press("Enter", { shiftKey: true }), shown)).toBe("newline");
+    expect(routeKey(press("Enter", { shiftKey: true }), hidden)).toBe("terminal");
+  });
+});
+
+describe("who gets Ctrl+V", () => {
+  const info = { kind: "powershell", state: "running", claudeSessionId: "s" };
+  it("is Claude Code only while its session is alive and the shell is not at its prompt", () => {
+    expect(claudeHasKeyboard(info, "working")).toBe(true);
+    expect(claudeHasKeyboard({ ...info, kind: "claude", claudeSessionId: null }, undefined)).toBe(true);
+    expect(claudeHasKeyboard(info, "ended")).toBe(false);
+    expect(claudeHasKeyboard(info, "error")).toBe(false);
+    expect(claudeHasKeyboard({ ...info, state: "prompt" }, "done")).toBe(false);
+    expect(claudeHasKeyboard({ ...info, claudeSessionId: null }, undefined)).toBe(false);
   });
 });

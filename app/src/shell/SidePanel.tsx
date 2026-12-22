@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { IconButton } from "../components/Button";
 import { t } from "../i18n";
 import { useUi } from "../state/ui";
+import { activeWorkspace, useWorkspaces } from "../state/workspaces";
 import styles from "./SidePanel.module.css";
 
 export function SidePanel({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
@@ -15,7 +16,10 @@ export function SidePanel({ title, testId, children }: { title: string; testId: 
     // A search field asks for the keyboard; otherwise the panel itself takes it.
     (ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current)?.focus();
     return () => {
-      if (!document.activeElement || document.activeElement === document.body) before?.focus();
+      if (document.activeElement && document.activeElement !== document.body) return;
+      // Not into a pane that is no longer the active one: the panel may just have opened another.
+      const pane = before?.closest<HTMLElement>("[data-pane-id]")?.dataset["paneId"];
+      if (!pane || pane === activeWorkspace(useWorkspaces.getState())?.activePaneId) before?.focus();
     };
   }, []);
   return (

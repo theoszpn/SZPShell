@@ -2,9 +2,9 @@
 import { HOUR, MINUTE, SECOND, paint, type Kit } from "./kit";
 import type { Script } from "./engine";
 
-export type ScenarioName = "simple" | "subagents" | "permission" | "question" | "plan" | "limit" | "error" | "compaction" | "night";
+export type ScenarioName = "simple" | "subagents" | "permission" | "question" | "plan" | "limit" | "error" | "compaction" | "night" | "starting" | "mcp";
 
-export const SCENARIO_NAMES: readonly ScenarioName[] = ["simple", "subagents", "permission", "question", "plan", "limit", "error", "compaction", "night"];
+export const SCENARIO_NAMES: readonly ScenarioName[] = ["simple", "subagents", "permission", "question", "plan", "limit", "error", "compaction", "night", "starting", "mcp"];
 
 const wait = (ms: number) => ({ type: "wait" as const, ms });
 const file = (k: Kit, name: string) => `${k.folder}\\${name}`;
@@ -81,6 +81,27 @@ export function* permission(k: Kit, first?: string): Script {
   k.file("scripts/export-readings.mjs", 38, 0, "added");
   k.grow(5, 38, 0);
   k.stop("The export script is ready: run it with `node scripts/export-readings.mjs`.");
+}
+
+/** Claude Code shows its own trust screen: no hook has spoken yet. */
+export function* starting(k: Kit): Script {
+  k.screen.say(["", "  Do you trust the files in this folder?", `  ${k.folder}`, "", "  1. Yes, proceed", "  2. No, exit"]);
+  yield wait(24 * HOUR);
+}
+
+/** A tool SZPShell does not know: its arguments arrive as one long line of JSON, shown whole. */
+export function* mcp(k: Kit): Script {
+  yield* begin(k, "File the calibration problem in the team tracker");
+  yield* k.permission("mcp__tracker__create_issue", {
+    project: "station-api",
+    title: "Soil sensor drifts after a restart",
+    body: "Readings start 12 points high and settle after ten minutes.\nSeen on two boards. The threshold alert fires by mistake during that time.",
+    labels: ["firmware", "calibration", "alert"],
+    assignee: null,
+    priority: 2,
+    attachments: Array.from({ length: 8 }, (_, i) => ({ name: `readings-2026-03-${String(i + 1).padStart(2, "0")}.csv`, path: `C:\\Projets\\jardin-connecte\\exports\\readings-2026-03-${String(i + 1).padStart(2, "0")}.csv` })),
+  });
+  k.stop("The issue is filed.");
 }
 
 export function* question(k: Kit, first?: string): Script {
@@ -227,6 +248,6 @@ export function* followUp(k: Kit): Script {
   }
 }
 
-export const SCENARIOS: Record<ScenarioName, (k: Kit, prompt?: string) => Script> = { simple, subagents, permission, question, plan, limit, error, compaction, night };
+export const SCENARIOS: Record<ScenarioName, (k: Kit, prompt?: string) => Script> = { simple, subagents, permission, question, plan, limit, error, compaction, night, starting, mcp };
 
 export const header = (folder: string, model: string): string[] => [`${paint.magenta("✻")} ${paint.bold("Claude Code")} ${paint.dim("(simulation)")}`, paint.dim(`  ${model} · ${folder}`)];

@@ -145,5 +145,11 @@
   "notify.command.failed": "Commande en échec",
   "notify.claude.needs-you": "Claude Code vous attend",
   "notify.claude.done": "Claude Code a terminé",
-  "notify.claude.error": "Claude Code a rencontré une erreur"
+  "notify.claude.error": "Claude Code a rencontré une erreur",
+  "pane.claude.title": "Session Claude Code « {{name}} »",
+  "pane.claude.continue": "Reprendre cette session",
+  "pane.claude.missing": "Claude Code est introuvable sur cet ordinateur.",
+  "pane.claude.unknown": "Cette session ne peut pas être retrouvée.",
+  "pane.claude.failed": "La session n’a pas pu être reprise.",
+  "error.bridge": "SZPShell n’a pas pu joindre sa partie bureau. Fermez la fenêtre et rouvrez l’application."
 }

@@ -12,13 +12,14 @@ import { t } from "../i18n";
 import { swallowQueries } from "../lib/queries";
 import { cleanPaste, lineCount, needsPasteConfirm } from "../lib/sanitize";
 import { platform } from "../platform";
+import { useClaude } from "../state/claude";
 import { useSerial } from "../state/serial";
 import { useSettings } from "../state/settings";
 import { stampLines, timeOfDay } from "../lib/stamps";
 import { noteTyping, useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
 import { BlockKeeper } from "./blocks/keeper";
-import { routeKey } from "./keys";
+import { claudeHasKeyboard, routeKey } from "./keys";
 import { linkProvider } from "./links/provider";
 import { readMatchColours, readTheme } from "./theme";
 
@@ -28,6 +29,8 @@ export interface BoxHandle {
   active(): boolean;
   focus(): void;
   submit(): void;
+  /** A line break at the caret; nothing where the shell reads one line. */
+  newline(): void;
   insert(text: string): void;
   /** Replaces what is in the box. */
   replace(text: string): void;
@@ -54,6 +57,8 @@ export class TerminalController {
   private promptEnd: { line: number; column: number } | null = null;
   private opened = false;
   private queue: string[] | null = [];
+  /** Settles once the screen of the running terminal has been taken over. */
+  private attached: Promise<void> = Promise.resolve();
   private observer: ResizeObserver;
   private frame = 0;
   private overlap = 0;
@@ -112,7 +117,7 @@ export class TerminalController {
     // Capture phase: the paste is cleaned and checked before xterm sees it.
     this.element.addEventListener("paste", this.onPaste, true);
     this.observer = new ResizeObserver(() => this.scheduleFit());
-    void this.attach();
+    this.attached = this.attach().catch(() => {});
   }
 
   private async attach(): Promise<void> {
@@ -242,10 +247,12 @@ export class TerminalController {
 
   private send(data: string): void {
     noteTyping(this.id, data);
-    // Ctrl+C is noted once the output already received is read: a command whose start is still waiting
-    // to be drawn would otherwise forget it was interrupted, and be shown as failed.
-    if (data.includes("\x03") && !this.queue) this.term.write("", () => this.keeper?.typed(data));
-    else this.keeper?.typed(data);
+    const pressed = Date.now();
+    // Noted at once, with the time of the key: in a flood the end mark can be read long after.
+    this.keeper?.typed(data, pressed);
+    // And again once the output already received is read: a command whose start is still waiting to be
+    // drawn would otherwise forget it was interrupted, and be shown as failed.
+    if (data.includes("\x03") && !this.queue) this.term.write("", () => this.keeper?.interrupted(pressed));
     this.select(null);
     platform.terminals.write(this.id, data);
   }
@@ -258,6 +265,11 @@ export class TerminalController {
   /** Text of the box. The block is opened first: the marks may arrive before the answer. */
   async submit(text: string): Promise<boolean> {
     this.select(null);
+    // A command sent while the terminal is still being taken over would meet its older marks: two blocks.
+    if (!this.keeper || this.queue) {
+      await this.attached;
+      await this.write("");
+    }
     this.term.scrollToBottom();
     this.keeper?.submitted(text);
     const result = await platform.terminals.submit(this.id, text).catch(() => ({ ok: false as const }));
@@ -357,11 +369,17 @@ export class TerminalController {
     this.folding = true;
     try {
       // ConPTY knows the visible screen only: the shell's own clear key scrolls the block away first.
-      if (!keeper.inScrollback(id) && !(await this.clearScreen(id))) return useUi.getState().fail(t("blocks.foldNo.failed"));
+      const cleared = !keeper.inScrollback(id);
+      if (cleared && !(await this.clearScreen(id))) return useUi.getState().fail(t("blocks.foldNo.failed"));
       this.queue = [];
-      if (keeper.isFolded(id)) await keeper.unfold(id, this.serializeLines);
-      else await keeper.fold(id, this.serializeLines);
-      this.thaw();
+      try {
+        if (cleared) await keeper.dropStalePrompt(this.serializeLines);
+        if (keeper.isFolded(id)) await keeper.unfold(id, this.serializeLines);
+        else await keeper.fold(id, this.serializeLines);
+      } finally {
+        // Whatever happened, the terminal's output must flow again.
+        this.thaw();
+      }
       const block = keeper.block(id);
       if (block) this.term.scrollToLine(Math.max(0, block.line));
     } finally {
@@ -413,6 +431,10 @@ export class TerminalController {
         event.preventDefault();
         this.box!.submit();
         return false;
+      case "newline":
+        event.preventDefault();
+        this.box!.newline();
+        return false;
       case "history-up":
         event.preventDefault();
         this.box!.historyUp();
@@ -432,7 +454,8 @@ export class TerminalController {
 
   private isClaude(): boolean {
     const info = useTerminals.getState().infos[this.id];
-    return info?.kind === "claude" || Boolean(info?.claudeSessionId);
+    const session = info?.claudeSessionId ? useClaude.getState().sessions[info.claudeSessionId] : undefined;
+    return claudeHasKeyboard(info, session?.state.value);
   }
 
   private onPaste = (event: ClipboardEvent): void => {

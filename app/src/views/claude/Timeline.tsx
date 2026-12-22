@@ -7,6 +7,7 @@ import { Button, IconButton } from "../../components/Button";
 import { cx } from "../../components/cx";
 import { Select } from "../../components/Field";
 import { t } from "../../i18n";
+import { grouped } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
 import { useClaude } from "../../state/claude";
 import { elapsed } from "./model/age";
@@ -241,7 +242,7 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
             <Minus />
           </IconButton>
           <Button size="s" variant="ghost" title={t("claude.timeline.fit")} onClick={() => zoomTo(1)}>
-            ×{zoom < 10 ? Number(zoom.toFixed(1)).toLocaleString() : Math.round(zoom)}
+            ×{zoom < 10 ? grouped(Number(zoom.toFixed(1))) : Math.round(zoom)}
           </Button>
           <IconButton size="s" label={t("claude.timeline.zoomIn")} data-testid="zoom-in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomTo(zoom * 2)}>
             <Plus />
@@ -337,7 +338,7 @@ function PickedDetail({ picked }: { picked: Picked }) {
           <strong>{agent.task || agent.type}</strong>
         </p>
         <p className={styles.muted}>
-          {[agent.type, t(`claude.agents.state.${agent.state}`), `${clockTime(agent.startedAt)} → ${agent.endedAt ? clockTime(agent.endedAt) : t("claude.timeline.stillRunning")}`, agent.model, agent.tokens?.toLocaleString()]
+          {[agent.type, t(`claude.agents.state.${agent.state}`), `${clockTime(agent.startedAt)} → ${agent.endedAt ? clockTime(agent.endedAt) : t("claude.timeline.stillRunning")}`, agent.model, agent.tokens === null ? null : grouped(agent.tokens)]
             .filter(Boolean)
             .join(" · ")}
         </p>

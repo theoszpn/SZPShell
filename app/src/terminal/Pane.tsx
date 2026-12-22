@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { Button, IconButton } from "../components/Button";
 import { cx } from "../components/cx";
 import { t } from "../i18n";
+import { baseName, middlePath } from "../lib/paths";
 import { cleanTitle } from "../lib/sanitize";
 import { platform } from "../platform";
 import { useSettings, useSurface } from "../state/settings";
@@ -44,11 +45,13 @@ export function Pane({ pane, active, maximized, onDragStart }: Props) {
       data-active={active || undefined}
       data-theme={surface}
       data-term={surface}
-      aria-label={t("pane.label", { name: cleanTitle(info?.title ?? "") })}
+      aria-label={t("pane.label", { name: cleanTitle(info?.title ?? pane.title ?? "") })}
       onPointerDownCapture={activate}
       onFocusCapture={activate}
     >
-      {info ? (
+      {!info && pane.profileId === "claude" ? (
+        <ClaudeRestore pane={pane} />
+      ) : info ? (
         <Live pane={pane} info={info} active={active} maximized={maximized} surface={surface} onDragStart={onDragStart} />
       ) : (
         <div className={styles.waiting}>
@@ -144,6 +147,41 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
         </div>
       )}
     </>
+  );
+}
+
+/** A Claude Code pane without its program: after Resume, or once it has ended. Nothing starts by itself. */
+function ClaudeRestore({ pane }: { pane: PaneItem }) {
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [state, setState] = useState<"idle" | "starting" | "failed">("idle");
+  useEffect(() => void platform.claude.available().then((a) => setInstalled(a.installed), () => setInstalled(false)), []);
+  const known = Boolean(pane.claudeSessionId && pane.cwd);
+  const name = cleanTitle(pane.title ?? baseName(pane.cwd ?? "")) || "Claude Code";
+  const why = installed === false ? "pane.claude.missing" : !known ? "pane.claude.unknown" : state === "failed" ? "pane.claude.failed" : null;
+
+  const proceed = async () => {
+    setState("starting");
+    if (!(await useWorkspaces.getState().continueClaude(pane.id))) setState("failed");
+  };
+
+  return (
+    <div className={styles.waiting} data-testid="claude-restore">
+      <p>{t("pane.claude.title", { name })}</p>
+      {pane.cwd && (
+        <p className={styles.path} title={pane.cwd}>
+          {middlePath(pane.cwd, 56)}
+        </p>
+      )}
+      <span className={styles.row}>
+        <Button size="s" variant="primary" data-testid="claude-continue" loading={state === "starting"} disabled={!known || installed !== true} onClick={() => void proceed()}>
+          {t("pane.claude.continue")}
+        </Button>
+        <Button size="s" variant="ghost" onClick={() => void useWorkspaces.getState().closePane(pane.id)}>
+          {t("action.close")}
+        </Button>
+      </span>
+      {why && <p role="status">{t(why)}</p>}
+    </div>
   );
 }
 

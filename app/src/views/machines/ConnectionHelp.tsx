@@ -4,6 +4,7 @@ import type { TerminalInfo } from "@szpshell/core/types";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { currentLanguage } from "../../i18n";
+import { platform } from "../../platform";
 import { insertText } from "../../state/active";
 import { existingController } from "../../terminal/registry";
 import { Button } from "../../components/Button";
@@ -31,7 +32,7 @@ export function ConnectionHelp({ info }: { info: TerminalInfo }) {
         {found.risk && <p>{found.risk[lang]}</p>}
         <p>{found.fix[lang]}</p>
         {found.insert && (
-          <Button size="s" data-testid="insert-fix" onClick={() => void insertText(found.insert!)}>
+          <Button size="s" data-testid="insert-fix" onClick={() => void insertFix(info.title, found.insert!)}>
             {t("ssh.insertFix")}
           </Button>
         )}
@@ -39,3 +40,12 @@ export function ConnectionHelp({ info }: { info: TerminalInfo }) {
     </div>
   );
 }
+
+/** Puts the fix on a local line, with the saved machine's name in place of `<host>`. Nothing runs. */
+async function insertFix(machine: string, fix: string): Promise<void> {
+  const saved = (await platform.state.sshHosts().catch(() => [])).find((each) => each.name === machine);
+  // Only a plain name goes into a command line; otherwise `<host>` stays, to be filled in.
+  const host = saved && /^[A-Za-z0-9._-]+$/.test(saved.host) ? (saved.port === 22 ? saved.host : `"[${saved.host}]:${saved.port}"`) : null;
+  await insertText(host ? fix.replace("<host>", host) : fix);
+}
+

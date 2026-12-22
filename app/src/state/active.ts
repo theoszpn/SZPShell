@@ -48,7 +48,8 @@ export function whenReady(paneId: string, timeout = 15_000): Promise<Active | nu
 async function target(): Promise<Active | null> {
   const active = activeTerminal();
   useUi.getState().show("terminals");
-  if (active) return active;
+  // An ended terminal (a failed SSH connection) takes no text: a new one does.
+  if (active && active.info.state !== "exited") return active;
   return whenReady(await useWorkspaces.getState().open());
 }
 

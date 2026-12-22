@@ -22,5 +22,19 @@
   "shortcut.previous-block": "Previous command",
   "shortcut.next-block": "Next command",
   "shortcut.block-actions": "Command actions",
-  "shortcut.palette": "Command palette"
+  "shortcut.palette": "Command palette",
+  "key.Ctrl": "Ctrl",
+  "key.Shift": "Shift",
+  "key.Enter": "Enter",
+  "key.Space": "Space",
+  "key.Tab": "Tab",
+  "key.Insert": "Insert",
+  "key.Home": "Home",
+  "key.End": "End",
+  "key.PageUp": "Page Up",
+  "key.PageDown": "Page Down",
+  "key.ArrowUp": "Up",
+  "key.ArrowDown": "Down",
+  "key.ArrowLeft": "Left",
+  "key.ArrowRight": "Right"
 }

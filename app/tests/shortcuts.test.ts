@@ -30,3 +30,17 @@ describe("shortcuts", () => {
     expect(shortcutFor(key("F1"), {})).toBe("help");
   });
 });
+
+describe("how a chord is written", () => {
+  it("uses the key names of the interface's language and leaves the stored chord alone", async () => {
+    const { setLanguage } = await import("../src/i18n");
+    const { chordText } = await import("../src/shortcuts");
+    setLanguage("fr");
+    expect(chordText("Ctrl+Shift+ArrowUp")).toBe("Ctrl+Maj+Flèche haut");
+    expect(chordText("Ctrl+Shift+PageDown")).toBe("Ctrl+Maj+Page suiv.");
+    expect(chordText("Ctrl+Shift+Space")).toBe("Ctrl+Maj+Espace");
+    setLanguage("en");
+    expect(chordText("Ctrl+Shift+T")).toBe("Ctrl+Shift+T");
+    expect(chordText("F1")).toBe("F1");
+  });
+});

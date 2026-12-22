@@ -1,5 +1,7 @@
 // Every app shortcut, in one table. They use Ctrl+Shift (or an F key) and never Ctrl+Alt, which is
 // AltGr on an AZERTY keyboard and types @ # { [ | \ ~ and others.
+import { t } from "./i18n";
+
 export interface Shortcut {
   id: ShortcutId;
   chord: string;
@@ -73,6 +75,14 @@ export function chordsOf(overrides: Record<string, string>): Record<ShortcutId, 
     if (chosen && isValidChord(chosen)) chords[id] = chosen;
   }
   return chords;
+}
+
+/** A chord as the keys are called in the interface's language ("Ctrl+Maj+Flèche haut"). Stored chords stay as they are. */
+export function chordText(chord: string): string {
+  return chord
+    .split("+")
+    .map((key) => (/^([A-Z0-9]|F\d+)$/.test(key) ? key : t(`key.${key}`)))
+    .join("+");
 }
 
 export function isValidChord(chord: string): boolean {

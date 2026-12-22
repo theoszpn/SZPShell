@@ -22,5 +22,6 @@
   "rail.claudeAsking.one": "Claude Code, {{count}} needs you",
   "confirm.quit.again": "Stop the night sessions?",
   "confirm.quit.againBody": "Closing now stops their work. These sessions would stop:",
-  "confirm.quit.againStop": "Yes, stop the night"
+  "confirm.quit.againStop": "Yes, stop the night",
+  "help.claude.starting": "Started, but Claude Code has said nothing yet: its terminal may ask for trust or a login."
 }

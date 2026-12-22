@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Surface";
 import { t } from "../../i18n";
-import { chordOf, chordsOf, SHORTCUTS, type ShortcutId } from "../../shortcuts";
+import { chordOf, chordsOf, chordText, SHORTCUTS, type ShortcutId } from "../../shortcuts";
 import { useSettings } from "../../state/settings";
 import styles from "./Settings.module.css";
 
@@ -54,7 +54,7 @@ export function Shortcuts() {
               data-capture-keys={recording === shortcut.id || undefined}
               data-testid={`shortcut-${shortcut.id}`}
               // The name starts with what is written on the button.
-              aria-label={`${recording === shortcut.id ? t("settings.shortcuts.press") : chords[shortcut.id]} ${t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}`}
+              aria-label={`${recording === shortcut.id ? t("settings.shortcuts.press") : chordText(chords[shortcut.id])} ${t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}`}
               title={t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}
               onClick={() => {
                 setRecording(shortcut.id);
@@ -63,7 +63,7 @@ export function Shortcuts() {
               onKeyDown={(event) => record(event, shortcut.id)}
               onBlur={() => setRecording(null)}
             >
-              {recording === shortcut.id ? t("settings.shortcuts.press") : chords[shortcut.id]}
+              {recording === shortcut.id ? t("settings.shortcuts.press") : chordText(chords[shortcut.id])}
             </button>
           </div>
         ))}

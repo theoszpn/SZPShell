@@ -38,6 +38,8 @@ export function headline(session: ClaudeSession): string {
   const state: ClaudeState = session.state.value;
   const request = session.pending[0];
   switch (state) {
+    case "starting":
+      return t("claude.head.starting");
     case "needs-you":
       if (request?.kind === "question") return request.questions?.[0]?.question ?? t("claude.head.question");
       if (request?.kind === "plan") return t("claude.head.plan");

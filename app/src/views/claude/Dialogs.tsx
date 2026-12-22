@@ -26,7 +26,7 @@ export function ClaudeDialogs() {
   if (!dialog) return null;
   switch (dialog.type) {
     case "new":
-      return <NewSession key={`${dialog.night}|${dialog.folder ?? ""}|${dialog.prompt ?? ""}`} request={dialog} onClose={close} />;
+      return <NewSession key={`${dialog.night}|${dialog.folder ?? ""}|${dialog.prompt ?? ""}|${dialog.resume?.id ?? ""}|${dialog.resume?.fork ?? ""}`} request={dialog} onClose={close} />;
     case "past":
       return <Past onClose={close} />;
     case "library":

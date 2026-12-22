@@ -1,12 +1,13 @@
 // SPEC 8.3: one vocabulary for the states, used everywhere. Each has its icon, its word and its colour.
 import type { ClaudeSession, ClaudeState } from "@szpshell/core/types";
-import { CircleCheck, CircleSlash, CircleX, Hand, Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleSlash, CircleX, Hand, Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
 import { cx } from "../../components/cx";
 import { t } from "../../i18n";
 import { clockTime } from "./model/words";
 import styles from "./claude.module.css";
 
 export const STATE_ICONS: Record<ClaudeState, LucideIcon> = {
+  starting: CircleDashed,
   "needs-you": Hand,
   working: LoaderCircle,
   "waiting-limit": Hourglass,

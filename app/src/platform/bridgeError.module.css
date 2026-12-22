@@ -1,0 +1,9 @@
+.message {
+  max-width: var(--input-max);
+  margin: auto;
+  padding: var(--space-8);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  line-height: var(--line-body);
+  text-align: center;
+}

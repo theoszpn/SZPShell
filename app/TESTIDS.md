@@ -45,6 +45,8 @@ The terminal is painted on a canvas: assert on its text with `terminalText`, nev
 | `terminal-screen` | where xterm is mounted |
 | `input-slot`, `input-box`, `run`, `running-line`, `stop` | input box and running line |
 | `resume-offer`, `insert-last` | last command after Resume |
+| `claude-restore`, `claude-continue` | a Claude Code pane without its program: nothing starts until the click |
+| `bridge-error` | desktop build without its bridge |
 | `dialog-cancel`, `dialog-confirm` | the question on screen (`role="alertdialog"`) |
 | `shortcut-<id>` | chord button in Settings (ids in `src/shortcuts.ts`) |
 
@@ -78,7 +80,8 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 | `new-session`, `first-prompt`, `session-name`, `command-line`, `start-session`, `night-checks`, `check-<id>` | New session and night checklist |
 | `past-sessions`, `past-search`, `past-item`, `resume-session`, `fork-session` | find and resume |
 | `prompt-library`, `prompt-item`, `new-prompt`, `prompt-title`, `prompt-text`, `save-prompt`, `use-prompt`, `send-prompt` | prompt library |
-| `composer`, `composer-text`, `composer-send` | composer |
+| `composer`, `composer-text`, `composer-send` | composer (send disabled unless the session is done and asks nothing) |
+| `resume-of` | in New session, the past session being resumed or copied |
 | `night-summary`, `copy-markdown`, `open-report` | morning summary |
 | `delete-claude-events`, `help-claude-states`, `quit-night` | Settings, Help, second question on quit |
 
@@ -128,7 +131,8 @@ connects to a fake Raspberry Pi. `COM7` prints readings every second. A second `
 ## Simulated Claude Code (browser only)
 
 `?claude=<name>`. Played by "New session": `simple`, `subagents`, `permission`, `question`, `plan`, `limit`,
-`error`, `compaction`. Already there at start: `four`, `night`, `limited`. Other states: `missing` (not
+`error`, `compaction`. Already there at start: `four`, `night`, `limited`, `starting` (no hook yet), `mcp`
+(an unknown tool asking, long JSON). `unread`: no night check can be read. Other states: `missing` (not
 installed), `empty` (no past session). Without the parameter a new session waits for a prompt, or plays
 `simple` with the one given. The simulated terminal answers `1`/Enter and `3`/Esc.
 

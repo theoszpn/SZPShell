@@ -59,6 +59,8 @@ interface WorkspacesState {
   removeSaved: (id: string) => void;
   resume: () => void;
   dismissOffer: (paneId: string) => void;
+  /** Continues the Claude Code session of a restored pane. False when it could not be started. */
+  continueClaude: (paneId: string) => Promise<boolean>;
 }
 
 export const activeWorkspace = (s: { workspaces: Workspace[]; activeId: string | null }): Workspace | null => s.workspaces.find((w) => w.id === s.activeId) ?? null;
@@ -102,7 +104,8 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         const id = newId("pane");
         ids.set(pane.id, id);
         root = updatePane(root, pane.id, { id });
-        if (pane.lastCommand || pane.claudeSessionId) offers[id] = { command: pane.lastCommand, claudeSessionId: pane.claudeSessionId };
+        // A Claude Code pane restores as itself and offers its session in the pane.
+        if (pane.profileId !== "claude" && (pane.lastCommand || pane.claudeSessionId)) offers[id] = { command: pane.lastCommand, claudeSessionId: pane.claudeSessionId };
       }
       return { ...w, id: newId("ws"), root, activePaneId: ids.get(w.activePaneId ?? "") ?? null, maximizedPaneId: ids.get(w.maximizedPaneId ?? "") ?? null };
     });
@@ -176,7 +179,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const beside = options.beside ?? workspace.activePaneId;
       const source = beside ? findPane(workspace.root, beside) : null;
       const info = source ? useTerminals.getState().infos[get().terminalOf[source.id] ?? ""] : undefined;
-      const inherited = options.beside && source && source.profileId !== "ssh" && source.profileId !== "serial" ? source.profileId : null;
+      const inherited = options.beside && source && !["ssh", "serial", "claude"].includes(source.profileId) ? source.profileId : null;
       const profileId = options.profileId ?? inherited ?? settings.defaultProfileId;
       // A split starts where the split pane is.
       const cwd = options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder;
@@ -194,6 +197,13 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const workspace = workspaceOfPane(get().workspaces, paneId);
       const pane = workspace && findPane(workspace.root, paneId);
       if (!pane) return;
+      // Claude Code is never started by itself: the pane offers to continue its session, on a click.
+      if (pane.profileId === "claude") {
+        return set((s) => {
+          const { [paneId]: _gone, ...terminalOf } = s.terminalOf;
+          return { terminalOf };
+        });
+      }
       const { settings } = useSettings.getState();
       set((s) => {
         const { [paneId]: _gone, ...failed } = s.failed;
@@ -345,6 +355,24 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       set((s) => ({ workspaces: [...s.workspaces, ...copies], activeId: active?.id ?? s.activeId, previous: null }));
       useUi.getState().show("terminals");
       for (const copy of copies) for (const pane of panesOf(copy.root)) void get().start(pane.id);
+    },
+
+    async continueClaude(paneId) {
+      const workspace = workspaceOfPane(get().workspaces, paneId);
+      const pane = workspace && findPane(workspace.root, paneId);
+      if (!pane?.cwd || !pane.claudeSessionId) return false;
+      const started = await platform.claude
+        .start({ folder: pane.cwd, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId: pane.claudeSessionId }, 80, 24, paneId)
+        .catch(() => null);
+      if (!started) return false;
+      if (!workspaceOfPane(get().workspaces, paneId)) {
+        void platform.terminals.close(started.id, true);
+        return true;
+      }
+      useTerminals.getState().put(started);
+      set((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: started.id } }));
+      change(workspaceOfPane(get().workspaces, paneId)!.id, (current) => ({ root: updatePane(current.root, paneId, { claudeSessionId: started.claudeSessionId }) }));
+      return true;
     },
 
     dismissOffer(paneId) {

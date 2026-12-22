@@ -21,7 +21,7 @@ export interface Rewritten {
 
 const RESET = "\x1b[0m";
 
-export async function replaceLines(term: RewriteTerminal, serialize: SerializeLines, from: number, to: number, replacement: string): Promise<Rewritten> {
+export async function replaceLines(term: RewriteTerminal, serialize: SerializeLines, from: number, to: number, replacement: string | null): Promise<Rewritten> {
   const write = (data: string) => new Promise<void>((done) => term.write(data, done));
   const buffer = term.buffer.normal;
   const cursor = buffer.baseY + buffer.cursorY;
@@ -40,11 +40,12 @@ export async function replaceLines(term: RewriteTerminal, serialize: SerializeLi
       above = term.registerMarker(0);
       await write("\r\n");
     }
-    await write(replacement + RESET);
+    // `null` takes the lines out: what followed them starts where they did.
+    if (replacement !== null) await write(replacement + RESET);
     const last = term.registerMarker(0);
-    if (to <= cursor) await write(`\r\n${after}${RESET}`);
+    if (to <= cursor) await write(`${replacement === null ? "" : "\r\n"}${after}${RESET}`);
     const trimmed = above ? from - 1 + pad - above.line : 0;
-    const newTo = (last?.line ?? 0) + 1;
+    const newTo = (last?.line ?? 0) + (replacement === null ? 0 : 1);
     above?.dispose();
     last?.dispose();
     return { trimmed: trimmed - pad, newTo };

@@ -2,15 +2,15 @@
 import type { ShellProfile, StoredDataInfo } from "@szpshell/core/types";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { chordOf } from "../../shortcuts";
-import { applyQuickTerminal } from "../../state/desktop";
+import { chordOf, chordText } from "../../shortcuts";
+import { applyQuickTerminal, useQuickProblem } from "../../state/desktop";
 import { Button, IconButton } from "../../components/Button";
 import { Segmented, Switch } from "../../components/Choice";
 import { Skeleton } from "../../components/Feedback";
 import { Select, TextField } from "../../components/Field";
 import { Card } from "../../components/Surface";
 import { t } from "../../i18n";
-import { bytes } from "../../lib/format";
+import { bytes, grouped } from "../../lib/format";
 import { platform } from "../../platform";
 import { useClaude } from "../../state/claude";
 import { useSettings } from "../../state/settings";
@@ -107,7 +107,7 @@ export function SettingsView() {
         </Row>
         <Row label={t("settings.scrollback")}>
           <span className={styles.control}>
-            <Select label={t("settings.scrollback")} value={String(settings.scrollback)} onChange={(v) => update({ scrollback: Number(v) })} options={SCROLLBACK.map((value) => ({ value: value as string, label: Number(value).toLocaleString() }))} />
+            <Select label={t("settings.scrollback")} value={String(settings.scrollback)} onChange={(v) => update({ scrollback: Number(v) })} options={SCROLLBACK.map((value) => ({ value: value as string, label: grouped(Number(value)) }))} />
           </span>
         </Row>
         <Row label={t("settings.follows")} hint={t("settings.follows.hint")}>
@@ -139,12 +139,16 @@ function Alerts() {
   const update = useSettings((s) => s.update);
   const quick = settings.quickTerminal;
   const [recording, setRecording] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const refused = useQuickProblem((s) => s.problem);
+  const problem = invalid ? t("settings.shortcuts.invalid") : refused ? t(`quick.${refused.reason}`, { chord: chordText(refused.chord) }) : null;
 
   const apply = async (next: typeof quick) => {
     update({ quickTerminal: next });
+    setInvalid(false);
     const reason = await applyQuickTerminal();
-    setProblem(reason ? t(`quick.${reason}`, { chord: next.chord }) : null);
+    // Said once, because the user has just asked for it.
+    if (reason) useUi.getState().tell(t(`quick.${reason}`, { chord: chordText(next.chord) }));
   };
   const record = (event: KeyboardEvent) => {
     if (!recording || ["Control", "Shift", "Alt", "AltGraph", "Meta"].includes(event.key)) return;
@@ -153,7 +157,7 @@ function Alerts() {
     setRecording(false);
     if (event.key === "Escape" || event.key === "Tab") return;
     const chord = chordOf(event);
-    if (!chord) return setProblem(t("settings.shortcuts.invalid"));
+    if (!chord) return setInvalid(true);
     void apply({ ...quick, chord });
   };
 
@@ -165,22 +169,22 @@ function Alerts() {
       <Row label={t("settings.danger")} hint={t("settings.danger.hint")}>
         <Switch checked={settings.dangerWarnings} onChange={(dangerWarnings) => update({ dangerWarnings })} label={<span className={styles.hidden}>{t("settings.danger")}</span>} />
       </Row>
-      <Row label={t("quick.title")} hint={problem ?? t("settings.quick.hint")}>
+      <Row label={t("quick.title")} hint={t("settings.quick.hint")}>
         <Switch checked={quick.enabled} onChange={(enabled) => void apply({ ...quick, enabled })} label={<span className={styles.hidden}>{t("quick.title")}</span>} />
       </Row>
-      <Row label={t("settings.quick.chord")}>
+      <Row label={t("settings.quick.chord")} {...(problem ? { hint: problem } : {})}>
         <button
           type="button"
           className={styles.chord}
           disabled={!quick.enabled}
           data-testid="quick-chord"
           data-capture-keys={recording || undefined}
-          aria-label={`${recording ? t("settings.shortcuts.press") : quick.chord} ${t("settings.shortcuts.change", { name: t("quick.title") })}`}
+          aria-label={`${recording ? t("settings.shortcuts.press") : chordText(quick.chord)} ${t("settings.shortcuts.change", { name: t("quick.title") })}`}
           onClick={() => setRecording(true)}
           onKeyDown={record}
           onBlur={() => setRecording(false)}
         >
-          {recording ? t("settings.shortcuts.press") : quick.chord}
+          {recording ? t("settings.shortcuts.press") : chordText(quick.chord)}
         </button>
       </Row>
     </Card>

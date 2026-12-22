@@ -23,3 +23,6 @@ export function bytes(value: number): string {
   const index = value < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
   return new Intl.NumberFormat(currentLanguage(), { style: "unit", unit: units[index], unitDisplay: "short", maximumFractionDigits: 1 }).format(value / 1024 ** index);
 }
+
+/** Grouped as the interface language writes it ("10 000" in French), not as the system does. */
+export const grouped = (value: number): string => value.toLocaleString(currentLanguage());

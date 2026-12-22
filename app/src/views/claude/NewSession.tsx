@@ -47,6 +47,7 @@ function useFolders(first: string | null): { folders: string[]; add: (folder: st
 
 export function NewSession({ request, onClose }: { request: NewRequest; onClose: () => void }) {
   const night = request.night;
+  const resume = request.resume;
   const { folders, add } = useFolders(request.folder ?? null);
   const [folder, setFolder] = useState(request.folder ?? "");
   const [model, setModel] = useState("default");
@@ -62,7 +63,8 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
   const choose = (next: string) => {
     setFolder(next);
     const remembered = useSettings.getState().settings.claudeDefaults[next];
-    if (!remembered) return;
+    // A resumed session never starts in a mode remembered from another day.
+    if (!remembered || resume) return;
     const known = (MODELS as readonly string[]).includes(remembered.model ?? "default");
     setModel(known ? (remembered.model ?? "default") : "other");
     setOther(known ? "" : (remembered.model ?? ""));
@@ -88,6 +90,7 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
     name: name.trim() || null,
     prompt: prompt.trim() || null,
     ...(night ? { night: true } : {}),
+    ...(resume ? { resumeId: resume.id, fork: resume.fork } : {}),
   };
   const sign = JSON.stringify(options);
   useEffect(() => {
@@ -107,14 +110,15 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
     if (!folder || starting) return;
     setStarting(true);
     const { settings, update } = useSettings.getState();
-    update({ claudeDefaults: { ...settings.claudeDefaults, [folder]: { model: options.model, effort: options.effort, mode } } });
+    // Resuming does not change what the folder remembers for new sessions.
+    if (!resume) update({ claudeDefaults: { ...settings.claudeDefaults, [folder]: { model: options.model, effort: options.effort, mode } } });
     if (await startSession(options, request.pane ?? false)) onClose();
     else setStarting(false);
   };
 
   return (
     <Modal
-      title={t(night ? "claude.night.title" : "claude.new.title")}
+      title={t(night ? "claude.night.title" : resume ? (resume.fork ? "claude.past.forkTitle" : "claude.past.resumeTitle") : "claude.new.title")}
       onClose={onClose}
       wide={night}
       testId="new-session"
@@ -122,13 +126,20 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
         <>
           <Button onClick={onClose}>{t("action.cancel")}</Button>
           <Button variant="primary" data-testid="start-session" loading={starting} disabled={!folder} onClick={() => void start()}>
-            {t(night ? "claude.night.start" : "claude.new.start")}
+            {t(night ? "claude.night.start" : resume && !resume.fork ? "claude.past.resume" : "claude.new.start")}
           </Button>
         </>
       }
     >
       <div className={cx(night && styles.columns)}>
         <div className={styles.form}>
+          {resume ? (
+            <p className={styles.muted} data-testid="resume-of">
+              {t(resume.fork ? "claude.new.copyOf" : "claude.new.resumeOf")} <strong>{resume.title}</strong>
+              <br />
+              <span title={folder}>{middlePath(folder, 70)}</span>
+            </p>
+          ) : (
           <Field label={t("claude.new.folder")} hint={folder ? <span title={folder}>{middlePath(folder, 70)}</span> : t("claude.new.noFolder")}>
             <span className={styles.inline}>
               <Select label={t("claude.new.folder")} value={folder} onChange={choose} options={folders.map((f) => ({ value: f, label: middlePath(f, 48) }))} />
@@ -137,6 +148,7 @@ export function NewSession({ request, onClose }: { request: NewRequest; onClose:
               </Button>
             </span>
           </Field>
+          )}
           <div className={styles.pair}>
             <Field label={t("claude.model")}>
               <Select label={t("claude.model")} value={model} onChange={setModel} options={MODELS.map((value) => ({ value: value as string, label: value === "default" ? t("claude.new.default") : value === "other" ? t("claude.new.otherModel") : value }))} />
@@ -208,18 +220,18 @@ function Checklist({ folder, mode }: { folder: string; mode: NewSessionOptions["
       {Array.isArray(checks) && (
         <ul>
           {checks.map((check) => {
-            const Icon = ICONS[check.state];
             const words = checkText(check);
+            const Icon = ICONS[words.state];
             return (
-              <li key={check.id} data-state={check.state} data-testid={`check-${check.id}`}>
+              <li key={check.id} data-state={words.state} data-testid={`check-${check.id}`}>
                 <Icon aria-hidden />
                 <div>
                   <p>
                     <strong>{words.title}</strong>
-                    <span className={styles.checkState}>{t(`claude.night.state.${check.state}`)}</span>
+                    <span className={styles.checkState}>{t(`claude.night.state.${words.state}`)}</span>
                   </p>
                   <p className={styles.muted}>{words.text}</p>
-                  {words.page && (check.id === "awake" || check.state !== "ok") && (
+                  {words.page && (check.id === "awake" || words.state !== "ok") && (
                     <Button size="s" variant="ghost" onClick={() => void platform.system.openWindowsSettings(words.page!)}>
                       {t(`claude.night.open.${words.page}`)}
                     </Button>

@@ -73,8 +73,8 @@
   "claude.limits.none": "Limites du forfait : Non disponible",
   "claude.limits.five": "5 h",
   "claude.limits.seven": "7 j",
-  "claude.limits.resets": "→ {{time}}",
-  "claude.limits.resetsDay": "→ {{day}} {{time}}",
+  "claude.limits.resets": "remise à zéro {{time}}",
+  "claude.limits.resetsDay": "remise à zéro {{day}} {{time}}",
   "claude.limits.passed": "remise à zéro depuis",
   "claude.limits.updated": "mis à jour {{age}}",
   "claude.terminal.gone": "Le terminal de cette session est fermé.",
@@ -166,5 +166,7 @@
   "claude.action.remove": "Retirer de la liste",
   "claude.remove.title": "Retirer « {{name}} » ?",
   "claude.remove.body": "La session quitte cette liste et ses événements enregistrés sont supprimés. L’historique de Claude Code est conservé.",
-  "claude.remove.failed": "Cette session n’a pas pu être retirée."
+  "claude.remove.failed": "Cette session n’a pas pu être retirée.",
+  "claude.state.starting": "Démarrage",
+  "claude.head.starting": "Claude Code n’a pas encore répondu : regardez son terminal"
 }

@@ -14,6 +14,7 @@ import { baseName } from "../../lib/paths";
 import { platform } from "../../platform";
 import { useClaude } from "../../state/claude";
 import { useUi } from "../../state/ui";
+import { sendBlock } from "./model/send";
 import { sessionName } from "./model/words";
 import { starters } from "./prompts";
 import styles from "./dialogs.module.css";
@@ -32,6 +33,8 @@ export function Library({ onClose }: { onClose: () => void }) {
   const all = [...mine, ...starters()].filter((p) => !wanted || [p.title, p.text, ...p.tags].some((v) => v.toLowerCase().includes(wanted)));
   const shown = draft ?? all.find((p) => p.id === chosen) ?? all[0] ?? null;
   const session = sessions.find((s) => s.id === target) ?? sessions[0];
+  const blocked = session ? sendBlock(session) : null;
+  const [refused, setRefused] = useState<string | null>(null);
 
   const store = async (next: SavedPrompt[]) => {
     try {
@@ -56,11 +59,12 @@ export function Library({ onClose }: { onClose: () => void }) {
     if (yes) await store(mine.filter((p) => p.id !== prompt.id));
   };
   const send = async () => {
-    if (!shown || !session) return;
-    if (await platform.claude.sendPrompt(session.id, shown.text)) {
+    if (!shown || !session || blocked) return;
+    setRefused(null);
+    if (await platform.claude.sendPrompt(session.id, shown.text).catch(() => false)) {
       useUi.getState().tell(t("claude.composer.sent", { name: sessionName(session) }));
       onClose();
-    } else useUi.getState().fail(t("claude.composer.refused"));
+    } else setRefused(session.id);
   };
 
   const folders = [...new Set([...sessions.map((s) => s.folder), ...mine.flatMap((p) => p.project ?? [])])];
@@ -144,10 +148,14 @@ export function Library({ onClose }: { onClose: () => void }) {
                 {session && (
                   <div className={styles.send}>
                     <Select label={t("claude.library.target")} value={session.id} onChange={setTarget} options={sessions.map((s) => ({ value: s.id, label: sessionName(s) }))} />
-                    <Button data-testid="send-prompt" disabled={session.state.value === "needs-you"} onClick={() => void send()}>
+                    <Button data-testid="send-prompt" disabled={blocked !== null} onClick={() => void send()}>
                       {t("claude.composer.send")}
                     </Button>
-                    {session.state.value === "needs-you" && <span className={styles.muted}>{t("claude.composer.asking")}</span>}
+                    {(blocked || refused === session.id) && (
+                      <span className={styles.muted} role="status">
+                        {t(blocked ?? "claude.composer.refused")}
+                      </span>
+                    )}
                   </div>
                 )}
               </>

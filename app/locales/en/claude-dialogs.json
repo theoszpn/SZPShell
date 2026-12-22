@@ -81,5 +81,10 @@
   "claude.past.days.one": "deleted in {{count}} day",
   "claude.past.daysUnknown": "deletion date unknown",
   "claude.past.cleanup": "Claude Code deletes transcripts after {{count}} days. To keep them longer, set cleanupPeriodDays in its settings; SZPShell does not change it.",
-  "claude.past.cleanupUnknown": "Claude Code deletes old transcripts (cleanupPeriodDays in its settings). SZPShell does not change it."
+  "claude.past.cleanupUnknown": "Claude Code deletes old transcripts (cleanupPeriodDays in its settings). SZPShell does not change it.",
+  "claude.composer.busy": "The session is not waiting for a prompt right now.",
+  "claude.past.resumeTitle": "Resume a session",
+  "claude.past.forkTitle": "Copy as a new session",
+  "claude.new.resumeOf": "Resumed session:",
+  "claude.new.copyOf": "Copied session:"
 }

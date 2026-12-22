@@ -1,7 +1,7 @@
 // Every action the palette can do: the shortcuts, and what has none.
 import { t } from "../../i18n";
 import type { PaletteItem } from "../../lib/palette";
-import { chordsOf, SHORTCUTS } from "../../shortcuts";
+import { chordsOf, chordText, SHORTCUTS } from "../../shortcuts";
 import { useClaude } from "../../state/claude";
 import { useModals } from "../../state/modals";
 import { useQuick } from "../../state/quick";
@@ -15,7 +15,7 @@ export function actionItems(): Array<{ item: PaletteItem; run: () => unknown }> 
   const action = (id: string, title: string, run: () => unknown, shortcut?: string, words?: string) => ({ item: { id: `action-${id}`, group: "action" as const, title, ...(shortcut ? { shortcut } : {}), ...(words ? { words } : {}) }, run });
   const theme = useSettings.getState().theme;
   return [
-    ...SHORTCUTS.filter((s) => s.id !== "palette").map((s) => action(s.id, t(s.labelKey), () => runShortcut(s.id), chords[s.id])),
+    ...SHORTCUTS.filter((s) => s.id !== "palette").map((s) => action(s.id, t(s.labelKey), () => runShortcut(s.id), chordText(chords[s.id]))),
     action("settings", t("rail.settings"), () => useUi.getState().show("settings")),
     action("claude-session", t("new.claude"), openClaude),
     action("claude-night", t("claude.action.night"), () => (useUi.getState().show("claude"), useClaude.getState().openDialog({ type: "new", night: true }))),

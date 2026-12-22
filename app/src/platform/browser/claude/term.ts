@@ -21,7 +21,8 @@ export class ClaudeTerm implements Program {
   }
 
   say(lines: string[]): void {
-    this.host.data(lines.map((line) => `${line}\r\n`).join(""));
+    // A bare line feed would step down without going back to the left edge.
+    this.host.data(lines.map((line) => `${line.replace(/\r?\n/g, "\r\n")}\r\n`).join(""));
   }
 
   start(): void {

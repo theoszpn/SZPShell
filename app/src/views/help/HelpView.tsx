@@ -4,7 +4,7 @@ import { useModals } from "../../state/modals";
 import { Card } from "../../components/Surface";
 import { Kbd } from "../../components/Feedback";
 import { t } from "../../i18n";
-import { chordsOf, SHORTCUTS } from "../../shortcuts";
+import { chordsOf, chordText, SHORTCUTS } from "../../shortcuts";
 import { STATE_ICONS, STATES as CLAUDE_STATES, stateWord } from "../claude/StateBadge";
 import { useSettings } from "../../state/settings";
 import page from "../Page.module.css";
@@ -64,7 +64,7 @@ export function HelpView() {
           {SHORTCUTS.map((shortcut) => (
             <li key={shortcut.id}>
               <span>{t(shortcut.labelKey)}</span>
-              <Kbd>{chords[shortcut.id]}</Kbd>
+              <Kbd>{chordText(chords[shortcut.id])}</Kbd>
             </li>
           ))}
         </ul>

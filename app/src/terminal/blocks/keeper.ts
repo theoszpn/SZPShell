@@ -113,8 +113,13 @@ export class BlockKeeper {
     this.track(() => this.tracker.cancelSubmit());
   }
 
-  typed(data: string): void {
-    this.track(() => this.tracker.typed(data, Date.now(), () => this.promptText()));
+  typed(data: string, at = Date.now()): void {
+    this.track(() => this.tracker.typed(data, at, () => this.promptText()));
+  }
+
+  /** Ctrl+C pressed at `at`, said again for a command whose start has been read since. */
+  interrupted(at: number): void {
+    if (this.tracker.state !== "prompt") this.typed("\x03", at);
   }
 
   altScreen(on: boolean): void {
@@ -248,9 +253,27 @@ export class BlockKeeper {
     const count = block.endLine! - block.outputLine;
     const plain = this.textOf(block.outputLine, block.endLine!);
     const summary = t("blocks.folded", { count }).slice(0, this.term.cols - 1);
-    const removed = await this.rewrite(block.outputLine, block.endLine!, `\x1b[2m${summary}\x1b[0m`, serialize);
+    const removed = await this.rewrite(block.outputLine, block.endLine!, `\x1b[90m${summary}\x1b[0m`, serialize);
     this.folds.set(id, { removed, plain, count });
     this.paint();
+    this.hooks.changed();
+  }
+
+  /**
+   * After the shell's clear key, the prompt that was waiting has gone up into the scrollback and a new one
+   * stands at the top of the screen. The old, empty one would read as an extra prompt: it is taken out.
+   */
+  async dropStalePrompt(serialize: SerializeLines): Promise<void> {
+    const from = this.blocks().at(-1)?.endLine;
+    const buffer = this.term.buffer.normal;
+    const to = buffer.baseY;
+    if (from == null || from >= to) return;
+    const read = (line: number) => buffer.getLine(line)?.translateToString(true).trimEnd() ?? "";
+    const current = new Set<string>([""]);
+    for (let line = to; line <= this.cursorLine(); line++) current.add(read(line));
+    // Anything that is not a copy of the waiting prompt stays.
+    for (let line = from; line < to; line++) if (!current.has(read(line))) return;
+    await this.rewrite(from, to, null, serialize);
     this.hooks.changed();
   }
 
@@ -265,7 +288,7 @@ export class BlockKeeper {
   }
 
   /** Replaces lines and puts every marker back: erasing the buffer disposed them all. */
-  private async rewrite(from: number, to: number, replacement: string, serialize: SerializeLines): Promise<string> {
+  private async rewrite(from: number, to: number, replacement: string | null, serialize: SerializeLines): Promise<string> {
     const lines = this.blocks().map((b) => ({ id: b.id, line: b.line, output: b.outputLine, end: b.endLine }));
     for (const held of this.held.values()) for (const each of held.decorations) each.dispose();
     const done = await replaceLines(this.term, serialize, from, to, replacement);

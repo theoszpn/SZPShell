@@ -173,6 +173,7 @@
   color: var(--ink-danger);
 }
 
+.state-starting,
 .state-ended {
   color: var(--color-text-secondary);
 }
@@ -425,7 +426,13 @@
 }
 
 .strip .mini {
-  width: var(--mini-card);
+  flex: 1 1 0;
+  min-width: var(--mini-min);
+  max-width: var(--mini-card);
+}
+
+.strip .miniHead {
+  flex-wrap: wrap;
 }
 
 .panel {

@@ -183,6 +183,11 @@ function InputBox({ info, terminal, active }: { info: TerminalInfo; terminal: Te
       active: () => !box.refused,
       focus: () => field.current?.focus(),
       submit: () => void submit(),
+      newline: () => {
+        if (singleLine) return;
+        field.current?.focus();
+        insert("\n");
+      },
       insert: (text) => insert(text),
       replace: (text) => {
         replace(text);

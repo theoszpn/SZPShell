@@ -133,7 +133,7 @@ export class Kit {
     this.screen.say([
       "",
       paint.yellow(`  ${tool} command needs your permission`),
-      ...String(input["command"] ?? input["file_path"]).split("\n").map((l) => `    ${l}`),
+      ...String(input["command"] ?? input["file_path"] ?? JSON.stringify(input)).split("\n").map((l) => `    ${l}`),
       "",
       `  ${paint.bold("1.")} Yes`,
       `  ${paint.bold("3.")} No, and tell Claude what to do differently ${paint.dim("(esc)")}`,

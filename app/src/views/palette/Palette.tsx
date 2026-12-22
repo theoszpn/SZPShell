@@ -106,7 +106,6 @@ function Open() {
           <Search aria-hidden />
           <input
             data-autofocus
-            autoFocus
             value={query}
             data-testid="palette-input"
             role="combobox"

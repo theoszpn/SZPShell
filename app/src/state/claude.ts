@@ -12,6 +12,8 @@ export interface NewRequest {
   prompt?: string;
   /** Opened from a workspace: the session gets a pane there as well. */
   pane?: boolean;
+  /** A past session to resume or copy: its folder is fixed and it starts only on the form's button. */
+  resume?: { id: string; fork: boolean; title: string };
 }
 
 export type ClaudeDialog =

@@ -22,5 +22,6 @@
   "rail.claudeAsking.one": "Claude Code, {{count}} vous attend",
   "confirm.quit.again": "Arrêter les sessions de nuit ?",
   "confirm.quit.againBody": "Fermer maintenant arrête leur travail. Ces sessions s’arrêteraient :",
-  "confirm.quit.againStop": "Oui, arrêter la nuit"
+  "confirm.quit.againStop": "Oui, arrêter la nuit",
+  "help.claude.starting": "Lancée, mais Claude Code n’a encore rien dit : son terminal peut demander une confiance ou une connexion."
 }

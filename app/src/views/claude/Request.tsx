@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/Field";
 import { t } from "../../i18n";
+import { prettyDetail } from "../../lib/detail";
 import { platform } from "../../platform";
 import { showTerminal } from "./actions";
 import { clockTime } from "./model/words";
@@ -27,7 +28,7 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
   const [message, setMessage] = useState("");
 
   const answer = (behavior: "allow" | "deny") => {
-    if (sent) return;
+    if (sent || !request.answerable) return;
     setSent(behavior);
     // The card stays until the session itself says the request is over.
     void platform.claude
@@ -48,7 +49,7 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
       </p>
       {request.detail && request.kind !== "question" && (
         <pre className={styles.detail} tabIndex={0} data-testid="request-detail" aria-label={t("claude.request.detail")}>
-          {request.detail}
+          {prettyDetail(request.toolName, request.detail)}
         </pre>
       )}
       {request.questions?.map((question) => (
@@ -79,7 +80,7 @@ function Request({ session, request }: { session: ClaudeSession; request: Pendin
           </Button>
         )}
       </div>
-      {refusing && sent === null && (
+      {refusing && request.answerable && sent === null && (
         <div className={styles.refusal}>
           <TextField
             value={message}

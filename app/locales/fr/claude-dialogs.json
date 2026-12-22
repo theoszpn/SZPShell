@@ -81,5 +81,10 @@
   "claude.past.days.one": "supprimée dans {{count}} jour",
   "claude.past.daysUnknown": "date de suppression inconnue",
   "claude.past.cleanup": "Claude Code supprime les conversations après {{count}} jours. Pour les garder plus longtemps, réglez cleanupPeriodDays dans ses réglages ; SZPShell ne le change pas.",
-  "claude.past.cleanupUnknown": "Claude Code supprime les anciennes conversations (cleanupPeriodDays dans ses réglages). SZPShell ne le change pas."
+  "claude.past.cleanupUnknown": "Claude Code supprime les anciennes conversations (cleanupPeriodDays dans ses réglages). SZPShell ne le change pas.",
+  "claude.composer.busy": "La session n’attend pas de prompt pour le moment.",
+  "claude.past.resumeTitle": "Reprendre une session",
+  "claude.past.forkTitle": "Copier en nouvelle session",
+  "claude.new.resumeOf": "Session reprise :",
+  "claude.new.copyOf": "Session copiée :"
 }

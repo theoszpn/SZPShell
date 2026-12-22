@@ -22,5 +22,19 @@
   "shortcut.previous-block": "Commande précédente",
   "shortcut.next-block": "Commande suivante",
   "shortcut.block-actions": "Actions de la commande",
-  "shortcut.palette": "Palette de commandes"
+  "shortcut.palette": "Palette de commandes",
+  "key.Ctrl": "Ctrl",
+  "key.Shift": "Maj",
+  "key.Enter": "Entrée",
+  "key.Space": "Espace",
+  "key.Tab": "Tab",
+  "key.Insert": "Inser",
+  "key.Home": "Origine",
+  "key.End": "Fin",
+  "key.PageUp": "Page préc.",
+  "key.PageDown": "Page suiv.",
+  "key.ArrowUp": "Flèche haut",
+  "key.ArrowDown": "Flèche bas",
+  "key.ArrowLeft": "Flèche gauche",
+  "key.ArrowRight": "Flèche droite"
 }

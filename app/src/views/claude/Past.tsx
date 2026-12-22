@@ -11,9 +11,8 @@ import { t } from "../../i18n";
 import { when } from "../../lib/format";
 import { baseName, middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
-import { useSettings } from "../../state/settings";
+import { useClaude } from "../../state/claude";
 import { useUi } from "../../state/ui";
-import { startSession } from "./actions";
 import styles from "./dialogs.module.css";
 
 const LIMIT = 60;
@@ -25,7 +24,6 @@ export function Past({ onClose }: { onClose: () => void }) {
   const [found, setFound] = useState<Found | "failed" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [messages, setMessages] = useState<Messages | "loading">("loading");
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -54,17 +52,14 @@ export function Past({ onClose }: { onClose: () => void }) {
     return () => void (current = false);
   }, [session?.id]); // eslint-disable-line
 
+  // Never starts by itself: the New session form shows the exact command, in Manual mode.
   const resume = async (fork: boolean) => {
-    if (!session?.folder || busy) return;
+    if (!session?.folder) return;
     if (!fork && session.openElsewhere) {
       const yes = await useUi.getState().ask({ title: t("claude.past.openTitle"), body: t("claude.past.openBody"), action: t("claude.past.resume") });
       if (!yes) return;
     }
-    setBusy(true);
-    const choice = useSettings.getState().settings.claudeDefaults[session.folder];
-    const started = await startSession({ folder: session.folder, model: null, effort: null, mode: choice?.mode ?? "default", name: null, prompt: null, resumeId: session.id, fork }, false);
-    if (started) onClose();
-    else setBusy(false);
+    useClaude.getState().openDialog({ type: "new", night: false, folder: session.folder, resume: { id: session.id, fork, title: title(session) } });
   };
 
   const title = (s: PastSession) => s.name ?? s.firstPrompt ?? s.id;
@@ -109,10 +104,10 @@ export function Past({ onClose }: { onClose: () => void }) {
                 </p>
               )}
               <div className={styles.row}>
-                <Button variant="primary" data-testid="resume-session" disabled={!session.folder || busy} onClick={() => void resume(false)}>
+                <Button variant="primary" data-testid="resume-session" disabled={!session.folder} onClick={() => void resume(false)}>
                   {t("claude.past.resume")}
                 </Button>
-                <Button data-testid="fork-session" disabled={!session.folder || busy} onClick={() => void resume(true)}>
+                <Button data-testid="fork-session" disabled={!session.folder} onClick={() => void resume(true)}>
                   {t("claude.past.fork")}
                 </Button>
               </div>

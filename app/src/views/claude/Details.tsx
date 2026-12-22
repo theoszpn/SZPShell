@@ -6,6 +6,7 @@ import { Button, IconButton } from "../../components/Button";
 import { cx } from "../../components/cx";
 import { Skeleton } from "../../components/Feedback";
 import { t } from "../../i18n";
+import { grouped } from "../../lib/format";
 import { middlePath } from "../../lib/paths";
 import { useNow } from "../../lib/useNow";
 import { platform } from "../../platform";
@@ -23,7 +24,7 @@ export function Old({ value, at, now, live, compact }: { value: ReactNode; at: n
   return (
     <span className={cx(old && styles.old)} title={old && age ? age : undefined}>
       {value}
-      {old && age && !compact && <span className={styles.age}>{age}</span>}
+      {old && age && <span className={compact ? styles.hidden : styles.age}> {age}</span>}
     </span>
   );
 }
@@ -207,7 +208,7 @@ function Subagents({ session, now }: { session: ClaudeSession; now: number }) {
                         <dt>{t("claude.model")}</dt>
                         <dd>{agent.model ?? t("claude.unavailable")}</dd>
                         <dt>{t("claude.tokens")}</dt>
-                        <dd>{agent.tokens?.toLocaleString() ?? t("claude.unavailable")}</dd>
+                        <dd>{agent.tokens === null ? t("claude.unavailable") : grouped(agent.tokens)}</dd>
                         <dt>{t("claude.agents.started")}</dt>
                         <dd>{clockTime(agent.startedAt)}</dd>
                         <dt>{t("claude.agents.lastAction")}</dt>
@@ -221,7 +222,7 @@ function Subagents({ session, now }: { session: ClaudeSession; now: number }) {
             })}
           </ul>
           <p className={styles.quiet}>
-            {t("claude.tokens")}: {tokens === null ? t("claude.unavailable") : tokens.toLocaleString()}
+            {t("claude.tokens")}: {tokens === null ? t("claude.unavailable") : grouped(tokens)}
           </p>
         </>
       )}

@@ -50,7 +50,15 @@ function Card({ session }: { session: ClaudeSession }) {
         </p>
       )}
       <Requests session={session} />
-      {session.source === "limited" ? (
+      {session.state.value === "starting" ? (
+        session.terminalId && (
+          <div className={styles.answers}>
+            <Button size="s" icon={<SquareTerminal />} data-testid="open-terminal" onClick={() => showTerminal(session.id)}>
+              {t("claude.request.openTerminal")}
+            </Button>
+          </div>
+        )
+      ) : session.source === "limited" ? (
         <p className={styles.limited}>{t("claude.limited")}</p>
       ) : (
         <>
@@ -104,7 +112,7 @@ function Card({ session }: { session: ClaudeSession }) {
         </>
       )}
       <footer className={styles.cardFoot}>
-        {session.terminalId && (
+        {session.terminalId && session.state.value !== "starting" && (
           <Button size="s" variant="ghost" icon={<SquareTerminal />} data-testid="card-terminal" onClick={() => showTerminal(session.id)}>
             {t("claude.action.terminal")}
           </Button>

@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import { platform } from "../../platform";
 import { useClaude } from "../../state/claude";
 import { useUi } from "../../state/ui";
+import { sendBlock } from "./model/send";
 import { sessionName } from "./model/words";
 import styles from "./dialogs.module.css";
 
@@ -16,10 +17,10 @@ export function Composer({ sessionId, onClose }: { sessionId: string; onClose: (
   const draft = useClaude((s) => s.drafts[sessionId] ?? "");
   const setDraft = (text: string) => useClaude.getState().setDraft(sessionId, text);
   const [sending, setSending] = useState(false);
+  const [refused, setRefused] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   if (!session) return null;
-  const running = session.terminalId !== null && session.state.value !== "ended";
-  const blocked = !running ? "claude.composer.ended" : session.state.value === "needs-you" ? "claude.composer.asking" : null;
+  const blocked = sendBlock(session);
 
   const insert = (text: string) => {
     const element = field.current!;
@@ -52,9 +53,11 @@ export function Composer({ sessionId, onClose }: { sessionId: string; onClose: (
     const text = draft.trim();
     if (!text || blocked || sending) return;
     setSending(true);
+    setRefused(false);
     const sent = await platform.claude.sendPrompt(sessionId, text).catch(() => false);
     setSending(false);
-    if (!sent) return useUi.getState().fail(t("claude.composer.refused"));
+    // Said quietly beside the button; the draft stays.
+    if (!sent) return setRefused(true);
     setDraft("");
     onClose();
   };
@@ -66,7 +69,9 @@ export function Composer({ sessionId, onClose }: { sessionId: string; onClose: (
       testId="composer"
       footer={
         <>
-          <span className={styles.hint}>{t(blocked ?? "claude.composer.hint")}</span>
+          <span className={styles.hint} role="status">
+            {t(blocked ?? (refused ? "claude.composer.refused" : "claude.composer.hint"))}
+          </span>
           <Button variant="primary" data-testid="composer-send" loading={sending} disabled={!draft.trim() || blocked !== null} onClick={() => void send()}>
             {t("claude.composer.send")}
           </Button>

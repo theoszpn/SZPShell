@@ -68,6 +68,7 @@ function environment(folder: string, userData: string, home: string, extra: Reco
     ...env,
     SZPSHELL_USER_DATA: userData,
     SZPSHELL_TEST: "1",
+    SZPSHELL_HOME: home,
     USERPROFILE: home,
     HOME: home,
     APPDATA: roaming,
@@ -96,7 +97,10 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
   const startFolder = path.join(home, "projet été");
   mkdirSync(startFolder, { recursive: true });
   await page.waitForFunction(() => "szpshell" in window);
-  await page.evaluate((folder) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: folder }), startFolder);
+  await page.evaluate((folder) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: folder, language: "en" }), startFolder);
+  // The window read the settings before they were saved: read them again.
+  await page.reload();
+  await page.getByTestId("start-screen").waitFor();
   return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, page) };
 }
 
@@ -104,6 +108,13 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
 async function closeApp(app: ElectronApplication, page: Page): Promise<void> {
   const process_ = app.process();
   if (process_.exitCode !== null) return;
+  // End this app's own terminals first, so that no "commands are still running" question stays.
+  await page
+    .evaluate(async () => {
+      const w = window as unknown as { __szpTest?: { terminalIds(): string[] }; szpshell: { terminals: { close(id: string, force: boolean): Promise<boolean> } } };
+      for (const id of w.__szpTest?.terminalIds() ?? []) await w.szpshell.terminals.close(id, true);
+    })
+    .catch(() => undefined);
   const closed = app.waitForEvent("close", { timeout: 15_000 }).then(
     () => true,
     () => false,

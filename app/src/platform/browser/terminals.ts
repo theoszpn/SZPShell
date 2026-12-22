@@ -1,0 +1,162 @@
+import type { CreateTerminalOptions, TerminalsApi } from "@szpshell/core/api";
+import type { ShellProfile, TerminalInfo } from "@szpshell/core/types";
+import { HOME } from "./disk";
+import { FakeShell } from "./fakeShell";
+
+const PROFILES: ShellProfile[] = [
+  { id: "powershell", kind: "powershell", label: "Windows PowerShell" },
+  { id: "cmd", kind: "cmd", label: "cmd" },
+  { id: "gitbash", kind: "gitbash", label: "Git Bash" },
+  { id: "wsl:Ubuntu", kind: "wsl", label: "Ubuntu (WSL)", distro: "Ubuntu" },
+];
+
+/** Enough to redraw a terminal that is attached again. */
+const SCREEN_LIMIT = 400_000;
+
+interface Entry {
+  info: TerminalInfo;
+  shell: FakeShell;
+  screen: string;
+  nonce: string;
+  attached: boolean;
+}
+
+function listeners<A extends unknown[]>() {
+  const all = new Set<(...args: A) => void>();
+  return {
+    add(listener: (...args: A) => void) {
+      all.add(listener);
+      return () => void all.delete(listener);
+    },
+    emit(...args: A) {
+      for (const listener of all) listener(...args);
+    },
+  };
+}
+
+export function createTerminals(): TerminalsApi {
+  const entries = new Map<string, Entry>();
+  const data = listeners<[string, string]>();
+  const info = listeners<[TerminalInfo]>();
+  const closed = listeners<[string]>();
+  let next = 1;
+
+  const publish = (entry: Entry) => info.emit({ ...entry.info });
+
+  function create(options: CreateTerminalOptions): TerminalInfo {
+    const profile = PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!;
+    const id = `t${next++}`;
+    const nonce = Math.random().toString(36).slice(2, 10);
+    const entry: Entry = {
+      nonce,
+      screen: "",
+      attached: false,
+      info: {
+        id,
+        kind: profile.kind,
+        profileId: profile.id,
+        title: options.title ?? profile.label,
+        cwd: options.cwd ?? HOME,
+        shellCwd: null,
+        gitBranch: null,
+        mode: options.mode ?? "improved",
+        state: "starting",
+        integration: profile.kind === "cmd" ? "basic" : "full",
+        exactInput: true,
+        bracketedPaste: profile.kind !== "cmd",
+        cols: options.cols,
+        rows: options.rows,
+        startedAt: Date.now(),
+        runningSince: null,
+        lastCommand: null,
+        exitCode: null,
+        claudeSessionId: null,
+        paneId: options.paneId ?? null,
+        notifications: true,
+      },
+      shell: null as unknown as FakeShell,
+    };
+    entry.shell = new FakeShell(profile.kind, options.cwd ?? HOME, nonce, {
+      data(text) {
+        entry.screen += text;
+        if (entry.screen.length > SCREEN_LIMIT) entry.screen = entry.screen.slice(entry.screen.indexOf("\n", entry.screen.length - SCREEN_LIMIT) + 1);
+        if (entry.attached) data.emit(id, text);
+      },
+      change(change) {
+        Object.assign(entry.info, change);
+        publish(entry);
+      },
+      exit() {
+        entry.shell.dispose();
+      },
+    });
+    entries.set(id, entry);
+    entry.shell.start();
+    return { ...entry.info };
+  }
+
+  return {
+    profiles: async () => PROFILES,
+    create: async (options) => create(options),
+    list: async () => [...entries.values()].map((e) => ({ ...e.info })),
+    async attach(id) {
+      const entry = entries.get(id);
+      if (!entry) return null;
+      entry.attached = true;
+      return { info: { ...entry.info }, screen: entry.screen, blocks: [], nonce: entry.nonce };
+    },
+    // Answers arrive on a later turn, as they would from another process.
+    write(id, text) {
+      const entry = entries.get(id);
+      if (entry && entry.info.state !== "exited") queueMicrotask(() => entry.shell.write(text));
+    },
+    async submit(id, text) {
+      const entry = entries.get(id);
+      if (!entry) return { ok: false, reason: "unknown-terminal" };
+      if (entry.info.state === "exited") return { ok: false, reason: "exited" };
+      if (!entry.shell.atPrompt) return { ok: false, reason: "not-at-prompt" };
+      entry.shell.submit(text);
+      return { ok: true, method: entry.info.kind === "cmd" ? "typed" : entry.info.kind === "powershell" ? "pipe" : "paste" };
+    },
+    paste(id, text) {
+      entries.get(id)?.shell.insert(text);
+    },
+    resize(id, cols, rows) {
+      const entry = entries.get(id);
+      if (!entry || (entry.info.cols === cols && entry.info.rows === rows)) return;
+      Object.assign(entry.info, { cols, rows });
+    },
+    ack() {},
+    setMode(id, mode) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      entry.info.mode = mode;
+      publish(entry);
+    },
+    setNotifications(id, on) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      entry.info.notifications = on;
+      publish(entry);
+    },
+    rename(id, title) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      entry.info.title = title;
+      publish(entry);
+    },
+    async close(id, force) {
+      const entry = entries.get(id);
+      if (!entry) return true;
+      if (!force && (entry.info.state === "running" || entry.info.state === "fullscreen")) return false;
+      entry.shell.dispose();
+      entries.delete(id);
+      closed.emit(id);
+      return true;
+    },
+    serialRelease: async () => false,
+    onData: data.add,
+    onInfo: info.add,
+    onClosed: closed.add,
+  };
+}

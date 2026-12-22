@@ -1,0 +1,47 @@
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--strip-height);
+  padding: 0 var(--space-2);
+  border-bottom: var(--hairline) solid var(--color-border);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* Windows draws its own buttons over the right end of the strip. */
+.caption {
+  padding-right: max(var(--caption-buttons), calc(100vw - env(titlebar-area-x, var(--zero)) - env(titlebar-area-width, 100vw)));
+}
+
+.strip button {
+  -webkit-app-region: no-drag;
+}
+
+.add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-s);
+  padding: 0 var(--space-0);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.arrow:hover {
+  background: var(--color-fill-hover);
+  color: var(--color-text);
+}
+
+.arrow svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}

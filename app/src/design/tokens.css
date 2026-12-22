@@ -1,0 +1,273 @@
+/* SZPShell design tokens: SZPMath's system (through SZPFlow), plus the terminal surfaces and palettes.
+   The only file where raw colours, sizes and durations may appear (lint-tokens enforces it).
+   Themes: [data-theme="light" | "dark"] on <html>. Terminal surface: [data-term="dark" | "light"]. */
+
+:root {
+  /* ---------- Type ---------- */
+  --font-ui: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --font-title: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --text-caption: 12px;
+  --text-ui: 13px;
+  --text-body: 15px;
+  --text-heading: 17px;
+  --text-title: 24px;
+  --text-display: 34px;
+
+  --weight-regular: 400;
+  /* Arial has two weights: medium resolves to regular, semibold to bold. */
+  --weight-medium: 500;
+  --weight-semibold: 700;
+
+  --line-tight: 1.2;
+  --line-ui: 1.35;
+  --line-body: 1.6;
+
+  /* ---------- Space (4 px grid) ---------- */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ---------- Shape ---------- */
+  --radius-s: 6px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+  --hairline: 1px;
+  --stroke-icon: 1.5px;
+
+  /* ---------- Control sizes ---------- */
+  --control-s: 26px;
+  --control-m: 30px;
+  --control-l: 36px;
+  --icon-s: 14px;
+  --icon-m: 16px;
+  --icon-l: 20px;
+  /* ---------- Layout ---------- */
+  --strip-height: 36px;
+  --rail-width: 44px;
+  --pane-header: 28px;
+  --panel-width: 300px;
+  /* Room kept at the right of the strip for the Windows caption buttons (desktop only). */
+  --caption-buttons: 140px;
+  --pane-gap: 4px;
+  /* The slot under a terminal in improved mode: one line of the input box, or the running line. */
+  --input-slot: 40px;
+  --input-line: 18px;
+  --input-max-height: 162px;
+  --history-height: 220px;
+  /* The column left of a terminal's text, where block marks sit. */
+  --term-gutter: 18px;
+  --block-mark: 8px;
+  --block-row: 24px;
+  --ghost-opacity: 0.7;
+  --output-width: 640px;
+  --tab-max: 176px;
+  --menu-width: 260px;
+  --menu-max-height: 360px;
+  --find-width: 280px;
+  --column-max: 800px;
+  --sheet-width: 400px;
+  --dialog-width: 420px;
+  --popover-min: 200px;
+  --splitter: 9px;
+  --setting-control: 200px;
+  --zero: 0px;
+
+  /* ---------- Motion ---------- */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-none: 1ms;
+  --dur-spin: 700ms;
+  --dur-shimmer: 1400ms;
+  --dur-travel: 1200ms;
+
+  /* ---------- Layers ---------- */
+  --z-content: 1;
+  --z-inspector: 20;
+  --z-sheet: 30;
+  --z-popover: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  /* ---------- Neutrals and semantics (light) ---------- */
+  --color-window: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-sidebar: #ebebef;
+  --color-fill: rgb(0 0 0 / 5%);
+  --color-fill-hover: rgb(0 0 0 / 8%);
+  --color-fill-active: rgb(0 0 0 / 12%);
+  --color-border: rgb(0 0 0 / 9%);
+  --color-border-strong: rgb(0 0 0 / 18%);
+  --color-text: #1d1d1f;
+  /* Deliberately darker than SZPMath's #66666c and #7c7c82: its tertiary text stays under 4.5:1 on the
+     sidebar and on tinted rows. Both move together so that they stay apart (tests/contrast.test.ts). */
+  --color-text-secondary: #55555b;
+  --color-text-tertiary: #68686e;
+  --color-scrim: rgb(0 0 0 / 28%);
+
+  --color-brand: #2563eb;
+  --color-brand-ink: #1d4fc4;
+  --color-on-brand: #ffffff;
+  --color-success: #15803d;
+  --color-warning: #a16207;
+  --color-danger: #d92d20;
+
+  /* SZPShell's mark is black in both themes; the thin edge keeps it visible on a dark surface. */
+  --logo-from: #2a2a2d;
+  --logo-to: #050506;
+  --logo-cursor: #e5e5e7;
+  --logo-ink: #ffffff;
+  --logo-edge: rgb(255 255 255 / 22%);
+
+  --mix-ink: black;
+  --mix-solid: #1d1d1f;
+  --ink-amount: 22%;
+  --tint-amount: 11%;
+  --tint-strong-amount: 20%;
+  --on-accent: #ffffff;
+
+  --shadow-control: 0 1px 1px rgb(0 0 0 / 6%);
+  --shadow-popover: 0 0 0 1px rgb(0 0 0 / 6%), 0 8px 28px rgb(0 0 0 / 14%);
+  --shadow-float: 0 0 0 1px rgb(0 0 0 / 7%), 0 18px 48px rgb(0 0 0 / 20%);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-window: #1c1c1e;
+  --color-surface: #2a2a2d;
+  --color-surface-raised: #343438;
+  --color-sidebar: #232326;
+  --color-fill: rgb(255 255 255 / 7%);
+  --color-fill-hover: rgb(255 255 255 / 11%);
+  --color-fill-active: rgb(255 255 255 / 16%);
+  --color-border: rgb(255 255 255 / 10%);
+  --color-border-strong: rgb(255 255 255 / 20%);
+  --color-text: #f5f5f7;
+  /* Lighter than SZPMath's #a8a8ae and #86868c, for the same reason as in the light theme. */
+  --color-text-secondary: #c0c0c6;
+  --color-text-tertiary: #a3a3a9;
+  --color-scrim: rgb(0 0 0 / 50%);
+
+  --color-brand: #6ea8fe;
+  --color-brand-ink: #93bdff;
+  --color-on-brand: #10141c;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #ff6b5e;
+
+  --mix-ink: white;
+  --mix-solid: #1c1c1e;
+  --ink-amount: 36%;
+  --tint-amount: 15%;
+  --tint-strong-amount: 23%;
+  --on-accent: #16161a;
+
+  --shadow-control: 0 1px 1px rgb(0 0 0 / 30%);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 8%), 0 8px 28px rgb(0 0 0 / 45%);
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 9%), 0 18px 48px rgb(0 0 0 / 55%);
+
+  color-scheme: dark;
+}
+
+/* ---------- Accent: the brand outside a module, the module hue inside one ---------- */
+:root,
+[data-accent="brand"] {
+  --accent: var(--color-brand);
+}
+
+/* Derived from --accent wherever it is set, so every scope gets a matching tint and ink. */
+:root,
+[data-theme],
+[data-accent] {
+  --accent-tint: color-mix(in srgb, var(--accent) var(--tint-amount), transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--accent) var(--tint-strong-amount), transparent);
+  --accent-ink: color-mix(in srgb, var(--accent), var(--mix-ink) var(--ink-amount));
+  /* Solid fills (main buttons, module tiles): the hue, slightly muted so it is never flashy. */
+  --accent-solid: color-mix(in srgb, var(--accent) 84%, var(--mix-solid));
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+:root,
+[data-theme] {
+  --tint-success: color-mix(in srgb, var(--color-success) var(--tint-amount), transparent);
+  --tint-warning: color-mix(in srgb, var(--color-warning) var(--tint-amount), transparent);
+  --tint-danger: color-mix(in srgb, var(--color-danger) var(--tint-amount), transparent);
+  --ink-success: color-mix(in srgb, var(--color-success), var(--mix-ink) var(--ink-amount));
+  --ink-warning: color-mix(in srgb, var(--color-warning), var(--mix-ink) var(--ink-amount));
+  --ink-danger: color-mix(in srgb, var(--color-danger), var(--mix-ink) var(--ink-amount));
+}
+
+/* ---------- Terminal surfaces. Near-black in both themes by default (SPEC 11); the light one is used when
+   "terminals follow the theme" is on and the theme is light. Every ANSI colour that serves as text keeps
+   4.5:1 on its surface (tests/contrast.test.ts). On the dark surface, colour 0 is a background tone. ---------- */
+:root,
+[data-term="dark"] {
+  --term-bg: #0c0c0d;
+  --term-fg: #e4e4e7;
+  --term-muted: #a3a3a9;
+  --term-field: #19191c;
+  --term-field-border: rgb(255 255 255 / 14%);
+  --term-cursor: #e5e5e7;
+  --term-selection: rgb(110 168 254 / 32%);
+  --term-match: #5c4a12;
+  --term-match-current: #8a5a12;
+  --ansi-0: #4a4a52;
+  --ansi-1: #ff6b5e;
+  --ansi-2: #4ade80;
+  --ansi-3: #fbbf24;
+  --ansi-4: #6ea8fe;
+  --ansi-5: #c4a7ff;
+  --ansi-6: #2dd4bf;
+  --ansi-7: #d4d4d8;
+  --ansi-8: #85858d;
+  --ansi-9: #ff8a80;
+  --ansi-10: #86efac;
+  --ansi-11: #fcd34d;
+  --ansi-12: #93bdff;
+  --ansi-13: #d8c4ff;
+  --ansi-14: #5eead4;
+  --ansi-15: #ffffff;
+}
+
+[data-term="light"] {
+  --term-bg: #ffffff;
+  --term-fg: #1d1d1f;
+  --term-muted: #55555b;
+  --term-field: #f5f5f7;
+  --term-field-border: rgb(0 0 0 / 16%);
+  --term-cursor: #1d1d1f;
+  --term-selection: rgb(37 99 235 / 22%);
+  --term-match: #fde68a;
+  --term-match-current: #fbbf24;
+  --ansi-0: #1d1d1f;
+  --ansi-1: #c42b1c;
+  --ansi-2: #116932;
+  --ansi-3: #855400;
+  --ansi-4: #1d4ed8;
+  --ansi-5: #7c3aed;
+  --ansi-6: #0f6a61;
+  --ansi-7: #55555b;
+  --ansi-8: #68686e;
+  --ansi-9: #b42318;
+  --ansi-10: #0f7a37;
+  --ansi-11: #7c5200;
+  --ansi-12: #2159d6;
+  --ansi-13: #8b2fc9;
+  --ansi-14: #0b7285;
+  --ansi-15: #3a3a3f;
+}

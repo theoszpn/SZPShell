@@ -1,0 +1,45 @@
+.path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.part {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.lastPart {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.separator {
+  padding: 0 var(--space-0);
+  color: var(--term-muted);
+}
+
+.crumb {
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-0) var(--space-1);
+  border: 0;
+  border-radius: var(--space-1);
+  background: transparent;
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb:hover {
+  background: var(--color-fill-hover);
+  color: var(--term-fg);
+}
+
+.last {
+  color: var(--term-fg);
+}

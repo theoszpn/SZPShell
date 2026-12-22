@@ -1,0 +1,21 @@
+{
+  "help.title": "Help",
+  "help.tour": "Short tour",
+  "help.tour.open": "The + button opens a terminal. The arrow beside it offers the other shells and your saved workspaces.",
+  "help.tour.box": "In improved mode, type your command in the field under the terminal. Shift+Enter adds a line, Enter runs.",
+  "help.tour.split": "Hover over a terminal header to split it, or drag it to the side of another.",
+  "help.tour.path": "Every part of the path is clickable: it takes you to that folder.",
+  "help.states": "States of a terminal",
+  "help.state.prompt": "The terminal is waiting for a command.",
+  "help.state.running": "A command or program is working. Keys go straight to it.",
+  "help.state.fullscreen": "A program uses the whole terminal.",
+  "help.state.exited": "The program has ended.",
+  "help.state.starting": "The terminal is starting.",
+  "help.shortcuts": "Shortcuts",
+  "help.shortcuts.note": "Change them in Settings. Ctrl+C copies selected text, otherwise interrupts the program. Ctrl+V pastes, except in a Claude Code session where the program uses it.",
+  "help.stored": "What is stored",
+  "help.stored.body": "On this computer only: settings, workspaces and command history. Terminal output is never saved.",
+  "help.limits": "Limits",
+  "help.limits.plain": "Plain mode is a classic terminal, without the input field.",
+  "help.limits.cmd": "In Command Prompt, exit codes are not known."
+}

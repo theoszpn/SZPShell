@@ -1,0 +1,14 @@
+.saved {
+  display: flex;
+  align-items: center;
+}
+
+.saved > button {
+  flex: 1;
+  min-width: 0;
+}
+
+.remove {
+  flex: none;
+  width: var(--control-l);
+}

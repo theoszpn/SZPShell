@@ -1,0 +1,84 @@
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tab {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: var(--tab-max);
+  height: var(--control-s);
+  border-radius: var(--radius-m);
+  color: var(--color-text-secondary);
+}
+
+.tab:hover {
+  background: var(--color-fill);
+}
+
+.active {
+  background: var(--color-fill-active);
+  color: var(--color-text);
+}
+
+.active:hover {
+  background: var(--color-fill-active);
+}
+
+.label {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.options {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  opacity: 0;
+}
+
+.options svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.tab:hover .options,
+.active .options,
+.options:focus-visible {
+  opacity: 1;
+}
+
+.name {
+  width: var(--tab-max);
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  -webkit-app-region: no-drag;
+}
+
+.saved {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}

@@ -1,0 +1,252 @@
+// A small pretend shell for work in a normal browser and for tests. It emits the same marks as the real
+// integration scripts (docs/PROOFS.md (b)) and understands a handful of harmless commands.
+import type { TerminalKind, TerminalState } from "@szpshell/core/types";
+import { HOME, branchOf, list, resolve } from "./disk";
+import { colourChart, RECORDINGS } from "./recordings";
+
+export interface ShellChange {
+  state?: TerminalState;
+  cwd?: string;
+  shellCwd?: string | null;
+  gitBranch?: string | null;
+  runningSince?: number | null;
+  lastCommand?: string;
+  exitCode?: number | null;
+}
+
+export interface ShellHost {
+  data(text: string): void;
+  change(change: ShellChange): void;
+  exit(): void;
+}
+
+const ALT_ON = "\x1b[?1049h";
+const ALT_OFF = "\x1b[?1049l";
+
+export class FakeShell {
+  private line = "";
+  private state: TerminalState = "starting";
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Receives keys while a command runs (a question, a full-screen program). */
+  private program: ((key: string) => void) | null = null;
+  private cwd: string;
+
+  constructor(
+    private readonly kind: TerminalKind,
+    cwd: string,
+    private readonly nonce: string,
+    private readonly host: ShellHost,
+  ) {
+    this.cwd = resolve(HOME, cwd) ?? HOME;
+  }
+
+  get atPrompt(): boolean {
+    return this.state === "prompt";
+  }
+
+  start(): void {
+    this.host.data("\x1b[?2004h");
+    if (this.kind !== "cmd") this.mark7717("F", "box");
+    this.prompt();
+  }
+
+  dispose(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.program = null;
+  }
+
+  /** Text handed over by the input box: shown after the prompt, then run. */
+  submit(text: string): void {
+    this.host.data(`${text.replace(/\n/g, "\r\n")}\r\n`);
+    this.line = "";
+    this.run(text);
+  }
+
+  /** Text placed on the line without running it. */
+  insert(text: string): void {
+    for (const key of text.replace(/\n/g, " ")) this.type(key);
+  }
+
+  /** Keys typed directly. */
+  write(data: string): void {
+    const keys = data.replace(/\x1b\[20[01]~/g, "").replace(/\x1b(\[[0-9;?]*[A-Za-z~]|O[A-Za-z])/g, "");
+    for (const key of keys) {
+      if (this.state === "prompt") this.type(key);
+      else if (key === "\x03") this.stop();
+      else this.program?.(key);
+    }
+  }
+
+  private type(key: string): void {
+    if (key === "\r") {
+      const text = this.line;
+      this.line = "";
+      this.host.data("\r\n");
+      this.run(text);
+    } else if (key === "\x7f" || key === "\b") {
+      if (!this.line) return;
+      this.line = this.line.slice(0, -1);
+      this.host.data("\b \b");
+    } else if (key === "\x03") {
+      this.line = "";
+      this.host.data("^C\r\n");
+      this.prompt();
+    } else if (key === "\x0c") {
+      this.host.data("\x1b[H\x1b[2J");
+      this.prompt();
+      this.host.data(this.line);
+    } else if (key >= " " || key === "\t") {
+      this.line += key;
+      this.host.data(key);
+    }
+  }
+
+  private mark(body: string): void {
+    this.host.data(`\x1b]133;${body};szp=${this.nonce}\x07`);
+  }
+
+  private mark7717(type: string, value: string): void {
+    this.host.data(`\x1b]7717;${this.nonce};${type};${value}\x07`);
+  }
+
+  private posix(): string {
+    const prefix = this.kind === "wsl" ? "/mnt" : "";
+    return this.cwd.replace(/^([A-Za-z]):\\?/, (_, drive: string) => `${prefix}/${drive.toLowerCase()}/`).replace(/\\/g, "/").replace(/(.)\/$/, "$1");
+  }
+
+  private prompt(): void {
+    this.mark7717("W", this.cwd);
+    this.mark("A");
+    const cwd = this.cwd;
+    const text =
+      this.kind === "gitbash"
+        ? `\x1b[32msam@atelier\x1b[0m \x1b[33m${this.posix()}\x1b[0m $ `
+        : this.kind === "wsl"
+          ? `\x1b[32;1msam@atelier\x1b[0m:\x1b[34;1m${this.posix()}\x1b[0m$ `
+          : this.kind === "cmd"
+            ? `${cwd}>`
+            : `PS ${cwd}> `;
+    this.host.data(text);
+    this.mark("B");
+    this.state = "prompt";
+    const shellCwd = this.kind === "gitbash" || this.kind === "wsl" ? this.posix() : null;
+    this.host.change({ state: "prompt", cwd, shellCwd, gitBranch: branchOf(cwd), runningSince: null });
+  }
+
+  private print(lines: string[]): void {
+    this.host.data(lines.map((line) => `${line}\r\n`).join(""));
+  }
+
+  private finish(code: number): void {
+    this.timer = null;
+    this.program = null;
+    if (this.kind === "cmd") this.mark("D");
+    else this.mark(`D;${code}`);
+    this.host.change({ exitCode: this.kind === "cmd" ? null : code });
+    this.prompt();
+  }
+
+  private stop(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.host.data("^C\r\n");
+    this.finish(this.kind === "gitbash" || this.kind === "wsl" ? 130 : 1);
+  }
+
+  private run(text: string): void {
+    const command = text.trim();
+    if (!command) {
+      this.prompt();
+      return;
+    }
+    if (this.kind !== "cmd") {
+      // Encoded as the bash integration does, so that several lines stay one mark.
+      this.mark7717("E", `esc:${command.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[\x00-\x1f]/g, " ")}`);
+      this.mark("C");
+    }
+    this.state = "running";
+    this.host.change({ state: "running", runningSince: Date.now(), lastCommand: command });
+
+    const [name = "", ...rest] = command.split(/\s+/);
+    const argument = command.slice(name.length).trim();
+    const recording = RECORDINGS[command.toLowerCase()];
+    if (recording) {
+      this.print(recording.lines);
+      if (!recording.forever) this.finish(recording.code);
+      return;
+    }
+    switch (name.toLowerCase()) {
+      case "echo":
+        this.print([argument.replace(/^(['"])(.*)\1$/, "$2")]);
+        return this.finish(0);
+      case "cd":
+      case "set-location": {
+        const typed = argument.replace(/^(\/d|--|-LiteralPath)\s+/i, "");
+        const target = resolve(this.cwd, typed);
+        if (!target) {
+          this.print([`\x1b[31mcd: no such folder: ${typed}\x1b[0m`]);
+          return this.finish(1);
+        }
+        this.cwd = target;
+        return this.finish(0);
+      }
+      case "pwd":
+        this.print([this.cwd]);
+        return this.finish(0);
+      case "ls":
+      case "dir":
+        this.print((list(this.cwd) ?? []).map((entry) => (entry.dir ? `\x1b[34m${entry.name}/\x1b[0m` : entry.name)));
+        return this.finish(0);
+      case "clear":
+      case "cls":
+        this.host.data("\x1b[H\x1b[2J\x1b[3J");
+        return this.finish(0);
+      case "help":
+        this.print(["Simulated shell. Commands: echo, cd, dir, ls, pwd, clear, fail, sleep N,", "big N, ask, full, colors, git status, git diff, npm test, npm run dev,", "python app.py, claude, exit, fail notfound|scripts|port|module|git|ssh."]);
+        return this.finish(0);
+      case "fail":
+        this.print(["\x1b[31mfail: this command always fails\x1b[0m"]);
+        return this.finish(1);
+      case "sleep":
+        this.timer = setTimeout(() => this.finish(0), Math.min(3600, Number(rest[0]) || 1) * 1000);
+        return;
+      case "big":
+        return this.big(Math.min(200_000, Number(rest[0]) || 1000), 1);
+      case "colors":
+        this.print(colourChart());
+        return this.finish(0);
+      case "ask":
+        this.host.data("Continue? [y/N] ");
+        this.program = (key) => {
+          this.host.data(`${key === "\r" ? "" : key}\r\n`);
+          this.finish(key.toLowerCase() === "y" ? 0 : 1);
+        };
+        return;
+      case "full":
+        this.host.data(`${ALT_ON}\x1b[H\x1b[2J\x1b[7m simulated full-screen program \x1b[0m\r\n\r\nPress q to quit.`);
+        this.state = "fullscreen";
+        this.host.change({ state: "fullscreen" });
+        this.program = (key) => {
+          if (key !== "q") return;
+          this.host.data(ALT_OFF);
+          this.finish(0);
+        };
+        return;
+      case "exit":
+        this.state = "exited";
+        this.host.change({ state: "exited", exitCode: 0, runningSince: null });
+        return this.host.exit();
+      default:
+        this.print([`\x1b[31m${name}: command not found\x1b[0m`]);
+        return this.finish(127);
+    }
+  }
+
+  /** Long output arrives in pieces, so that Ctrl+C can still interrupt it. */
+  private big(total: number, from: number): void {
+    const to = Math.min(total, from + 499);
+    this.print(Array.from({ length: to - from + 1 }, (_, i) => `line ${from + i} of ${total}`));
+    if (to === total) return this.finish(0);
+    this.timer = setTimeout(() => this.big(total, to + 1), 0);
+  }
+}

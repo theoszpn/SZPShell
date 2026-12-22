@@ -1,0 +1,6 @@
+.notice {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-12);
+  z-index: var(--z-toast);
+}

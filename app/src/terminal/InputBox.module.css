@@ -1,0 +1,202 @@
+.slot {
+  position: relative;
+  flex: none;
+  height: var(--input-slot);
+  z-index: var(--z-content);
+}
+
+/* The box is pinned to the bottom of its slot and grows upwards. */
+.anchor {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  left: var(--space-1);
+}
+
+.box {
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-m);
+  background: var(--term-field);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.box:focus-within {
+  border-color: var(--accent);
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+
+.editor {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: var(--space-1) 0;
+}
+
+/* The field and the colour layer must lay text out identically: one rule for both. */
+.field,
+.layer {
+  display: block;
+  width: 100%;
+  max-height: var(--input-max-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-ui);
+  font-variant-ligatures: none;
+  font-weight: var(--weight-regular);
+  letter-spacing: normal;
+  line-height: var(--input-line);
+  overflow-wrap: break-word;
+  tab-size: 4;
+  white-space: pre-wrap;
+  word-break: normal;
+  scrollbar-width: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--term-fg);
+  pointer-events: none;
+}
+
+.field {
+  position: relative;
+  color: transparent;
+  caret-color: var(--term-cursor);
+  resize: none;
+  overflow-y: auto;
+}
+
+.field:focus-visible {
+  box-shadow: none;
+}
+
+.field::placeholder {
+  color: var(--term-muted);
+}
+
+.field::selection {
+  background: var(--term-selection);
+  color: transparent;
+}
+
+.run {
+  color: var(--term-muted);
+}
+
+.command {
+  color: var(--ansi-12);
+}
+
+.flag {
+  color: var(--ansi-6);
+}
+
+.string {
+  color: var(--ansi-2);
+}
+
+.variable {
+  color: var(--ansi-5);
+}
+
+.path {
+  color: var(--term-fg);
+  text-decoration: underline;
+  text-decoration-color: var(--term-field-border);
+  text-underline-offset: var(--space-0);
+}
+
+.operator {
+  color: var(--ansi-3);
+}
+
+.comment,
+.ghost {
+  color: var(--term-muted);
+}
+
+.ghost {
+  opacity: var(--ghost-opacity);
+}
+
+.part {
+  border-radius: var(--space-0);
+  background: var(--accent-tint-strong);
+  color: var(--ansi-12);
+}
+
+.plain {
+  color: var(--term-fg);
+}
+
+.caution {
+  position: absolute;
+  right: var(--space-1);
+  bottom: calc(100% + var(--space-0));
+  left: var(--space-1);
+  z-index: var(--z-content);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-0) var(--space-1) var(--space-0) var(--space-2);
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-m);
+  background: var(--term-field);
+  color: var(--ansi-3);
+  font-size: var(--text-caption);
+}
+
+.caution svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.caution span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.refused {
+  padding: var(--space-1) var(--space-3) 0;
+  color: var(--ansi-3);
+  font-size: var(--text-caption);
+}
+
+.running,
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-top: var(--hairline) solid var(--color-border);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+}
+
+.elapsed {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pulse {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--ansi-4);
+}

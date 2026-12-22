@@ -1,0 +1,81 @@
+.area {
+  position: absolute;
+  inset: var(--space-0);
+}
+
+/* Half a gap around each cell: a full gap between neighbours. */
+.cell {
+  position: absolute;
+  padding: var(--space-0);
+}
+
+.vertical,
+.horizontal {
+  position: absolute;
+  z-index: var(--z-content);
+  border-radius: var(--radius-full);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.vertical {
+  width: var(--splitter);
+  margin-left: calc(var(--splitter) / -2);
+  cursor: col-resize;
+}
+
+.horizontal {
+  height: var(--splitter);
+  margin-top: calc(var(--splitter) / -2);
+  cursor: row-resize;
+}
+
+.vertical::after,
+.horizontal::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--splitter) - var(--space-0)) / 2);
+  border-radius: var(--radius-full);
+}
+
+.vertical::after {
+  top: var(--space-4);
+  bottom: var(--space-4);
+}
+
+.horizontal::after {
+  right: var(--space-4);
+  left: var(--space-4);
+}
+
+.vertical:hover::after,
+.horizontal:hover::after,
+.vertical:focus-visible::after,
+.horizontal:focus-visible::after {
+  background: var(--accent);
+}
+
+.preview {
+  position: absolute;
+  inset: var(--space-0);
+  z-index: var(--z-inspector);
+  border: var(--space-0) solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--accent-tint-strong);
+  pointer-events: none;
+}
+
+.left {
+  right: 50%;
+}
+
+.right {
+  left: 50%;
+}
+
+.top {
+  bottom: 50%;
+}
+
+.bottom {
+  top: 50%;
+}

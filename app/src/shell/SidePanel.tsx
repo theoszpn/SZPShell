@@ -1,0 +1,34 @@
+// The frame of the Commands and Folders panels: 300 px, closed again by its button, Esc or a second
+// click on the rail, unless pinned.
+import { Pin, PinOff, X } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { IconButton } from "../components/Button";
+import { t } from "../i18n";
+import { useUi } from "../state/ui";
+import styles from "./SidePanel.module.css";
+
+export function SidePanel({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
+  const pinned = useUi((s) => s.pinned);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body) before?.focus();
+    };
+  }, []);
+  return (
+    <aside ref={ref} tabIndex={-1} className={styles.panel} aria-label={title} data-testid={testId}>
+      <header className={styles.header}>
+        <h2 className={styles.title}>{title}</h2>
+        <IconButton size="s" label={t("panel.pin")} active={pinned} onClick={() => useUi.getState().setPinned(!pinned)}>
+          {pinned ? <PinOff /> : <Pin />}
+        </IconButton>
+        <IconButton size="s" label={t("panel.close")} data-testid="panel-close" onClick={() => useUi.getState().closePanel()}>
+          <X />
+        </IconButton>
+      </header>
+      <div className={styles.body}>{children}</div>
+    </aside>
+  );
+}

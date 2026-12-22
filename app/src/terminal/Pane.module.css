@@ -1,0 +1,116 @@
+.pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--term-bg);
+  color: var(--term-fg);
+}
+
+.active {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--term-bg));
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen {
+  position: absolute;
+  /* xterm stacks its own canvases: they stay below what the pane lays over the terminal. */
+  isolation: isolate;
+  inset: var(--space-1) 0 0 var(--term-gutter);
+}
+
+/* xterm paints its own background on the viewport; the padding around it takes the same surface. */
+.screen :global(.xterm .xterm-viewport) {
+  background-color: var(--term-bg);
+}
+
+.waiting {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--term-muted);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.offer,
+.ended,
+.quiet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-l);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--color-border);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.ended,
+.quiet {
+  border-top: var(--hairline) solid var(--color-border);
+  border-bottom: 0;
+}
+
+.offer code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+}
+
+.wrap {
+  flex: 1;
+  white-space: normal;
+}
+
+.grow {
+  flex: 1;
+}
+
+.find {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-4);
+  z-index: var(--z-inspector);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% - var(--space-6));
+  padding: var(--space-1);
+  border-radius: var(--radius-l);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+}
+
+.find > span:first-child {
+  width: var(--find-width);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.findNone {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}

@@ -1,0 +1,45 @@
+.sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  width: var(--sheet-width);
+  max-width: 100%;
+  border-left: var(--hairline) solid var(--color-border);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-float);
+  animation: slide var(--dur-slow) var(--ease-out);
+}
+
+.wide {
+  width: var(--output-width);
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(var(--space-10));
+    opacity: 0;
+  }
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
+  border-bottom: var(--hairline) solid var(--color-border);
+}
+
+.sheetTitle {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.sheetBody {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4) var(--space-5);
+}

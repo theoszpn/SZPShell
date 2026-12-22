@@ -1,0 +1,372 @@
+// Workspaces, their split trees and the terminal behind each pane.
+import type { PaneItem, SessionSnapshot, Workspace } from "@szpshell/core/types";
+import { create } from "zustand";
+import { t } from "../i18n";
+import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
+import { platform } from "../platform";
+import { useSettings } from "./settings";
+import { isBusy, useTerminals } from "./terminals";
+import { useUi } from "./ui";
+
+export interface OpenOptions {
+  profileId?: string;
+  cwd?: string | null;
+  /** Split this pane; without it the terminal joins the active workspace beside the active pane. */
+  beside?: string | null;
+  side?: Side;
+  newWorkspace?: boolean;
+}
+
+interface WorkspacesState {
+  workspaces: Workspace[];
+  activeId: string | null;
+  saved: Workspace[];
+  /** The layout of the last run, offered by "Resume where I left off". */
+  previous: SessionSnapshot | null;
+  /** Pane id to terminal id. A pane without one is starting, or failed. */
+  terminalOf: Record<string, string>;
+  failed: Record<string, true>;
+  /** After Resume: the last command of a pane, offered for insertion, never run. */
+  offers: Record<string, { command: string | null; claudeSessionId: string | null }>;
+
+  init: () => Promise<void>;
+  open: (options?: OpenOptions) => Promise<void>;
+  start: (paneId: string) => Promise<void>;
+  closePane: (paneId: string) => Promise<void>;
+  closeWorkspace: (id: string) => Promise<void>;
+  newWorkspace: () => void;
+  select: (id: string) => void;
+  cycleWorkspace: () => void;
+  rename: (id: string, name: string) => void;
+  activate: (paneId: string) => void;
+  cyclePane: (step: 1 | -1) => void;
+  toggleMaximize: (paneId: string) => void;
+  move: (paneId: string, targetId: string, side: Side) => void;
+  moveToWorkspace: (paneId: string, workspaceId: string | null) => void;
+  resizeSplit: (splitId: string, index: number, delta: number) => void;
+  save: (id: string) => void;
+  openSaved: (id: string) => void;
+  removeSaved: (id: string) => void;
+  resume: () => void;
+  dismissOffer: (paneId: string) => void;
+}
+
+export const activeWorkspace = (s: { workspaces: Workspace[]; activeId: string | null }): Workspace | null => s.workspaces.find((w) => w.id === s.activeId) ?? null;
+
+export const workspaceOfPane = (workspaces: Workspace[], paneId: string): Workspace | null => workspaces.find((w) => findPane(w.root, paneId)) ?? null;
+
+function nextName(workspaces: Workspace[]): string {
+  for (let number = 1; ; number++) {
+    const name = t("workspace.default", { number });
+    if (!workspaces.some((w) => w.name === name)) return name;
+  }
+}
+
+const emptyWorkspace = (workspaces: Workspace[]): Workspace => ({ id: newId("ws"), name: nextName(workspaces), root: null, activePaneId: null, maximizedPaneId: null });
+
+export const useWorkspaces = create<WorkspacesState>((set, get) => {
+  const change = (id: string, patch: (w: Workspace) => Partial<Workspace>) => set((s) => ({ workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, ...patch(w) } : w)) }));
+
+  /** Takes a pane out of its workspace; an emptied workspace goes with it. */
+  const detach = (paneId: string) =>
+    set((s) => {
+      const workspaces = s.workspaces.flatMap((w) => {
+        if (!findPane(w.root, paneId)) return [w];
+        const order = panesOf(w.root).map((p) => p.id);
+        const root = removePane(w.root, paneId);
+        if (!root) return [];
+        const rest = panesOf(root).map((p) => p.id);
+        const activePaneId = w.activePaneId === paneId ? (rest[Math.max(0, order.indexOf(paneId) - 1)] ?? rest[0]!) : w.activePaneId;
+        return [{ ...w, root, activePaneId, maximizedPaneId: w.maximizedPaneId === paneId ? null : w.maximizedPaneId }];
+      });
+      const activeId = workspaces.some((w) => w.id === s.activeId) ? s.activeId : (workspaces[0]?.id ?? null);
+      return { workspaces, activeId };
+    });
+
+  const restore = (source: Workspace[]): Workspace[] => {
+    const offers = { ...get().offers };
+    const copies = source.map((w) => {
+      let root = w.root;
+      const ids = new Map<string, string>();
+      for (const pane of panesOf(w.root)) {
+        const id = newId("pane");
+        ids.set(pane.id, id);
+        root = updatePane(root, pane.id, { id });
+        if (pane.lastCommand || pane.claudeSessionId) offers[id] = { command: pane.lastCommand, claudeSessionId: pane.claudeSessionId };
+      }
+      return { ...w, id: newId("ws"), root, activePaneId: ids.get(w.activePaneId ?? "") ?? null, maximizedPaneId: ids.get(w.maximizedPaneId ?? "") ?? null };
+    });
+    set({ offers });
+    return copies;
+  };
+
+  return {
+    workspaces: [],
+    activeId: null,
+    saved: [],
+    previous: null,
+    terminalOf: {},
+    failed: {},
+    offers: {},
+
+    async init() {
+      const [stored, live] = await Promise.all([platform.state.workspaces().catch(() => ({ saved: [], last: null })), platform.terminals.list().catch(() => [])]);
+      set({ saved: stored.saved, previous: stored.last && stored.last.workspaces.some((w) => w.root) ? stored.last : null });
+      if (live.length === 0) return;
+      // The window reloaded while programs kept running: put them back where they were.
+      const terminalOf: Record<string, string> = {};
+      for (const info of live) {
+        useTerminals.getState().put(info);
+        if (info.paneId) terminalOf[info.paneId] = info.id;
+      }
+      let workspaces = (stored.last?.workspaces ?? []).flatMap((w) => {
+        let root = w.root;
+        for (const pane of panesOf(w.root)) if (!terminalOf[pane.id]) root = removePane(root, pane.id);
+        return root ? [{ ...w, root }] : [];
+      });
+      const placed = new Set(workspaces.flatMap((w) => panesOf(w.root).map((p) => p.id)));
+      for (const info of live) {
+        const paneId = info.paneId ?? newId("pane");
+        if (placed.has(paneId)) continue;
+        terminalOf[paneId] = info.id;
+        const pane: PaneItem = { id: paneId, profileId: info.profileId, kind: info.kind, cwd: info.cwd, title: info.title, claudeSessionId: info.claudeSessionId, lastCommand: info.lastCommand, mode: info.mode };
+        const first = workspaces[0] ?? emptyWorkspace(workspaces);
+        const next = { ...first, root: insertBeside(first.root, first.activePaneId, "right", pane), activePaneId: first.activePaneId ?? paneId };
+        workspaces = [next, ...workspaces.slice(1)];
+      }
+      const activeId = workspaces.find((w) => w.id === stored.last?.activeWorkspaceId)?.id ?? workspaces[0]?.id ?? null;
+      set({ workspaces, activeId, terminalOf, previous: null });
+    },
+
+    async open(options = {}) {
+      const { settings } = useSettings.getState();
+      let workspace = activeWorkspace(get());
+      if (options.beside) workspace = workspaceOfPane(get().workspaces, options.beside) ?? workspace;
+      if (!workspace || options.newWorkspace) {
+        workspace = emptyWorkspace(get().workspaces);
+        const added = workspace;
+        set((s) => ({ workspaces: [...s.workspaces, added] }));
+      }
+      const beside = options.beside ?? workspace.activePaneId;
+      const source = beside ? findPane(workspace.root, beside) : null;
+      const info = source ? useTerminals.getState().infos[get().terminalOf[source.id] ?? ""] : undefined;
+      const profileId = options.profileId ?? (options.beside && source ? source.profileId : settings.defaultProfileId);
+      // A split starts where the split pane is.
+      const cwd = options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder;
+      const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? "powershell", cwd, title: null, claudeSessionId: null, lastCommand: null, mode: null };
+      const id = workspace.id;
+      set({ activeId: id });
+      change(id, (w) => ({ root: insertBeside(w.root, beside, options.side ?? "right", pane), activePaneId: pane.id, maximizedPaneId: null }));
+      useUi.getState().show("terminals");
+      await get().start(pane.id);
+    },
+
+    async start(paneId) {
+      const workspace = workspaceOfPane(get().workspaces, paneId);
+      const pane = workspace && findPane(workspace.root, paneId);
+      if (!pane) return;
+      const { settings } = useSettings.getState();
+      set((s) => {
+        const { [paneId]: _gone, ...failed } = s.failed;
+        return { failed };
+      });
+      try {
+        const info = await platform.terminals.create({ profileId: pane.profileId, cwd: pane.cwd, title: pane.title, cols: 80, rows: 24, mode: pane.mode ?? settings.defaultMode, paneId });
+        // The pane may have been closed while the shell was starting.
+        if (!workspaceOfPane(get().workspaces, paneId)) return void platform.terminals.close(info.id, true);
+        // A newer update may have arrived already: it wins.
+        if (!useTerminals.getState().infos[info.id]) useTerminals.getState().put(info);
+        set((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: info.id } }));
+        change(workspaceOfPane(get().workspaces, paneId)!.id, (w) => ({ root: updatePane(w.root, paneId, { kind: info.kind, profileId: info.profileId }) }));
+      } catch {
+        set((s) => ({ failed: { ...s.failed, [paneId]: true } }));
+      }
+    },
+
+    async closePane(paneId) {
+      const terminal = get().terminalOf[paneId];
+      if (terminal) {
+        const closed = await platform.terminals.close(terminal, false);
+        if (!closed) {
+          const yes = await useUi.getState().ask({ title: t("confirm.closePane.title"), body: t("confirm.closePane.body"), action: t("action.close"), danger: true });
+          if (!yes) return;
+          await platform.terminals.close(terminal, true);
+        }
+      }
+      detach(paneId);
+    },
+
+    async closeWorkspace(id) {
+      const workspace = get().workspaces.find((w) => w.id === id);
+      if (!workspace) return;
+      const terminals = panesOf(workspace.root).flatMap((p) => get().terminalOf[p.id] ?? []);
+      if (terminals.some((terminal) => isBusy(useTerminals.getState().infos[terminal]))) {
+        const yes = await useUi.getState().ask({
+          title: t("confirm.closeWorkspace.title", { name: workspace.name }),
+          body: t("confirm.closeWorkspace.body"),
+          action: t("confirm.closeWorkspace.action"),
+          danger: true,
+        });
+        if (!yes) return;
+      }
+      set((s) => {
+        const workspaces = s.workspaces.filter((w) => w.id !== id);
+        return { workspaces, activeId: s.activeId === id ? (workspaces[0]?.id ?? null) : s.activeId };
+      });
+      await Promise.all(terminals.map((terminal) => platform.terminals.close(terminal, true)));
+    },
+
+    newWorkspace() {
+      const workspace = emptyWorkspace(get().workspaces);
+      set((s) => ({ workspaces: [...s.workspaces, workspace], activeId: workspace.id }));
+      useUi.getState().show("terminals");
+    },
+
+    select(id) {
+      set({ activeId: id });
+      useUi.getState().show("terminals");
+    },
+
+    cycleWorkspace() {
+      const { workspaces, activeId } = get();
+      const next = workspaces[(workspaces.findIndex((w) => w.id === activeId) + 1) % workspaces.length];
+      if (next) get().select(next.id);
+    },
+
+    rename(id, name) {
+      const clean = name.trim().slice(0, 60);
+      if (clean) change(id, () => ({ name: clean }));
+    },
+
+    activate(paneId) {
+      const workspace = workspaceOfPane(get().workspaces, paneId);
+      if (workspace && workspace.activePaneId !== paneId) change(workspace.id, () => ({ activePaneId: paneId }));
+    },
+
+    cyclePane(step) {
+      const workspace = activeWorkspace(get());
+      const ids = panesOf(workspace?.root ?? null).map((p) => p.id);
+      if (!workspace || ids.length === 0) return;
+      const next = ids[(ids.indexOf(workspace.activePaneId ?? "") + step + ids.length) % ids.length]!;
+      change(workspace.id, (w) => ({ activePaneId: next, maximizedPaneId: w.maximizedPaneId ? next : null }));
+    },
+
+    toggleMaximize(paneId) {
+      const workspace = workspaceOfPane(get().workspaces, paneId);
+      if (workspace) change(workspace.id, (w) => ({ activePaneId: paneId, maximizedPaneId: w.maximizedPaneId === paneId ? null : paneId }));
+    },
+
+    move(paneId, targetId, side) {
+      const workspace = workspaceOfPane(get().workspaces, targetId);
+      if (workspace) change(workspace.id, (w) => ({ root: movePane(w.root, paneId, targetId, side), activePaneId: paneId }));
+    },
+
+    moveToWorkspace(paneId, workspaceId) {
+      const source = workspaceOfPane(get().workspaces, paneId);
+      const pane = source && findPane(source.root, paneId);
+      if (!pane || source.id === workspaceId) return;
+      const target = get().workspaces.find((w) => w.id === workspaceId) ?? emptyWorkspace(get().workspaces);
+      detach(paneId);
+      set((s) => {
+        const moved = { ...target, root: insertBeside(target.root, target.activePaneId, "right", pane), activePaneId: paneId, maximizedPaneId: null };
+        const exists = s.workspaces.some((w) => w.id === moved.id);
+        return { workspaces: exists ? s.workspaces.map((w) => (w.id === moved.id ? moved : w)) : [...s.workspaces, moved], activeId: moved.id };
+      });
+    },
+
+    resizeSplit(splitId, index, delta) {
+      const workspace = activeWorkspace(get());
+      if (workspace) change(workspace.id, (w) => ({ root: resize(w.root, splitId, index, delta) }));
+    },
+
+    save(id) {
+      const workspace = snapshot().workspaces.find((w) => w.id === id);
+      if (!workspace?.root) return;
+      // Saving under the same name replaces the earlier one.
+      const saved = [...get().saved.filter((w) => w.name !== workspace.name), workspace];
+      set({ saved });
+      void platform.state.saveWorkspaces(saved).catch(() => useUi.getState().fail(t("error.save")));
+    },
+
+    openSaved(id) {
+      const source = get().saved.find((w) => w.id === id);
+      if (!source) return;
+      // A saved workspace opens as a fresh set of terminals; last commands are not offered for it.
+      const [copy] = restore([{ ...source, root: panesOf(source.root).reduce((root, p) => updatePane(root, p.id, { lastCommand: null }), source.root) }]);
+      // A second copy gets its own name, so that two tabs never read the same.
+      const taken = new Set(get().workspaces.map((w) => w.name));
+      for (let n = 2; taken.has(copy!.name); n++) copy!.name = `${source.name} (${n})`;
+      set((s) => ({ workspaces: [...s.workspaces, copy!], activeId: copy!.id }));
+      useUi.getState().show("terminals");
+      for (const pane of panesOf(copy!.root)) void get().start(pane.id);
+    },
+
+    removeSaved(id) {
+      const saved = get().saved.filter((w) => w.id !== id);
+      set({ saved });
+      void platform.state.saveWorkspaces(saved).catch(() => useUi.getState().fail(t("error.save")));
+    },
+
+    resume() {
+      const previous = get().previous;
+      if (!previous) return;
+      const sources = previous.workspaces.filter((w) => w.root);
+      const copies = restore(sources);
+      const active = copies[Math.max(0, sources.findIndex((w) => w.id === previous.activeWorkspaceId))];
+      set((s) => ({ workspaces: [...s.workspaces, ...copies], activeId: active?.id ?? s.activeId, previous: null }));
+      useUi.getState().show("terminals");
+      for (const copy of copies) for (const pane of panesOf(copy.root)) void get().start(pane.id);
+    },
+
+    dismissOffer(paneId) {
+      set((s) => {
+        const { [paneId]: _gone, ...offers } = s.offers;
+        return { offers };
+      });
+    },
+  };
+});
+
+/** The layout as it should be remembered: each pane with its terminal's folder, title and last command. */
+function snapshot(): SessionSnapshot {
+  const { workspaces, activeId, terminalOf, offers } = useWorkspaces.getState();
+  const { infos } = useTerminals.getState();
+  return {
+    savedAt: Date.now(),
+    activeWorkspaceId: activeId,
+    workspaces: workspaces.map((w) => ({
+      ...w,
+      root: panesOf(w.root).reduce((root, pane) => {
+        const info = infos[terminalOf[pane.id] ?? ""];
+        if (!info) return root;
+        return updatePane(root, pane.id, {
+          cwd: info.cwd,
+          title: info.title,
+          mode: info.mode,
+          claudeSessionId: info.claudeSessionId ?? offers[pane.id]?.claudeSessionId ?? null,
+          lastCommand: info.lastCommand ?? offers[pane.id]?.command ?? null,
+        });
+      }, w.root),
+    })),
+  };
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+function write(): void {
+  timer = null;
+  const current = snapshot();
+  // An empty window never overwrites what "Resume" would bring back.
+  if (!useSettings.getState().settings.resumeHistory || !current.workspaces.some((w) => w.root)) return;
+  void platform.state.saveSnapshot(current).catch(() => {});
+}
+
+function schedule(): void {
+  timer ??= setTimeout(write, 300);
+}
+
+export function watchSnapshot(): void {
+  useWorkspaces.subscribe(schedule);
+  useTerminals.subscribe((s, before) => s.infos !== before.infos && schedule());
+  window.addEventListener("pagehide", write);
+}

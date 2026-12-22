@@ -1,0 +1,15 @@
+{
+  "box.history.title": "Historique",
+  "box.history.field": "Rechercher dans l’historique",
+  "box.history.none": "Aucune commande ne correspond.",
+  "box.history.empty": "Aucune commande dans l’historique pour l’instant.",
+  "confirm.paste.cmd": "cmd lit une seule ligne à la fois : les lignes seront réunies par « & » et lancées l’une après l’autre quand vous appuierez sur Entrée.",
+  "link.menu": "Actions sur le lien",
+  "link.refused": "SZPShell n’ouvre pas les programmes ni les scripts, ou ce fichier ne peut pas être ouvert.",
+  "link.action.open": "Ouvrir",
+  "link.action.editor": "Ouvrir dans VS Code",
+  "link.action.editorLine": "Ouvrir dans VS Code, ligne {{line}}",
+  "link.action.folder": "Montrer dans le dossier",
+  "link.action.copy": "Copier le chemin",
+  "link.action.go": "Aller dans ce dossier"
+}

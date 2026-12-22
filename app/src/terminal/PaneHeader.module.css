@@ -1,0 +1,130 @@
+.header {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--pane-header);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-bottom: var(--hairline) solid var(--color-border);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.kind {
+  display: inline-flex;
+  flex: none;
+}
+
+.header svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.arrow {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-0);
+  border: 0;
+  border-radius: var(--space-1);
+  background: transparent;
+  color: var(--term-muted);
+}
+
+.arrow:hover {
+  background: var(--color-fill-hover);
+  color: var(--term-fg);
+}
+
+.unknown {
+  color: var(--term-muted);
+}
+
+.branch {
+  display: inline-flex;
+  flex: 0 100 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-left: var(--space-2);
+}
+
+.branch svg {
+  flex: none;
+}
+
+.branch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  padding-left: var(--space-2);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-1);
+}
+
+.running {
+  color: var(--ansi-4);
+}
+
+.failed {
+  color: var(--ansi-1);
+}
+
+/* The actions lie over the branch and state, and take no room until the pane is hovered or focused. */
+.actions {
+  position: absolute;
+  top: 0;
+  right: var(--space-1);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-2);
+  background: var(--term-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.header:hover .actions,
+.header:focus-within .end .actions:focus-within,
+.actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* In a narrow pane the actions would cut the branch name in two: it steps aside with them. */
+@container (max-width: 44em) {
+  .header:hover .branch {
+    visibility: hidden;
+  }
+}
+
+@container (max-width: 34em) {
+  .word {
+    position: absolute;
+    width: var(--hairline);
+    height: var(--hairline);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .branch {
+    display: none;
+  }
+}

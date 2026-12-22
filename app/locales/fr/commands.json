@@ -1,0 +1,5 @@
+{
+  "commands.title": "Commandes",
+  "commands.empty.title": "Aucune commande",
+  "commands.empty.body": "Vos commandes enregistrées apparaîtront ici, à insérer dans le terminal actif."
+}

@@ -1,0 +1,64 @@
+/* Opens above the box, newest at the bottom, on the terminal surface. */
+.panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-l);
+  background: var(--term-field);
+  box-shadow: var(--shadow-popover);
+}
+
+.list {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: var(--history-height);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.item {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--color-fill);
+}
+
+.chosen {
+  background: var(--accent-tint-strong);
+  box-shadow: inset var(--space-0) 0 0 var(--accent);
+}
+
+.empty {
+  padding: var(--space-2);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+}
+
+.query {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}

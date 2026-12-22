@@ -1,0 +1,471 @@
+// One xterm per terminal, living outside React: it survives moving, maximising and switching workspaces,
+// and terminal output never causes a render.
+import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { SerializeAddon } from "@xterm/addon-serialize";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { WebglAddon } from "@xterm/addon-webgl";
+import { Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import { t } from "../i18n";
+import { swallowQueries } from "../lib/queries";
+import { cleanPaste, lineCount, needsPasteConfirm } from "../lib/sanitize";
+import { platform } from "../platform";
+import { useSettings } from "../state/settings";
+import { noteTyping, useTerminals } from "../state/terminals";
+import { useUi } from "../state/ui";
+import { BlockKeeper } from "./blocks/keeper";
+import { routeKey } from "./keys";
+import { linkProvider } from "./links/provider";
+import { readMatchColours, readTheme } from "./theme";
+
+/** What the controller needs from the input box, when there is one. */
+export interface BoxHandle {
+  /** True when the box is shown and takes the typing. */
+  active(): boolean;
+  focus(): void;
+  submit(): void;
+  insert(text: string): void;
+  /** Replaces what is in the box. */
+  replace(text: string): void;
+  historyUp(): void;
+  searchHistory(): void;
+}
+
+/** How long to wait for a cleared screen before giving up on folding. */
+const CLEAR_TIMEOUT = 2000;
+const CLEAR_QUIET = 120;
+
+export class TerminalController {
+  readonly element = document.createElement("div");
+  readonly term: Terminal;
+  box: BoxHandle | null = null;
+  private readonly fit = new FitAddon();
+  private readonly search = new SearchAddon();
+  private readonly serialize = new SerializeAddon();
+  private surface: "light" | "dark" = "dark";
+  private opened = false;
+  private queue: string[] | null = [];
+  private observer: ResizeObserver;
+  private frame = 0;
+  private overlap = 0;
+  private keeper: BlockKeeper | null = null;
+  private lastData = 0;
+  private folding = false;
+  private readonly views = new Set<() => void>();
+  private viewFrame = 0;
+  /** Block chosen with the keyboard. */
+  selected: string | null = null;
+  /** Counts the requests to reach the chosen block's actions with the keyboard. */
+  actionsAsked = 0;
+
+  constructor(readonly id: string) {
+    const { settings, info } = useSettings.getState();
+    this.element.style.height = "100%";
+    this.term = new Terminal({
+      allowProposedApi: true,
+      fontSize: settings.terminalFontSize,
+      fontFamily: fontStack(settings.terminalFont),
+      scrollback: settings.scrollback,
+      cursorBlink: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      cursorInactiveStyle: "outline",
+      // The host's headless terminal does the same: a cleared screen goes to the scrollback.
+      scrollOnEraseInDisplay: true,
+      windowsPty: info?.platform === "desktop" ? { backend: "conpty", buildNumber: info.windowsBuild ?? 22000 } : {},
+      // OSC 8 links follow the same rule as plain ones: a click, the target shown first, http only.
+      linkHandler: { activate: (_event, uri) => this.openLink(uri), hover: (_event, uri) => this.showTarget(uri), leave: () => this.showTarget(null) },
+    });
+    swallowQueries(this.term.parser);
+    this.term.loadAddon(this.fit);
+    this.term.loadAddon(this.search);
+    this.term.loadAddon(this.serialize);
+    this.term.loadAddon(new Unicode11Addon());
+    this.term.unicode.activeVersion = "11";
+    this.term.loadAddon(new WebLinksAddon((event, uri) => this.webLink(event, uri), { hover: (_event, uri) => this.showTarget(uri), leave: () => this.showTarget(null) }));
+    this.term.registerLinkProvider(linkProvider(this));
+    for (const code of ["133", "7717"] as const) {
+      this.term.parser.registerOscHandler(Number(code), (body) => {
+        this.keeper?.osc(code, body);
+        return true;
+      });
+    }
+    this.term.buffer.onBufferChange((buffer) => {
+      this.keeper?.altScreen(buffer.type === "alternate");
+      this.changedView();
+    });
+    this.term.onScroll(() => this.changedView());
+    this.term.onRender(() => this.changedView());
+
+    this.term.onData((data) => this.send(data));
+    this.term.onBinary((data) => platform.terminals.write(this.id, data));
+    this.term.attachCustomKeyEventHandler((event) => this.onKey(event));
+    // Capture phase: the paste is cleaned and checked before xterm sees it.
+    this.element.addEventListener("paste", this.onPaste, true);
+    this.observer = new ResizeObserver(() => this.scheduleFit());
+    void this.attach();
+  }
+
+  private async attach(): Promise<void> {
+    const snapshot = await platform.terminals.attach(this.id);
+    if (!snapshot) return;
+    const info = snapshot.info;
+    useTerminals.getState().put(info);
+    if (info.cols > 0 && info.rows > 0) this.term.resize(info.cols, info.rows);
+    const profile = info.profileId.startsWith("wsl:") ? { distro: info.profileId.slice(4) } : null;
+    this.keeper = new BlockKeeper(
+      this.term,
+      snapshot.nonce,
+      { terminalId: this.id, kind: info.kind, startCwd: info.cwd, ...(profile ? { paths: profile } : {}) },
+      { changed: () => this.publishBlocks() },
+    );
+    this.keeper.setDecorated(info.mode === "improved");
+    await this.write(snapshot.screen);
+    // A screen that still carries its marks has rebuilt its blocks by itself. One without (the host's)
+    // is taken over, with its state: the next command must be recognised.
+    if (!this.keeper.sawMarks) this.keeper.restore(info, snapshot.blocks);
+    this.thaw();
+    this.scheduleFit();
+  }
+
+  private write(data: string): Promise<void> {
+    return new Promise((done) => this.term.write(data, done));
+  }
+
+  /** Lets through what arrived while the buffer was being prepared. */
+  private thaw(): void {
+    const waiting = this.queue ?? [];
+    this.queue = null;
+    for (const data of waiting) this.receive(data);
+  }
+
+  receive(data: string): void {
+    this.lastData = Date.now();
+    if (this.queue) this.queue.push(data);
+    // The acknowledgement follows the drawing, which is what lets the host slow down a flood.
+    else this.term.write(data, () => platform.terminals.ack(this.id, data.length));
+  }
+
+  mount(container: HTMLElement, surface: "light" | "dark"): void {
+    container.append(this.element);
+    this.setSurface(surface);
+    if (!this.opened) {
+      this.opened = true;
+      this.term.open(this.element);
+      this.useWebgl();
+    }
+    this.observer.observe(this.element);
+    this.scheduleFit();
+  }
+
+  unmount(): void {
+    this.observer.disconnect();
+    this.element.remove();
+  }
+
+  private useWebgl(): void {
+    try {
+      const webgl = new WebglAddon();
+      // A lost context leaves xterm's own DOM renderer, which always works.
+      webgl.onContextLoss(() => webgl.dispose());
+      this.term.loadAddon(webgl);
+    } catch {
+      // No WebGL at all: the DOM renderer is already in place.
+    }
+  }
+
+  setSurface(surface: "light" | "dark"): void {
+    this.surface = surface;
+    this.term.options.theme = readTheme(surface);
+  }
+
+  applyFont(family: string, size: number, scrollback: number): void {
+    this.term.options.fontFamily = fontStack(family);
+    this.term.options.fontSize = size;
+    this.term.options.scrollback = scrollback;
+    this.scheduleFit();
+  }
+
+  private scheduleFit(): void {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => {
+      if (!this.opened || !this.element.isConnected || this.element.clientHeight === 0) return;
+      this.fit.fit();
+      platform.terminals.resize(this.id, this.term.cols, this.term.rows);
+      this.applyOverlap();
+      this.keeper?.paint();
+      this.changedView();
+    });
+  }
+
+  /**
+   * A tall input box covers the bottom of the terminal without resizing it: the view slides up just
+   * enough for the cursor's line to stay visible.
+   */
+  setOverlap(pixels: number): void {
+    this.overlap = pixels;
+    this.applyOverlap();
+  }
+
+  private applyOverlap(): void {
+    const height = this.element.clientHeight;
+    const cursorBottom = (this.term.buffer.active.cursorY + 1) * (height / this.term.rows);
+    const shift = Math.max(0, Math.min(this.overlap, cursorBottom - (height - this.overlap)));
+    this.element.style.transform = shift > 0 ? `translateY(${-shift}px)` : "";
+    this.changedView();
+  }
+
+  focus(): void {
+    if (this.box?.active()) this.box.focus();
+    else this.term.focus();
+  }
+
+  private send(data: string): void {
+    noteTyping(this.id, data);
+    this.keeper?.typed(data);
+    this.select(null);
+    platform.terminals.write(this.id, data);
+  }
+
+  /** Ctrl+C from a button: the tracker must know the command was stopped. */
+  interrupt(): void {
+    this.send("\x03");
+  }
+
+  /** Text of the box. The block is opened first: the marks may arrive before the answer. */
+  async submit(text: string): Promise<boolean> {
+    this.select(null);
+    this.term.scrollToBottom();
+    this.keeper?.submitted(text);
+    const result = await platform.terminals.submit(this.id, text).catch(() => ({ ok: false as const }));
+    if (!result.ok) this.keeper?.cancelSubmit();
+    return result.ok;
+  }
+
+  get blocks(): BlockKeeper | null {
+    return this.keeper;
+  }
+
+  private publishBlocks(): void {
+    const blocks = this.keeper?.blocks() ?? [];
+    useTerminals.setState((s) => ({ blocks: { ...s.blocks, [this.id]: blocks } }));
+    this.changedView();
+  }
+
+  /** Told when what is on screen moved, at most once per frame. */
+  onView(listener: () => void): () => void {
+    this.views.add(listener);
+    return () => void this.views.delete(listener);
+  }
+
+  private changedView(): void {
+    if (this.viewFrame || !this.views.size) return;
+    this.viewFrame = requestAnimationFrame(() => {
+      this.viewFrame = 0;
+      for (const listener of this.views) listener();
+    });
+  }
+
+  select(id: string | null): void {
+    if (this.selected === id) return;
+    this.selected = id;
+    this.changedView();
+  }
+
+  /** Moves the choice one block up or down and brings it into view. */
+  jump(direction: -1 | 1): void {
+    const blocks = this.keeper?.blocks() ?? [];
+    if (!blocks.length || this.term.buffer.active.type !== "normal") return;
+    const at = blocks.findIndex((b) => b.id === this.selected);
+    // With nothing chosen, "up" starts from the block above what is on screen.
+    const top = this.term.buffer.active.viewportY;
+    const next = at >= 0 ? at + direction : direction < 0 ? blocks.length - 1 : blocks.findIndex((b) => b.line >= top);
+    const block = blocks[Math.max(0, Math.min(blocks.length - 1, next < 0 ? blocks.length - 1 : next))]!;
+    this.term.scrollToLine(Math.max(0, block.line));
+    this.select(block.id);
+  }
+
+  /** Gives the keyboard to the actions of the chosen block. */
+  showActions(): void {
+    if (!this.selected) this.jump(-1);
+    this.actionsAsked++;
+    this.changedView();
+  }
+
+  private serializeLines = (start: number, end: number): string => this.serialize.serialize({ range: { start, end } });
+
+  /** Why folding is not possible right now, or null. */
+  foldRefusal(id: string): "not-at-prompt" | "cmd" | null {
+    const info = useTerminals.getState().infos[this.id];
+    if (info?.state !== "prompt" || this.term.buffer.active.type !== "normal") return "not-at-prompt";
+    if (this.keeper?.inScrollback(id)) return null;
+    return info.kind === "cmd" ? "cmd" : null;
+  }
+
+  async toggleFold(id: string): Promise<void> {
+    const keeper = this.keeper;
+    if (!keeper || this.folding) return;
+    const refusal = this.foldRefusal(id);
+    if (refusal) return useUi.getState().fail(t(`blocks.foldNo.${refusal}`));
+    this.folding = true;
+    try {
+      // ConPTY knows the visible screen only: the shell's own clear key scrolls the block away first.
+      if (!keeper.inScrollback(id) && !(await this.clearScreen(id))) return useUi.getState().fail(t("blocks.foldNo.failed"));
+      this.queue = [];
+      if (keeper.isFolded(id)) await keeper.unfold(id, this.serializeLines);
+      else await keeper.fold(id, this.serializeLines);
+      this.thaw();
+      const block = keeper.block(id);
+      if (block) this.term.scrollToLine(Math.max(0, block.line));
+    } finally {
+      this.folding = false;
+      this.changedView();
+    }
+  }
+
+  private clearScreen(id: string): Promise<boolean> {
+    platform.terminals.write(this.id, "\x0c");
+    const since = Date.now();
+    this.lastData = since;
+    return new Promise((resolve) => {
+      const check = () => {
+        const quiet = Date.now() - this.lastData >= CLEAR_QUIET;
+        if (quiet && this.keeper?.inScrollback(id)) return resolve(true);
+        if (Date.now() - since > CLEAR_TIMEOUT) return resolve(false);
+        setTimeout(check, CLEAR_QUIET / 2);
+      };
+      setTimeout(check, CLEAR_QUIET);
+    });
+  }
+
+  /** The host's news about this terminal. */
+  info(info: { mode: "improved" | "plain"; state: string; exitCode: number | null }): void {
+    this.keeper?.setDecorated(info.mode === "improved");
+    if (info.state === "exited") this.keeper?.exited(info.exitCode ?? 0);
+    this.changedView();
+  }
+
+  private onKey(event: KeyboardEvent): boolean {
+    if (event.type !== "keydown") return true;
+    const active = this.box?.active() ?? false;
+    const route = routeKey(
+      { key: event.key, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey, altGraph: event.getModifierState("AltGraph") },
+      { boxActive: active, hasSelection: this.term.hasSelection(), isClaude: this.isClaude() },
+    );
+    switch (route) {
+      case "terminal":
+        return true;
+      case "copy":
+        this.copySelection();
+        event.preventDefault();
+        return false;
+      case "paste":
+        if (active) this.box!.focus();
+        return false;
+      case "submit":
+        event.preventDefault();
+        this.box!.submit();
+        return false;
+      case "history-up":
+        event.preventDefault();
+        this.box!.historyUp();
+        return false;
+      case "history-search":
+        event.preventDefault();
+        this.box!.searchHistory();
+        return false;
+      default:
+        // The box is shown: what is typed here belongs to it. Without preventDefault the browser then
+        // types the character (AltGr and dead keys too) into the box.
+        if (route === "box-only") event.preventDefault();
+        this.box!.focus();
+        return false;
+    }
+  }
+
+  private isClaude(): boolean {
+    const info = useTerminals.getState().infos[this.id];
+    return info?.kind === "claude" || Boolean(info?.claudeSessionId);
+  }
+
+  private onPaste = (event: ClipboardEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    void this.paste(event.clipboardData?.getData("text/plain") ?? "");
+  };
+
+  async paste(raw: string): Promise<void> {
+    const text = cleanPaste(raw);
+    if (!text) return;
+    if (this.box?.active()) return this.box.insert(text);
+    const info = useTerminals.getState().infos[this.id];
+    if (info && needsPasteConfirm(text, info)) {
+      const yes = await useUi.getState().ask({ title: t("confirm.paste.title", { count: lineCount(text) }), body: t("confirm.paste.body"), action: t("action.paste") });
+      if (!yes) return this.term.focus();
+    }
+    // xterm adds the bracketed-paste markers when the program asked for them.
+    this.term.paste(text);
+    this.term.focus();
+  }
+
+  copySelection(): void {
+    const text = this.term.getSelection();
+    if (text) void platform.system.copy(text).catch(() => useUi.getState().fail(t("error.clipboard")));
+  }
+
+  private webLink(event: MouseEvent, uri: string): void {
+    if (!/^https?:\/\//i.test(uri)) return;
+    if (event.ctrlKey) return this.openLink(uri);
+    useUi.getState().showLinkMenu({ x: event.clientX, y: event.clientY, kind: "web", target: uri, terminalId: this.id, line: null, column: null, dir: false });
+  }
+
+  private openLink(uri: string): void {
+    if (!/^https?:\/\//i.test(uri)) return;
+    void platform.files.openLink(uri).then((opened) => opened || useUi.getState().fail(t("link.failed")));
+  }
+
+  showTarget(uri: string | null): void {
+    if (uri) this.element.title = t("link.open", { url: uri });
+    else this.element.removeAttribute("title");
+  }
+
+  find(query: string, backwards: boolean, incremental = false): boolean {
+    if (!query) {
+      this.search.clearDecorations();
+      return true;
+    }
+    const options = { incremental, decorations: readMatchColours(this.surface) };
+    return backwards ? this.search.findPrevious(query, options) : this.search.findNext(query, options);
+  }
+
+  endFind(): void {
+    this.search.clearDecorations();
+    this.term.clearSelection();
+  }
+
+  /** The buffer as text, scrollback included (test helper). */
+  text(): string {
+    const buffer = this.term.buffer.active;
+    const lines: string[] = [];
+    for (let i = 0; i < buffer.length; i++) {
+      const line = buffer.getLine(i);
+      if (!line) continue;
+      if (line.isWrapped && lines.length) lines[lines.length - 1] += line.translateToString(true);
+      else lines.push(line.translateToString(true));
+    }
+    return lines.join("\n").replace(/\n+$/, "");
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.viewFrame);
+    this.views.clear();
+    this.observer.disconnect();
+    this.element.remove();
+    this.term.dispose();
+  }
+}
+
+function fontStack(family: string): string {
+  return `"${family.replace(/["\\;]/g, "")}", "Cascadia Mono", Consolas, monospace`;
+}

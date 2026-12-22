@@ -1,0 +1,42 @@
+// Read-only helpers for tests, exposed only when the host says it is under test.
+import { useSettings } from "./state/settings";
+import { useTerminals } from "./state/terminals";
+import { useUi } from "./state/ui";
+import { activeWorkspace, useWorkspaces } from "./state/workspaces";
+import { existingController } from "./terminal/registry";
+
+export interface TestHelpers {
+  terminalText: (id: string) => string;
+  terminalIds: () => string[];
+  activeTerminalId: () => string | null;
+  blocks: (id: string) => unknown[];
+  boxText: (id: string) => string;
+  foldedBlocks: (id: string) => string[];
+  state: () => unknown;
+}
+
+declare global {
+  interface Window {
+    __szpTest?: TestHelpers;
+  }
+}
+
+export function exposeTestHelpers(): void {
+  if (!useSettings.getState().info?.testMode) return;
+  window.__szpTest = Object.freeze({
+    terminalText: (id: string) => existingController(id)?.text() ?? "",
+    terminalIds: () => Object.keys(useTerminals.getState().infos),
+    activeTerminalId: () => {
+      const s = useWorkspaces.getState();
+      return s.terminalOf[activeWorkspace(s)?.activePaneId ?? ""] ?? null;
+    },
+    blocks: (id: string) => structuredClone(existingController(id)?.blocks?.blocks() ?? []),
+    boxText: (id: string) => useTerminals.getState().boxes[id]?.draft ?? "",
+    foldedBlocks: (id: string) => existingController(id)?.blocks?.foldedIds() ?? [],
+    state: () => {
+      const { workspaces, activeId, saved, terminalOf } = useWorkspaces.getState();
+      const { view, panel } = useUi.getState();
+      return structuredClone({ view, panel, workspaces, activeId, saved, terminalOf, terminals: useTerminals.getState().infos, settings: useSettings.getState().settings });
+    },
+  });
+}

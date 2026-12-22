@@ -1,0 +1,5 @@
+{
+  "claude.title": "Claude Code",
+  "claude.empty.title": "No Claude Code session",
+  "claude.empty.body": "Your sessions appear here, those that need you first: state, subagents and context."
+}

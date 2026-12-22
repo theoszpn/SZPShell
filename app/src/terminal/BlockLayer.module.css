@@ -1,0 +1,214 @@
+/* Over the terminal: nothing here takes the pointer except its own controls. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-content);
+  overflow: hidden;
+  pointer-events: none;
+  font-size: var(--text-caption);
+}
+
+.bar,
+.sticky {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--block-row);
+  pointer-events: auto;
+}
+
+/* A small floating group at the right of the command line. */
+.bar {
+  right: var(--space-4);
+  max-width: calc(100% - var(--space-8));
+  margin-top: calc(-1 * var(--space-0));
+  padding: 0 var(--space-0) 0 var(--space-2);
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-m);
+  background: var(--term-field);
+}
+
+.sticky {
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 0 var(--space-4) 0 0;
+  border-bottom: var(--hairline) solid var(--color-border);
+  background: var(--term-field);
+}
+
+.status {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: var(--term-gutter);
+}
+
+/* The same shapes as in the gutter, placed in this strip. */
+.status .mark {
+  left: var(--space-1);
+}
+
+.command {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  flex: none;
+  color: var(--term-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bad {
+  color: var(--ansi-1);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.actions button {
+  height: calc(var(--block-row) - var(--space-0));
+  color: var(--term-muted);
+}
+
+.actions button:hover {
+  color: var(--term-fg);
+}
+
+.actions button.off {
+  opacity: var(--ghost-opacity);
+  cursor: default;
+}
+
+.selected {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-left: var(--space-0) solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.note {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+}
+
+.noteWide {
+  right: var(--space-2);
+  left: var(--term-gutter);
+}
+
+.noteChip {
+  right: var(--space-4);
+}
+
+/* A chip stays on its own row: the lines around it belong to other blocks. */
+.noteChip .noteButton {
+  height: 100%;
+}
+
+.noteButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  height: var(--block-row);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--term-field-border);
+  border-radius: var(--radius-m);
+  background: var(--term-field);
+  color: var(--term-fg);
+  font-size: var(--text-caption);
+  pointer-events: auto;
+}
+
+.noteButton svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--ansi-3);
+}
+
+.noteButton svg + span + svg {
+  color: var(--term-muted);
+}
+
+.noteText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card {
+  width: var(--sheet-width);
+  max-width: calc(100vw - var(--space-4));
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-ui);
+  line-height: var(--line-body);
+}
+
+.what {
+  font-weight: var(--weight-semibold);
+}
+
+.fix {
+  color: var(--color-text-secondary);
+}
+
+.risk {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--tint-warning);
+  color: var(--ink-warning);
+}
+
+.risk svg {
+  flex: none;
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.code {
+  align-self: stretch;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-fill);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

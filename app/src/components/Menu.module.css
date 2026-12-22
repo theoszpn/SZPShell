@@ -1,0 +1,65 @@
+.popover {
+  width: var(--menu-width);
+  max-width: calc(100vw - var(--space-4));
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-m);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--color-fill-hover);
+  box-shadow: none;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.icon svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hint {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+}
+
+.title {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+}
+
+.error {
+  color: var(--ink-danger);
+}

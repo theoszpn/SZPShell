@@ -1,0 +1,5 @@
+{
+  "commands.title": "Commands",
+  "commands.empty.title": "No command",
+  "commands.empty.body": "Your saved commands appear here, ready to insert in the active terminal."
+}

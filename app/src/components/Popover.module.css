@@ -1,0 +1,18 @@
+.popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  min-width: var(--popover-min);
+  margin-top: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-l);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  animation: pop var(--dur-fast) var(--ease-out);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}

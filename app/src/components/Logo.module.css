@@ -1,0 +1,6 @@
+.edge {
+  fill: none;
+  stroke: var(--logo-edge);
+  stroke-width: var(--hairline);
+  vector-effect: non-scaling-stroke;
+}

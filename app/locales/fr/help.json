@@ -1,0 +1,21 @@
+{
+  "help.title": "Aide",
+  "help.tour": "Visite rapide",
+  "help.tour.open": "Le bouton + ouvre un terminal. La flèche à côté propose les autres terminaux et vos espaces enregistrés.",
+  "help.tour.box": "En mode amélioré, saisissez votre commande dans le champ sous le terminal. Maj+Entrée ajoute une ligne, Entrée exécute.",
+  "help.tour.split": "Survolez l’en-tête d’un terminal pour le diviser, ou faites-le glisser sur le côté d’un autre.",
+  "help.tour.path": "Chaque partie du chemin est cliquable : elle vous emmène dans ce dossier.",
+  "help.states": "États d’un terminal",
+  "help.state.prompt": "Le terminal attend une commande.",
+  "help.state.running": "Une commande ou un programme travaille. Les touches lui parviennent directement.",
+  "help.state.fullscreen": "Un programme occupe tout l’écran du terminal.",
+  "help.state.exited": "Le programme est terminé.",
+  "help.state.starting": "Le terminal démarre.",
+  "help.shortcuts": "Raccourcis",
+  "help.shortcuts.note": "Ils se modifient dans les Réglages. Ctrl+C copie le texte sélectionné, sinon il interrompt le programme. Ctrl+V colle, sauf dans une session Claude Code où le programme s’en sert.",
+  "help.stored": "Ce qui est enregistré",
+  "help.stored.body": "Sur cet ordinateur seulement : réglages, espaces de travail et historique des commandes. La sortie des terminaux n’est jamais enregistrée.",
+  "help.limits": "Limites",
+  "help.limits.plain": "Le mode simple est un terminal classique, sans champ de saisie.",
+  "help.limits.cmd": "Dans l’Invite de commandes, les codes de sortie ne sont pas connus."
+}

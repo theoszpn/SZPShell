@@ -1,0 +1,15 @@
+{
+  "box.history.title": "History",
+  "box.history.field": "Search the history",
+  "box.history.none": "No command matches.",
+  "box.history.empty": "No command in the history yet.",
+  "confirm.paste.cmd": "cmd reads one line at a time: the lines will be joined with “&” and run one after another when you press Enter.",
+  "link.menu": "Link actions",
+  "link.refused": "SZPShell does not open programs or scripts, or this file cannot be opened.",
+  "link.action.open": "Open",
+  "link.action.editor": "Open in VS Code",
+  "link.action.editorLine": "Open in VS Code at line {{line}}",
+  "link.action.folder": "Show in folder",
+  "link.action.copy": "Copy path",
+  "link.action.go": "Go there"
+}

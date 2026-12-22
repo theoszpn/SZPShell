@@ -1,0 +1,138 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-m);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-m);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.button svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+  flex: none;
+}
+
+.s {
+  height: var(--control-s);
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption);
+}
+
+.l {
+  height: var(--control-l);
+  padding: 0 var(--space-4);
+}
+
+.block {
+  width: 100%;
+}
+
+.primary {
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-control);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-ink);
+}
+
+.secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-control);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+
+.danger {
+  background: var(--color-danger);
+  color: var(--color-on-brand);
+}
+
+.button:active:not(:disabled),
+.iconButton:active:not(:disabled) {
+  opacity: 0.8;
+}
+
+.button:disabled,
+.iconButton:disabled {
+  opacity: 0.45;
+}
+
+.button:focus-visible,
+.iconButton:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.spinner {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  border: var(--space-0) solid currentcolor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: spin var(--dur-spin) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-m);
+  height: var(--control-m);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--color-text-secondary);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.iconButton.s {
+  width: var(--control-s);
+  height: var(--control-s);
+  padding: 0;
+}
+
+.iconButton svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-fill-hover);
+  color: var(--color-text);
+}
+
+.active {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}

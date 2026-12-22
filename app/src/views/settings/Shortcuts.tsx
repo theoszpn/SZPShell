@@ -53,7 +53,8 @@ export function Shortcuts() {
               className={styles.chord}
               data-capture-keys={recording === shortcut.id || undefined}
               data-testid={`shortcut-${shortcut.id}`}
-              aria-label={t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}
+              // The name starts with what is written on the button.
+              aria-label={`${recording === shortcut.id ? t("settings.shortcuts.press") : chords[shortcut.id]} ${t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}`}
               title={t("settings.shortcuts.change", { name: t(shortcut.labelKey) })}
               onClick={() => {
                 setRecording(shortcut.id);

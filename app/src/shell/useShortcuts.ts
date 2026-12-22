@@ -18,7 +18,7 @@ function activeTerminal() {
 /** Actions on the panes apply only while they are on screen. */
 const ON_PANES = new Set<ShortcutId>(["close-pane", "split-right", "split-down", "maximize", "toggle-mode", "next-pane", "previous-pane", "copy", "paste", "find", "previous-block", "next-block", "block-actions"]);
 
-function run(id: ShortcutId): void {
+export function runShortcut(id: ShortcutId): void {
   const ui = useUi.getState();
   const workspaces = useWorkspaces.getState();
   const { pane, id: terminalId, terminal } = activeTerminal();
@@ -49,6 +49,7 @@ function run(id: ShortcutId): void {
     "view-projects": () => ui.show("projects"),
     "panel-commands": () => ui.togglePanel("commands"),
     "panel-folders": () => ui.togglePanel("folders"),
+    palette: () => ui.setPalette(!ui.palette),
     help: () => ui.show("help"),
   };
   void actions[id]();
@@ -74,7 +75,7 @@ export function useShortcuts(): void {
       if (!id || ui.question || ui.danger) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) run(id);
+      if (!event.repeat) runShortcut(id);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

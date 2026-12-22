@@ -8,6 +8,8 @@ import { ago } from "./model/age";
 import { clockTime } from "./model/words";
 import styles from "./claude.module.css";
 
+const STALE = 5 * 60_000;
+
 function resetText(at: number, now: number): string {
   if (at - now < 20 * 3_600_000) return t("claude.limits.resets", { time: clockTime(at) });
   const day = new Intl.DateTimeFormat(currentLanguage(), { weekday: "short" }).format(at);
@@ -49,11 +51,14 @@ export function Limits() {
       </div>
     );
   }
+  const updated = t("claude.limits.updated", { age: ago(limits.updatedAt, now) ?? t("claude.ago.now") });
+  const old = now - limits.updatedAt > STALE;
   return (
-    <div className={styles.limits} data-testid="claude-limits" role="group" aria-label={t("claude.limits.label")}>
+    <div className={styles.limits} data-testid="claude-limits" role="group" aria-label={t("claude.limits.label")} title={updated}>
       <Meter label={t("claude.limits.five")} limit={limits.value.fiveHour} now={now} />
       <Meter label={t("claude.limits.seven")} limit={limits.value.sevenDay} now={now} />
-      <span className={styles.quiet}>{t("claude.limits.updated", { age: ago(limits.updatedAt, now) ?? t("claude.ago.now") })}</span>
+      {/* Said on screen only once the figures are old; always in the tooltip. */}
+      {old && <span className={styles.quiet}>{updated}</span>}
     </div>
   );
 }

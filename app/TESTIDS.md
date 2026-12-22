@@ -14,6 +14,9 @@ Open the browser build with `?test` to get `window.__szpTest` (in Electron: `SZP
 | `foldedBlocks(id)` | ids of the folded blocks |
 | `claudeSessions()` | copy of the Claude Code sessions (core `ClaudeSession`) |
 | `claudeView()` | `{ loaded, installed, mode, selected, slots, dialog, limits, drafts }` |
+| `notifications()` | every notification raised: `{ title, body, target }` |
+| `quickTerminal()` | does what the global shortcut does |
+| `projects()` | `{ list, runs }` |
 | `state()` | copy of `{ view, panel, workspaces, activeId, saved, terminalOf, terminals, settings }` |
 
 The terminal is painted on a canvas: assert on its text with `terminalText`, never on the DOM.
@@ -78,6 +81,49 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 | `composer`, `composer-text`, `composer-send` | composer |
 | `night-summary`, `copy-markdown`, `open-report` | morning summary |
 | `delete-claude-events`, `help-claude-states`, `quit-night` | Settings, Help, second question on quit |
+
+## Folders, Commands, suggestions, palette
+
+| Id | What |
+|---|---|
+| `folder-search`, `folder-results`, `folder-item`, `folder-pin` | Folders panel |
+| `tree-toggle`, `file-tree`, `new-folder` | files of the active terminal's folder |
+| `command-search`, `pack-<id>`, `command-item`, `command-detail`, `command-insert`, `command-run`, `command-pin`, `command-edit`, `command-delete`, `new-command` | Commands panel |
+| `command-editor`, `command-title`, `command-text`, `command-save` | writing a command |
+| `recipe-item`, `recipe-dialog`, `recipe-part`, `recipe-steps`, `recipe-start`, `recipe-bar` (`data-phase`), `recipe-continue`, `recipe-stop` | recipes |
+| `suggest-list`, `suggest-item` | list above the box |
+| `palette`, `palette-input`, `palette-item` (`data-group`) | Ctrl+Shift+P |
+
+## Projects
+
+| Id | What |
+|---|---|
+| `discover-projects`, `discover-list`, `add-project` | adding |
+| `project-card` (`data-project`), `project-start`, `project-actions`, `project-action-list`, `project-action`, `project-why`, `no-action` | a project |
+| `project-terminal`, `project-claude`, `project-folder`, `project-more`, `project-edit`, `project-new-group`, `project-group`, `project-refresh`, `project-remove` | shortcuts and menu |
+| `edit-project`, `edit-action`, `action-label`, `action-command`, `add-action`, `project-save` | editing |
+| `group-dialog`, `group-name`, `group-action`, `group-save` | groups |
+| `confirm-command`, `confirm-run`, `confirm-cancel` | first run of a detected command |
+| `run-line` (`data-action`, `data-state`), `open-browser`, `run-terminal`, `run-stop`, `run-restart`, `end-tree`, `busy-port`, `other-port`, `end-port-user` | a started action |
+
+## Machines, boards, quick terminal, help
+
+| Id | What |
+|---|---|
+| `new-ssh`, `new-serial` | rows of the + menu |
+| `ssh-dialog`, `ssh-item`, `ssh-add`, `ssh-connect`, `ssh-guide`, `ssh-form`, `ssh-name`, `ssh-host`, `ssh-user`, `ssh-port`, `ssh-save`, `connection-help` | SSH |
+| `serial-dialog`, `serial-port`, `serial-connect`, `serial-bar`, `serial-status` (`data-state`), `serial-line`, `serial-send`, `serial-stamps`, `serial-clear`, `serial-save`, `serial-release` | serial |
+| `quick-terminal`, `quick-hide`, `quick-end`, `quick-chord`, `add-root` | quick terminal and Settings |
+| `start-tour`, `tour`, `tour-next` | tour |
+| `toggle-notifications` | in the pane's "more" menu |
+| `remove-session` | ended Claude Code session |
+
+## Simulated computer for these (browser only)
+
+SSH hosts fail by name: `absent.local` (not found), `refuse.local` (refused), `cle.local` (changed key); any other
+connects to a fake Raspberry Pi. `COM7` prints readings every second. A second `npm run dev` finds port 5190 busy.
+"Find projects" offers `meteo` (Vite), `carnet` (Flask, `.venv`) and `jardin-connecte\firmware` (PlatformIO);
+`C:\Projets\brouillon` has nothing to start. `localStorage` keys: `szpshell.ssh`, `.projects`, `.folders`, `.commands`.
 
 ## Simulated Claude Code (browser only)
 

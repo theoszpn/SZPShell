@@ -163,6 +163,13 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
     },
     deleteEvents: async (id) => engine.forget(id),
     openInSzpflow: async () => false,
+    async remove(id) {
+      const session = engine.session(id);
+      if (!session || session.state.value !== "ended") return false;
+      live.delete(id);
+      engine.drop(id);
+      return true;
+    },
     onSession: (listener) => engine.sessionChanged.add(listener),
     onEvent: (listener) => engine.eventAdded.add(listener),
     onLimits: (listener) => engine.limitsChanged.add(listener),

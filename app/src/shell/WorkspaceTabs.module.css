@@ -43,17 +43,31 @@
   white-space: nowrap;
 }
 
+.list {
+  display: contents;
+}
+
 .options {
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: 100%;
+  height: var(--control-s);
+  margin-left: calc(-1 * var(--space-1));
   padding: 0 var(--space-1);
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
   background: transparent;
   color: var(--color-text-tertiary);
-  opacity: 0;
+}
+
+.options:hover {
+  background: var(--color-fill-hover);
+  color: var(--color-text);
+}
+
+.optionsActive {
+  background: var(--color-fill-active);
+  color: var(--color-text);
 }
 
 .options svg {
@@ -61,10 +75,8 @@
   height: var(--icon-s);
 }
 
-.tab:hover .options,
-.active .options,
-.options:focus-visible {
-  opacity: 1;
+.active {
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
 }
 
 .name {

@@ -1,6 +1,6 @@
 // Every way to open a terminal: each shell found, a folder, Claude Code, saved workspaces.
 import type { ShellProfile } from "@szpshell/core/types";
-import { FolderOpen, LayoutGrid, Sparkles, SquarePlus, Trash2 } from "lucide-react";
+import { FolderOpen, LayoutGrid, Network, Sparkles, SquarePlus, Trash2, Usb } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Menu, MenuItem, MenuNote, MenuTitle } from "../components/Menu";
 import { t } from "../i18n";
@@ -10,6 +10,7 @@ import { useUi } from "../state/ui";
 import { useWorkspaces } from "../state/workspaces";
 import { KIND_ICONS } from "../terminal/PaneHeader";
 import { openClaude } from "./openClaude";
+import { useModals } from "../state/modals";
 import styles from "./NewMenu.module.css";
 
 export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
@@ -54,6 +55,12 @@ export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClo
         })}
       <MenuItem icon={<FolderOpen />} testId="new-in-folder" onSelect={choose(inFolder)}>
         {t("new.folder")}
+      </MenuItem>
+      <MenuItem icon={<Network />} testId="new-ssh" onSelect={choose(() => useModals.getState().open({ type: "ssh" }))}>
+        {t("new.ssh")}
+      </MenuItem>
+      <MenuItem icon={<Usb />} testId="new-serial" onSelect={choose(() => useModals.getState().open({ type: "serial" }))}>
+        {t("new.serial")}
       </MenuItem>
       {claude && (
         <MenuItem icon={<Sparkles />} testId="new-claude" onSelect={choose(openClaude)}>

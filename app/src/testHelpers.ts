@@ -3,6 +3,9 @@ import { useClaude } from "./state/claude";
 import { useSettings } from "./state/settings";
 import { useTerminals } from "./state/terminals";
 import { useUi } from "./state/ui";
+import { useProjects } from "./state/projects";
+import { useQuick } from "./state/quick";
+import { sentNotifications } from "./state/notify";
 import { activeWorkspace, useWorkspaces } from "./state/workspaces";
 import { existingController } from "./terminal/registry";
 
@@ -16,6 +19,10 @@ export interface TestHelpers {
   state: () => unknown;
   claudeSessions: () => unknown[];
   claudeView: () => unknown;
+  notifications: () => unknown[];
+  /** Does what the global shortcut does. */
+  quickTerminal: () => void;
+  projects: () => unknown;
 }
 
 declare global {
@@ -40,6 +47,12 @@ export function exposeTestHelpers(): void {
     claudeView: () => {
       const { loaded, installed, mode, selected, slots, dialog, limits, drafts } = useClaude.getState();
       return structuredClone({ loaded, installed, mode, selected, slots, dialog: dialog?.type ?? null, limits, drafts });
+    },
+    notifications: () => structuredClone(sentNotifications),
+    quickTerminal: () => void useQuick.getState().toggle(),
+    projects: () => {
+      const { list, runs } = useProjects.getState();
+      return structuredClone({ list, runs });
     },
     state: () => {
       const { workspaces, activeId, saved, terminalOf } = useWorkspaces.getState();

@@ -71,8 +71,8 @@
   "claude.unavailable": "Not available",
   "claude.limits.label": "Plan limits",
   "claude.limits.none": "Plan limits: Not available",
-  "claude.limits.five": "5 hours",
-  "claude.limits.seven": "7 days",
+  "claude.limits.five": "5 h",
+  "claude.limits.seven": "7 d",
   "claude.limits.resets": "resets {{time}}",
   "claude.limits.resetsDay": "resets {{day}} {{time}}",
   "claude.limits.passed": "reset since",
@@ -162,5 +162,9 @@
   "claude.error.billing_error": "Billing problem",
   "claude.error.server_error": "Claude’s servers did not answer",
   "claude.error.max_output_tokens": "The answer was too long",
-  "claude.head.permissionWait": "Waits for your permission"
+  "claude.head.permissionWait": "Waits for your permission",
+  "claude.action.remove": "Remove from the list",
+  "claude.remove.title": "Remove “{{name}}”?",
+  "claude.remove.body": "The session leaves this list and its recorded events are deleted. Claude Code’s own history is kept.",
+  "claude.remove.failed": "This session could not be removed."
 }

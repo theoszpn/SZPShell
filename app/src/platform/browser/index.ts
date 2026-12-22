@@ -3,9 +3,11 @@
 import type { FilesApi, PlatformApi, StateApi, SystemApi } from "@szpshell/core/api";
 import type { SavedCommand, SavedPrompt, SessionSnapshot, Settings, SshHost, StoredDataInfo, Workspace } from "@szpshell/core/types";
 import { DEFAULT_SETTINGS } from "../../state/defaults";
-import { HOME, branchOf, entryKind, list } from "./disk";
+import { HOME, branchOf, createFolder, entryKind, list, readText } from "./disk";
 import { createClaude } from "./claude";
-import { folderSearch, projects, serialPorts } from "./later";
+import { folderSearch } from "./folders";
+import { createProjects } from "./projects";
+import { SERIAL_PORTS } from "./serial";
 import { readJson, removeKey, storedBytes, writeJson } from "./storage";
 import { createTerminals } from "./terminals";
 
@@ -19,7 +21,7 @@ function addHistory(text: string, cwd: string | null): void {
   writeJson("history", [...readJson<History>("history", []), { text, cwd, time: Date.now() }].slice(-1000));
 }
 
-const STORED: StoredDataInfo["kind"][] = ["settings", "workspaces", "history", "commands"];
+const STORED: StoredDataInfo["kind"][] = ["settings", "workspaces", "history", "commands", "projects", "folders"];
 
 const state: StateApi = {
   settings: async () => ({ ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>("settings", {}) }),
@@ -62,7 +64,7 @@ const files: FilesApi = {
   ...folderSearch,
   // A browser cannot pick a folder of the simulated disk: it answers as if this one had been chosen.
   pickFolder: async () => "C:\\Projets\\carnet",
-  createFolder: async () => null,
+  createFolder: async (parent, name) => createFolder(parent, name),
   // Nothing to open in a browser: answer as the desktop would, refusing what could run.
   open: async (path) => entryKind(path) !== null && !/\.(exe|com|bat|cmd|ps1|vbs|js|py|sh|lnk|msi)$/i.test(path),
   openInEditor: async () => false,
@@ -73,11 +75,22 @@ const files: FilesApi = {
     return true;
   },
   gitBranch: async (path) => branchOf(path),
-  gitBranches: async (path) => (branchOf(path) ? [branchOf(path)!] : []),
-  npmScripts: async () => [],
+  gitBranches: async (path) => (branchOf(path) ? [...new Set([branchOf(path)!, "main", "essai-capteurs"])] : []),
+  npmScripts: async (path) => {
+    const manifest = readText(`${path.replace(/\\+$/, "")}\\package.json`);
+    return manifest ? Object.keys((JSON.parse(manifest) as { scripts?: object }).scripts ?? {}) : [];
+  },
   // Nothing is written: the path is where the desktop would have put the image.
   saveImage: async (name) => `${HOME}\\AppData\\Roaming\\SZPShell\\images\\${name.replace(/[^\w.-]+/g, "-")}`,
-  saveText: async () => false,
+  // The browser's own download.
+  async saveText(suggestedName, text) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    link.download = suggestedName.replace(/[^\w.-]+/g, "-");
+    link.click();
+    URL.revokeObjectURL(link.href);
+    return true;
+  },
 };
 
 const system: SystemApi = {
@@ -96,7 +109,7 @@ const system: SystemApi = {
   onNotificationClick: () => () => {},
   copy: (text) => navigator.clipboard.writeText(text),
   readClipboard: () => navigator.clipboard.readText(),
-  serialPorts,
+  serialPorts: async () => SERIAL_PORTS,
   openWindowsSettings: async () => false,
   setQuickTerminal: async () => ({ ok: true }),
   onQuickTerminal: () => () => {},
@@ -108,5 +121,5 @@ const system: SystemApi = {
 export function createBrowserPlatform(): PlatformApi {
   const terminals = createTerminals();
   const { api: claude } = createClaude(terminals, new URLSearchParams(location.search).get("claude"));
-  return { terminals, state, files, projects, claude, system };
+  return { terminals, state, files, projects: createProjects((id) => terminals.endRunning(id)), claude, system };
 }

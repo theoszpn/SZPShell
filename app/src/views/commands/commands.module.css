@@ -1,0 +1,231 @@
+.search {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+}
+
+.heading {
+  margin: var(--space-3) var(--space-4) var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.note {
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.list {
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+
+.pack {
+  padding: 0 var(--space-2);
+}
+
+.pack .list {
+  padding: 0;
+}
+
+.pack .note {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.item {
+  border-radius: var(--radius-m);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+
+.head:hover,
+.head[aria-expanded="true"] {
+  background: var(--color-fill);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.about {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.danger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  color: var(--ink-warning);
+  font-size: var(--text-caption);
+}
+
+.danger svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.destructive {
+  color: var(--ink-danger);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+}
+
+.text {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-fill);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.options {
+  margin: 0;
+  font-size: var(--text-caption);
+}
+
+.options div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.options dt {
+  flex: none;
+  font-family: var(--font-mono);
+}
+
+.options dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.tags,
+.actions,
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.actions {
+  column-gap: var(--space-0);
+}
+
+.meta {
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+.link svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.actions .end {
+  margin-left: auto;
+}
+
+.foot {
+  padding: var(--space-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.area {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.steps li > .text {
+  margin-top: var(--space-1);
+}
+
+/* The progress of a recipe: a quiet line above the terminal. */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-l);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--color-border);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+}
+
+.bar > svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.barText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--term-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

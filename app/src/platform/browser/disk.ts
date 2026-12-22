@@ -3,15 +3,25 @@ import type { DirEntry } from "@szpshell/core/types";
 
 export const HOME = "C:\\Users\\sam";
 
-const TREE: Record<string, { dirs: string[]; files: string[]; branch?: string }> = {
+interface Folder {
+  dirs: string[];
+  files: string[];
+  branch?: string;
+}
+
+const TREE: Record<string, Folder> = {
   "C:\\": { dirs: ["Projets", "Users"], files: [] },
   "C:\\Users": { dirs: ["sam"], files: [] },
   [HOME]: { dirs: ["Documents", "Downloads"], files: [] },
   [`${HOME}\\Documents`]: { dirs: [], files: ["notes.txt"] },
   [`${HOME}\\Downloads`]: { dirs: [], files: [] },
-  "C:\\Projets": { dirs: ["carnet", "jardin-connecte", "meteo"], files: [] },
-  "C:\\Projets\\carnet": { dirs: ["src"], files: ["app.py", "requirements.txt"], branch: "main" },
+  "C:\\Projets": { dirs: ["brouillon", "carnet", "jardin-connecte", "meteo"], files: [] },
+  "C:\\Projets\\brouillon": { dirs: [], files: ["idees.txt"] },
+  "C:\\Projets\\carnet": { dirs: [".venv", "src", "tests"], files: ["app.py", "requirements.txt"], branch: "main" },
+  "C:\\Projets\\carnet\\.venv": { dirs: ["Scripts"], files: [], branch: "main" },
+  "C:\\Projets\\carnet\\.venv\\Scripts": { dirs: [], files: ["python.exe"], branch: "main" },
   "C:\\Projets\\carnet\\src": { dirs: [], files: ["notes.py"], branch: "main" },
+  "C:\\Projets\\carnet\\tests": { dirs: [], files: ["test_notes.py"], branch: "main" },
   "C:\\Projets\\jardin-connecte": { dirs: ["firmware"], files: ["README.md"], branch: "capteurs" },
   "C:\\Projets\\jardin-connecte\\firmware": { dirs: [], files: ["platformio.ini"], branch: "capteurs" },
   "C:\\Projets\\meteo": { dirs: ["public", "src", "tests"], files: ["package.json", "README.md", "vite.config.ts"], branch: "releves" },
@@ -20,6 +30,18 @@ const TREE: Record<string, { dirs: string[]; files: string[]; branch?: string }>
   "C:\\Projets\\meteo\\src\\pages": { dirs: [], files: ["home.ts"], branch: "releves" },
   "C:\\Projets\\meteo\\tests": { dirs: [], files: ["stations.test.ts"], branch: "releves" },
 };
+
+/** The few files whose text matters: what project detection reads. */
+const TEXT: Record<string, string> = {
+  "C:\\Projets\\meteo\\package.json": JSON.stringify({ name: "meteo", scripts: { dev: "vite", build: "tsc && vite build", test: "vitest run" }, devDependencies: { vite: "^8.4.2" } }),
+  "C:\\Projets\\carnet\\app.py": "from flask import Flask\n\napp = Flask(__name__)\n",
+  "C:\\Projets\\carnet\\requirements.txt": "flask\npytest\n",
+  "C:\\Projets\\jardin-connecte\\firmware\\platformio.ini": "[env:esp32dev]\nboard = esp32dev\n",
+};
+
+export const readText = (path: string): string | null => TEXT[path] ?? null;
+
+export const allFolders = (): string[] => Object.keys(TREE);
 
 /** The known spelling of a folder, or null when it does not exist. */
 export function folder(path: string): string | null {
@@ -47,6 +69,16 @@ export function list(path: string): DirEntry[] | null {
   const entry = TREE[key]!;
   const join = (name: string) => `${key.replace(/\\$/, "")}\\${name}`;
   return [...entry.dirs.map((name) => ({ name, path: join(name), dir: true })), ...entry.files.map((name) => ({ name, path: join(name), dir: false }))];
+}
+
+export function createFolder(parent: string, name: string): string | null {
+  const key = folder(parent);
+  if (!key || !name || /[\\/:*?"<>|]/.test(name) || /^\.+$/.test(name)) return null;
+  const path = `${key.replace(/\\$/, "")}\\${name}`;
+  if (folder(path)) return null;
+  TREE[key]!.dirs.push(name);
+  TREE[path] = { dirs: [], files: [], ...(TREE[key]!.branch ? { branch: TREE[key]!.branch } : {}) };
+  return path;
 }
 
 export function entryKind(path: string): "folder" | "file" | null {

@@ -1,4 +1,6 @@
-import { Circle, CircleDashed, CircleSlash, LoaderCircle, Maximize } from "lucide-react";
+import { Circle, CircleDashed, CircleSlash, LoaderCircle, Maximize, PlayCircle } from "lucide-react";
+import { Button } from "../../components/Button";
+import { useModals } from "../../state/modals";
 import { Card } from "../../components/Surface";
 import { Kbd } from "../../components/Feedback";
 import { t } from "../../i18n";
@@ -22,13 +24,12 @@ export function HelpView() {
     <div className={page.column} data-testid="view-help">
       <h1 className={page.title}>{t("help.title")}</h1>
       <h2 className={page.section}>{t("help.tour")}</h2>
-      <Card>
-        <ol className={styles.list}>
-          {["open", "box", "split", "path"].map((step) => (
-            <li key={step}>{t(`help.tour.${step}`)}</li>
-          ))}
-        </ol>
-      </Card>
+      <p>{t("help.tour.about")}</p>
+      <p>
+        <Button icon={<PlayCircle />} data-testid="start-tour" onClick={() => useModals.getState().open({ type: "tour" })}>
+          {t("help.tour.play")}
+        </Button>
+      </p>
       <h2 className={page.section}>{t("help.states")}</h2>
       <Card>
         <ul className={styles.states}>
@@ -70,9 +71,13 @@ export function HelpView() {
       </Card>
       <h2 className={page.section}>{t("help.stored")}</h2>
       <p>{t("help.stored.body")}</p>
+      <p>{t("settings.privacy.history")}</p>
+      <p>{t("settings.privacy.output")}</p>
       <h2 className={page.section}>{t("help.limits")}</h2>
       <p>{t("help.limits.plain")}</p>
       <p>{t("help.limits.cmd")}</p>
+      <p>{t("help.limits.serial")}</p>
+      <p>{t("help.limits.claude")}</p>
     </div>
   );
 }

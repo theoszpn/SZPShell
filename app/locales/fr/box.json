@@ -11,5 +11,6 @@
   "link.action.editorLine": "Ouvrir dans VS Code, ligne {{line}}",
   "link.action.folder": "Montrer dans le dossier",
   "link.action.copy": "Copier le chemin",
-  "link.action.go": "Aller dans ce dossier"
+  "link.action.go": "Aller dans ce dossier",
+  "box.suggestions": "Propositions"
 }

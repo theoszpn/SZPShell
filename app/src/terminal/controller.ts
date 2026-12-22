@@ -12,7 +12,9 @@ import { t } from "../i18n";
 import { swallowQueries } from "../lib/queries";
 import { cleanPaste, lineCount, needsPasteConfirm } from "../lib/sanitize";
 import { platform } from "../platform";
+import { useSerial } from "../state/serial";
 import { useSettings } from "../state/settings";
+import { stampLines, timeOfDay } from "../lib/stamps";
 import { noteTyping, useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
 import { BlockKeeper } from "./blocks/keeper";
@@ -29,6 +31,8 @@ export interface BoxHandle {
   insert(text: string): void;
   /** Replaces what is in the box. */
   replace(text: string): void;
+  /** Puts the text in the box and submits it, with the same checks as Enter. */
+  run(text: string): void;
   historyUp(): void;
   searchHistory(): void;
 }
@@ -36,6 +40,7 @@ export interface BoxHandle {
 /** How long to wait for a cleared screen before giving up on folding. */
 const CLEAR_TIMEOUT = 2000;
 const CLEAR_QUIET = 120;
+const PROMPT_QUIET = 200;
 
 export class TerminalController {
   readonly element = document.createElement("div");
@@ -45,6 +50,8 @@ export class TerminalController {
   private readonly search = new SearchAddon();
   private readonly serialize = new SerializeAddon();
   private surface: "light" | "dark" = "dark";
+  private lineStart = true;
+  private promptEnd: { line: number; column: number } | null = null;
   private opened = false;
   private queue: string[] | null = [];
   private observer: ResizeObserver;
@@ -86,6 +93,8 @@ export class TerminalController {
     this.term.registerLinkProvider(linkProvider(this));
     for (const code of ["133", "7717"] as const) {
       this.term.parser.registerOscHandler(Number(code), (body) => {
+        // The parser stands exactly where the prompt ends: what comes after it is what is on the line.
+        if (code === "133" && body.startsWith("B")) this.promptEnd = this.cursor();
         this.keeper?.osc(code, body);
         return true;
       });
@@ -141,9 +150,20 @@ export class TerminalController {
 
   receive(data: string): void {
     this.lastData = Date.now();
-    if (this.queue) this.queue.push(data);
+    if (this.queue) return void this.queue.push(data);
     // The acknowledgement follows the drawing, which is what lets the host slow down a flood.
-    else this.term.write(data, () => platform.terminals.ack(this.id, data.length));
+    this.term.write(this.stamped(data), () => platform.terminals.ack(this.id, data.length));
+  }
+
+  /** A serial board's lines get the time they arrived, when asked for. */
+  private stamped(data: string): string {
+    if (!useSerial.getState().boards[this.id]?.stamps) {
+      this.lineStart = data.endsWith("\n");
+      return data;
+    }
+    const marked = stampLines(data, this.lineStart, timeOfDay(new Date()));
+    this.lineStart = marked.atStart;
+    return marked.text;
   }
 
   mount(container: HTMLElement, surface: "light" | "dark"): void {
@@ -222,7 +242,10 @@ export class TerminalController {
 
   private send(data: string): void {
     noteTyping(this.id, data);
-    this.keeper?.typed(data);
+    // Ctrl+C is noted once the output already received is read: a command whose start is still waiting
+    // to be drawn would otherwise forget it was interrupted, and be shown as failed.
+    if (data.includes("\x03") && !this.queue) this.term.write("", () => this.keeper?.typed(data));
+    else this.keeper?.typed(data);
     this.select(null);
     platform.terminals.write(this.id, data);
   }
@@ -240,6 +263,30 @@ export class TerminalController {
     const result = await platform.terminals.submit(this.id, text).catch(() => ({ ok: false as const }));
     if (!result.ok) this.keeper?.cancelSubmit();
     return result.ok;
+  }
+
+  private cursor() {
+    const buffer = this.term.buffer.active;
+    return { line: buffer.baseY + buffer.cursorY, column: buffer.cursorX };
+  }
+
+  /**
+   * Resolves once the output has been quiet: true when nothing stands after the prompt, so no typed
+   * text is waiting on the shell's line.
+   */
+  emptyLine(quiet = PROMPT_QUIET): Promise<boolean> {
+    return new Promise((resolve) => {
+      const check = () => {
+        if (Date.now() - this.lastData < quiet) return void setTimeout(check, quiet / 2);
+        // Lets xterm finish drawing what it was given.
+        this.term.write("", () => {
+          const end = this.promptEnd;
+          const now = this.cursor();
+          resolve(end !== null && end.line === now.line && end.column === now.column);
+        });
+      };
+      setTimeout(check, quiet);
+    });
   }
 
   get blocks(): BlockKeeper | null {

@@ -1,0 +1,65 @@
+.layer {
+  position: absolute;
+  top: 0;
+  right: var(--space-8);
+  left: var(--space-8);
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  height: var(--quick-height);
+  overflow: hidden;
+  border: var(--hairline) solid var(--color-border-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-l) var(--radius-l);
+  background: var(--term-bg);
+  color: var(--term-fg);
+  box-shadow: var(--shadow-float);
+  animation: drop var(--dur-base) var(--ease-out);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-6)));
+  }
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--pane-header);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-bottom: var(--hairline) solid var(--color-border);
+  color: var(--term-muted);
+  font-size: var(--text-caption);
+}
+
+.header strong {
+  color: var(--term-fg);
+}
+
+.header span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen {
+  position: absolute;
+  isolation: isolate;
+  inset: var(--space-1) 0 0 var(--term-gutter);
+}
+
+.screen :global(.xterm .xterm-viewport) {
+  background-color: var(--term-bg);
+}

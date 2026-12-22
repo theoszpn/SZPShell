@@ -1,7 +1,9 @@
 // Settings for what exists (SPEC 12). Later features add their rows here.
 import type { ShellProfile, StoredDataInfo } from "@szpshell/core/types";
 import { Trash2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { chordOf } from "../../shortcuts";
+import { applyQuickTerminal } from "../../state/desktop";
 import { Button, IconButton } from "../../components/Button";
 import { Segmented, Switch } from "../../components/Choice";
 import { Skeleton } from "../../components/Feedback";
@@ -115,14 +117,98 @@ export function SettingsView() {
           <Switch checked={settings.resumeHistory} onChange={(resumeHistory) => update({ resumeHistory })} label={<span className={styles.hidden}>{t("settings.resume")}</span>} />
         </Row>
       </Card>
+      <h2 className={page.section}>{t("settings.alerts")}</h2>
+      <Alerts />
+      <h2 className={page.section}>{t("settings.folders")}</h2>
+      <IndexedFolders />
       <h2 className={page.section}>{t("settings.claude")}</h2>
       <ClaudeSettings />
       <h2 className={page.section}>{t("settings.shortcuts")}</h2>
       <Shortcuts />
       <h2 className={page.section}>{t("settings.data")}</h2>
       <StoredData />
+      <p className={page.muted}>{t("settings.privacy.history")}</p>
+      <p className={page.muted}>{t("settings.privacy.output")}</p>
       <p className={page.muted}>{t("settings.about", { version: info?.version ?? "" })}</p>
     </div>
+  );
+}
+
+function Alerts() {
+  const settings = useSettings((s) => s.settings);
+  const update = useSettings((s) => s.update);
+  const quick = settings.quickTerminal;
+  const [recording, setRecording] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const apply = async (next: typeof quick) => {
+    update({ quickTerminal: next });
+    const reason = await applyQuickTerminal();
+    setProblem(reason ? t(`quick.${reason}`, { chord: next.chord }) : null);
+  };
+  const record = (event: KeyboardEvent) => {
+    if (!recording || ["Control", "Shift", "Alt", "AltGraph", "Meta"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setRecording(false);
+    if (event.key === "Escape" || event.key === "Tab") return;
+    const chord = chordOf(event);
+    if (!chord) return setProblem(t("settings.shortcuts.invalid"));
+    void apply({ ...quick, chord });
+  };
+
+  return (
+    <Card className={styles.card}>
+      <Row label={t("settings.notifications")} hint={t("settings.notifications.hint")}>
+        <Switch checked={settings.notifications} onChange={(notifications) => update({ notifications })} label={<span className={styles.hidden}>{t("settings.notifications")}</span>} />
+      </Row>
+      <Row label={t("settings.danger")} hint={t("settings.danger.hint")}>
+        <Switch checked={settings.dangerWarnings} onChange={(dangerWarnings) => update({ dangerWarnings })} label={<span className={styles.hidden}>{t("settings.danger")}</span>} />
+      </Row>
+      <Row label={t("quick.title")} hint={problem ?? t("settings.quick.hint")}>
+        <Switch checked={quick.enabled} onChange={(enabled) => void apply({ ...quick, enabled })} label={<span className={styles.hidden}>{t("quick.title")}</span>} />
+      </Row>
+      <Row label={t("settings.quick.chord")}>
+        <button
+          type="button"
+          className={styles.chord}
+          disabled={!quick.enabled}
+          data-testid="quick-chord"
+          data-capture-keys={recording || undefined}
+          aria-label={`${recording ? t("settings.shortcuts.press") : quick.chord} ${t("settings.shortcuts.change", { name: t("quick.title") })}`}
+          onClick={() => setRecording(true)}
+          onKeyDown={record}
+          onBlur={() => setRecording(false)}
+        >
+          {recording ? t("settings.shortcuts.press") : quick.chord}
+        </button>
+      </Row>
+    </Card>
+  );
+}
+
+function IndexedFolders() {
+  const roots = useSettings((s) => s.settings.indexedRoots);
+  const update = useSettings((s) => s.update);
+  const add = async () => {
+    const folder = await platform.files.pickFolder();
+    if (folder && !roots.includes(folder)) update({ indexedRoots: [...roots, folder] });
+  };
+  return (
+    <Card className={styles.card}>
+      <Row label={t("settings.folders.roots")} hint={t(roots.length ? "settings.folders.hint" : "settings.folders.default")}>
+        <Button data-testid="add-root" onClick={() => void add()}>
+          {t("settings.folders.add")}
+        </Button>
+      </Row>
+      {roots.map((root) => (
+        <Row key={root} label={root}>
+          <IconButton label={t("settings.folders.remove", { name: root })} onClick={() => update({ indexedRoots: roots.filter((r) => r !== root) })}>
+            <Trash2 />
+          </IconButton>
+        </Row>
+      ))}
+    </Card>
   );
 }
 

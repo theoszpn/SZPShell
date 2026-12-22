@@ -14,8 +14,17 @@
   "help.shortcuts": "Shortcuts",
   "help.shortcuts.note": "Change them in Settings. Ctrl+C copies selected text, otherwise interrupts the program. Ctrl+V pastes, except in a Claude Code session where the program uses it.",
   "help.stored": "What is stored",
-  "help.stored.body": "On this computer only: settings, workspaces and command history. Terminal output is never saved.",
+  "help.stored.body": "On this computer only: settings, workspaces, command history, saved commands, projects, visited folders, saved SSH machines and Claude Code events. No password, no key, no terminal output.",
   "help.limits": "Limits",
   "help.limits.plain": "Plain mode is a classic terminal, without the input field.",
-  "help.limits.cmd": "In Command Prompt, exit codes are not known."
+  "help.limits.cmd": "In Command Prompt, exit codes are not known.",
+  "help.tour.about": "Five short steps: opening terminals, the input field, splitting, folders and Claude Code.",
+  "help.tour.play": "Play the tour",
+  "help.tour.claude": "The Claude Code view shows every session and puts those that need you first. Ctrl+Shift+P finds anything else.",
+  "help.limits.serial": "Time stamps of a serial board are added as lines arrive, and are lost if the window reloads.",
+  "help.limits.claude": "Claude Code sessions started outside SZPShell show less information.",
+  "tour.title": "Tour, step {{step}} of {{count}}",
+  "tour.back": "Back",
+  "tour.next": "Next",
+  "tour.done": "Done"
 }

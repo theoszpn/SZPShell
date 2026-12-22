@@ -16,6 +16,11 @@
   white-space: nowrap;
 }
 
+.head {
+  flex: none;
+  container-type: inline-size;
+}
+
 .bar {
   display: flex;
   flex: none;
@@ -173,6 +178,14 @@
 }
 
 /* ---------- Plan limits ---------- */
+/* Narrow: the limits take their own second row, the actions stay on the first. */
+@container (max-width: 84em) {
+  .bar .limits {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 .limits {
   display: flex;
   flex-wrap: wrap;

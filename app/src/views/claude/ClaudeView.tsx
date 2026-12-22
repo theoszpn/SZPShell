@@ -89,6 +89,7 @@ export function ClaudeView() {
   return (
     <div className={styles.view} data-testid="view-claude">
       <h1 className={styles.hidden}>{t("claude.title")}</h1>
+      <div className={styles.head}>
       <header className={styles.bar}>
         <Segmented label={t("claude.views")} value={mode} onChange={(next) => useClaude.getState().setMode(next)} options={MODES.map((value) => ({ value, label: <span data-testid={`claude-mode-${value}`}>{t(`claude.view.${value}`)}</span> }))} />
         {asking.length > 0 && (
@@ -113,6 +114,7 @@ export function ClaudeView() {
           </Button>
         </span>
       </header>
+      </div>
       {!bridge && (
         <div className={styles.banner}>
           <Callout tone="warning">

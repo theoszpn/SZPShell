@@ -1,6 +1,10 @@
 import type { CreateTerminalOptions, TerminalsApi } from "@szpshell/core/api";
 import type { ShellProfile, TerminalInfo } from "@szpshell/core/types";
 import { HOME } from "./disk";
+import { SerialProgram } from "./serial";
+import { sshFailure } from "./ssh";
+import { readJson } from "./storage";
+import type { SshHost } from "@szpshell/core/types";
 import { FakeShell, type ShellHost } from "./fakeShell";
 import type { Program } from "./program";
 
@@ -48,6 +52,8 @@ export interface SpawnOptions {
 export interface BrowserTerminals extends TerminalsApi {
   /** A terminal running something else than the simulated shell (the simulated `claude`). */
   spawn(options: SpawnOptions, make: (host: ShellHost) => Program): TerminalInfo;
+  /** Ends what runs in a simulated shell (the "process tree"). */
+  endRunning(id: string): boolean;
 }
 
 export function createTerminals(): BrowserTerminals {
@@ -60,7 +66,11 @@ export function createTerminals(): BrowserTerminals {
   const publish = (entry: Entry) => info.emit({ ...entry.info });
 
   function create(options: CreateTerminalOptions, make?: (host: ShellHost) => Program, claudeSessionId: string | null = null): TerminalInfo {
-    const profile = make ? { id: "claude", kind: "claude" as const, label: "Claude Code" } : (PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!);
+    const special =
+      options.profileId === "ssh" ? { id: "ssh", kind: "ssh" as const, label: "SSH" } : options.profileId === "serial" ? { id: "serial", kind: "serial" as const, label: options.serial?.path ?? "COM" } : null;
+    const profile = make ? { id: "claude", kind: "claude" as const, label: "Claude Code" } : (special ?? PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!);
+    const machine = profile.kind === "ssh" ? readJson<SshHost[]>("ssh", []).find((h) => h.id === options.sshHostId) : undefined;
+    if (profile.kind === "ssh" && !machine) throw new Error("unknown machine");
     const id = `t${next++}`;
     const nonce = Math.random().toString(36).slice(2, 10);
     const entry: Entry = {
@@ -72,7 +82,7 @@ export function createTerminals(): BrowserTerminals {
         kind: profile.kind,
         profileId: profile.id,
         title: options.title ?? profile.label,
-        cwd: options.cwd ?? HOME,
+        cwd: profile.kind === "ssh" || profile.kind === "serial" ? null : (options.cwd ?? HOME),
         shellCwd: null,
         gitBranch: null,
         mode: options.mode ?? "improved",
@@ -106,13 +116,23 @@ export function createTerminals(): BrowserTerminals {
         entry.shell.dispose();
       },
     };
-    entry.shell = make ? make(host) : new FakeShell(profile.kind, options.cwd ?? HOME, nonce, host);
+    const failure = machine ? sshFailure(machine) : null;
+    if (make) entry.shell = make(host);
+    else if (profile.kind === "serial") entry.shell = new SerialProgram(host);
+    else entry.shell = new FakeShell(profile.kind, options.cwd ?? HOME, nonce, host, machine ? `${machine.user}@raspberrypi` : null);
     entries.set(id, entry);
-    entry.shell.start();
+    if (failure) {
+      host.data(failure.map((line) => `${line}\r\n`).join(""));
+      host.change({ state: "exited", exitCode: 255 });
+    } else entry.shell.start();
     return { ...entry.info };
   }
 
   return {
+    endRunning(id) {
+      const shell = entries.get(id)?.shell;
+      return shell instanceof FakeShell && shell.endRunning();
+    },
     spawn: (options, make) => create({ ...options, mode: "improved" }, make, options.claudeSessionId ?? null),
     profiles: async () => PROFILES,
     create: async (options) => create(options),
@@ -172,7 +192,12 @@ export function createTerminals(): BrowserTerminals {
       closed.emit(id);
       return true;
     },
-    serialRelease: async () => false,
+    async serialRelease(id, release) {
+      const shell = entries.get(id)?.shell;
+      if (!(shell instanceof SerialProgram)) return false;
+      shell.release(release);
+      return true;
+    },
     onData: data.add,
     onInfo: info.add,
     onClosed: closed.add,

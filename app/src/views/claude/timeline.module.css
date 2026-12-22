@@ -208,6 +208,13 @@
   text-overflow: ellipsis;
 }
 
+.bar .initial {
+  flex: 1;
+  padding: 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
 .bar svg {
   flex: none;
   width: var(--icon-s);

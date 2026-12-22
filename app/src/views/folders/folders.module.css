@@ -1,0 +1,147 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+}
+
+.heading {
+  margin: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.note {
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.list {
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+
+.item,
+.node {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-m);
+}
+
+.item:hover,
+.node:hover {
+  background: var(--color-fill);
+}
+
+.folder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+
+.folder svg,
+.nodeName svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--color-text-secondary);
+}
+
+.name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name > *,
+.nodeName span:last-child,
+.treeRoot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name small {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+}
+
+.source {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-caption);
+}
+
+/* Shown on hover or when reached with the keyboard: the row stays quiet otherwise. */
+.pin {
+  opacity: 0;
+}
+
+.item:hover .pin,
+.node:hover .pin,
+.pin:focus-visible {
+  opacity: 1;
+}
+
+.treeBar {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+.tree {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: var(--preview-max);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.treeRoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.treeList {
+  flex: 1 1 var(--zero);
+}
+
+.nodeName {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: var(--list-row);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+
+.indent {
+  flex: none;
+  width: var(--icon-s);
+}

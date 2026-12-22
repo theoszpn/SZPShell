@@ -92,6 +92,14 @@ export class Engine {
     else this.eventLog.delete(id);
   }
 
+  /** Takes a session away altogether. */
+  drop(id: string): void {
+    this.runs.get(id)?.cancel();
+    this.runs.delete(id);
+    this.tracked.delete(id);
+    this.eventLog.delete(id);
+  }
+
   private record(events: ClaudeEvent[]): void {
     for (const event of events) {
       const log = this.eventLog.get(event.sessionId) ?? [];

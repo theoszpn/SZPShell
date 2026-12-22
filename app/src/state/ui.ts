@@ -35,6 +35,8 @@ export interface DangerQuestion {
 
 interface UiState {
   view: View;
+  palette: boolean;
+  setPalette: (palette: boolean) => void;
   panel: Panel | null;
   pinned: boolean;
   question: Question | null;
@@ -63,6 +65,8 @@ interface UiState {
 
 export const useUi = create<UiState>((set, get) => ({
   view: "terminals",
+  palette: false,
+  setPalette: (palette) => set({ palette }),
   panel: null,
   pinned: false,
   question: null,

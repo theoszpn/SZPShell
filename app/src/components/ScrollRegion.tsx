@@ -4,10 +4,16 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Reac
 import { cx } from "./cx";
 import styles from "./ScrollRegion.module.css";
 
-export const ScrollRegion = forwardRef<HTMLDivElement, { label: string; className?: string; children: ReactNode }>(function ScrollRegion(props, outer) {
+export const ScrollRegion = forwardRef<HTMLDivElement, { label: string; className?: string; autoFocus?: boolean; children: ReactNode }>(function ScrollRegion(props, outer) {
   const ref = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
   useImperativeHandle(outer, () => ref.current!, []);
+
+  useEffect(() => {
+    // Only when nothing else on screen holds the focus (the view may have focused a field itself).
+    const focused = document.activeElement;
+    if (props.autoFocus && (!focused || focused === document.body || focused.closest("[inert]"))) ref.current!.focus();
+  }, [props.autoFocus]);
 
   useEffect(() => {
     const element = ref.current!;
@@ -25,7 +31,7 @@ export const ScrollRegion = forwardRef<HTMLDivElement, { label: string; classNam
   }, []);
 
   return (
-    <div ref={ref} className={cx(styles.region, props.className)} tabIndex={scrolls ? 0 : undefined} role={scrolls ? "region" : undefined} aria-label={scrolls ? props.label : undefined}>
+    <div ref={ref} className={cx(styles.region, props.className)} tabIndex={scrolls ? 0 : props.autoFocus ? -1 : undefined} role={scrolls ? "region" : undefined} aria-label={scrolls ? props.label : undefined}>
       {props.children}
     </div>
   );

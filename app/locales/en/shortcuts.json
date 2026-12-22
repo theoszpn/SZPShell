@@ -21,5 +21,6 @@
   "shortcut.help": "Help",
   "shortcut.previous-block": "Previous command",
   "shortcut.next-block": "Next command",
-  "shortcut.block-actions": "Command actions"
+  "shortcut.block-actions": "Command actions",
+  "shortcut.palette": "Command palette"
 }

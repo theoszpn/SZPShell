@@ -1,10 +1,10 @@
 // The actions of a session, shown where the session is looked at closely.
 import type { ClaudeSession } from "@szpshell/core/types";
-import { FileText, MessageSquareText, Moon, Pencil, Power, Square } from "lucide-react";
+import { FileText, MessageSquareText, Moon, Pencil, Power, Square, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { t } from "../../i18n";
 import { useClaude } from "../../state/claude";
-import { endSession, stopSession } from "./actions";
+import { endSession, removeSession, stopSession } from "./actions";
 import styles from "./claude.module.css";
 
 export function SessionActions({ session }: { session: ClaudeSession }) {
@@ -30,6 +30,11 @@ export function SessionActions({ session }: { session: ClaudeSession }) {
         </Button>
       )}
       <span className={styles.tail}>
+      {session.state.value === "ended" && (
+        <IconButton size="s" label={t("claude.action.remove")} data-testid="remove-session" onClick={() => void removeSession(session)}>
+          <Trash2 />
+        </IconButton>
+      )}
       {session.source === "connected" && (
         <IconButton size="s" label={t("claude.action.rename")} data-testid="rename-session" onClick={() => open({ type: "rename", sessionId: session.id })}>
           <Pencil />

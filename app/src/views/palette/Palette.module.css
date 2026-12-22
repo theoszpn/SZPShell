@@ -1,0 +1,124 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--palette-top) var(--space-4) 0;
+  background: var(--color-scrim);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: var(--palette-width);
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-float);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-l);
+  margin: var(--space-2) var(--space-2) 0;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-m);
+}
+
+.field:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.field svg {
+  flex: none;
+  width: var(--icon-m);
+  height: var(--icon-m);
+  color: var(--color-text-tertiary);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  height: var(--palette-height);
+  max-height: 60vh;
+  padding: var(--space-2);
+}
+
+.list {
+  flex: 1;
+}
+
+.none {
+  padding: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--list-row);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: left;
+}
+
+.item:hover {
+  background: var(--color-fill);
+}
+
+.chosen,
+.chosen:hover {
+  background: var(--accent-tint-strong);
+}
+
+.item svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--color-text-secondary);
+}
+
+.title {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item kbd,
+.group {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+}

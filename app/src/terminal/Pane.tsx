@@ -10,6 +10,9 @@ import { useSettings, useSurface } from "../state/settings";
 import { useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
 import { useWorkspaces } from "../state/workspaces";
+import { RecipeBar } from "../views/commands/RecipeBar";
+import { SerialBar } from "../views/machines/SerialBar";
+import { ConnectionHelp } from "../views/machines/ConnectionHelp";
 import { BlockLayer } from "./BlockLayer";
 import type { TerminalController } from "./controller";
 import { FindBar } from "./FindBar";
@@ -77,7 +80,7 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
   const findOpen = useUi((s) => s.findIn === info.id);
   const view = useUi((s) => s.view);
   // Plain mode, full-screen programs, Claude Code and ended terminals use the whole pane.
-  const boxed = info.mode === "improved" && info.kind !== "claude" && info.state !== "fullscreen" && info.state !== "exited" && info.integration !== "none";
+  const boxed = info.mode === "improved" && info.kind !== "claude" && info.kind !== "serial" && info.state !== "fullscreen" && info.state !== "exited" && info.integration !== "none";
 
   // A Claude Code terminal is one xterm: the Claude view borrows it, and the pane takes it back after.
   const lent = view === "claude" && info.kind === "claude";
@@ -95,19 +98,32 @@ function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface:
 
   const question = useUi((s) => s.question);
   useEffect(() => {
-    if (active && view === "terminals" && !question && !findOpen) terminal?.focus();
-  }, [active, view, terminal, maximized, question, findOpen]);
+    if (!active || view !== "terminals" || question || findOpen) return;
+    // Focus already in this pane (a header button reached with Tab) stays where the user put it.
+    if (!screen.current?.closest("[data-pane-id]")?.contains(document.activeElement)) terminal?.focus();
+  }, [active, view, terminal, question, findOpen]);
+
+  // Maximising or restoring hands the keyboard back to the terminal.
+  const wasMaximized = useRef(maximized);
+  useEffect(() => {
+    if (wasMaximized.current === maximized) return;
+    wasMaximized.current = maximized;
+    if (active) terminal?.focus();
+  }, [maximized, active, terminal]);
 
   return (
     <>
       <PaneHeader paneId={pane.id} info={info} maximized={maximized} onDragStart={(event) => props.onDragStart(event, pane.id)} />
       <Offer paneId={pane.id} info={info} />
+      <RecipeBar terminalId={info.id} />
       <div className={styles.body}>
         <div ref={screen} className={styles.screen} data-testid="terminal-screen" />
         {terminal && info.mode === "improved" && info.kind !== "claude" && info.state !== "fullscreen" && <BlockLayer terminal={terminal} info={info} />}
         {findOpen && terminal && <FindBar terminal={terminal} />}
       </div>
-      {info.mode === "improved" && info.integration === "none" && info.state !== "starting" && <p className={styles.quiet}>{t("pane.noMarkers")}</p>}
+      {info.kind === "serial" && <SerialBar info={info} />}
+      {info.state === "exited" && info.kind === "ssh" && <ConnectionHelp info={info} />}
+      {info.mode === "improved" && info.integration === "none" && info.kind !== "serial" && info.state !== "starting" && <p className={styles.quiet}>{t("pane.noMarkers")}</p>}
       <PlainWarning info={info} />
       {boxed && terminal && <InputSlot info={info} terminal={terminal} active={active} />}
       {info.state === "exited" && (

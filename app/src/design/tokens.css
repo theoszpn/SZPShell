@@ -86,6 +86,14 @@
   --zero: 0px;
   /* ---------- Claude Code view ---------- */
   --claude-line: 28px;
+  --list-row: 26px;
+  /* ---------- Palette, suggestions, quick terminal ---------- */
+  --palette-width: 560px;
+  --palette-height: 380px;
+  --palette-top: 12vh;
+  --suggest-width: 320px;
+  --quick-height: 60%;
+  --project-card-min: 400px;
   --card-min: 336px;
   --details-width: 340px;
   --mini-card: 232px;

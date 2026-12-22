@@ -1,5 +1,5 @@
 import type { TerminalInfo, TerminalKind } from "@szpshell/core/types";
-import { ChevronDown, Circle, CircleDashed, CircleSlash, Columns2, Ellipsis, Folder, GitBranch, LoaderCircle, Maximize, Maximize2, Minimize2, Network, Rows2, Search, Sparkles, SquareChevronRight, SquareTerminal, SquareDashedBottomCode, Type, Usb, WandSparkles, X, type LucideIcon } from "lucide-react";
+import { Bell, BellOff, ChevronDown, Circle, CircleDashed, CircleSlash, Columns2, Ellipsis, Folder, GitBranch, LoaderCircle, Maximize, Maximize2, Minimize2, Network, Rows2, Search, Sparkles, SquareChevronRight, SquareTerminal, SquareDashedBottomCode, Type, Usb, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type PointerEvent } from "react";
 import { IconButton } from "../components/Button";
 import { cx } from "../components/cx";
@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { cleanTitle } from "../lib/sanitize";
 import { platform } from "../platform";
 import { useUi } from "../state/ui";
+import { useTerminals } from "../state/terminals";
 import { useWorkspaces } from "../state/workspaces";
 import { goTo } from "./goTo";
 import { PathCrumbs } from "./PathCrumbs";
@@ -59,7 +60,8 @@ export function PaneHeader({ paneId, info, maximized, onDragStart }: Props) {
           </button>
         </>
       ) : (
-        <span className={styles.unknown}>{t("pane.noFolder")}</span>
+        // A remote machine or a board has no folder here: its own name says where this is.
+        <span className={styles.unknown}>{info.kind === "ssh" || info.kind === "serial" ? name : t("pane.noFolder")}</span>
       )}
       {info.gitBranch && (
         <span className={styles.branch} title={t("pane.branch", { name: info.gitBranch })}>
@@ -68,10 +70,13 @@ export function PaneHeader({ paneId, info, maximized, onDragStart }: Props) {
         </span>
       )}
       <span className={styles.end}>
-        <span className={cx(styles.state, info.state === "running" && styles.running, failed && styles.failed)} data-testid="pane-state" data-state={info.state} title={stateLabel}>
-          <State aria-hidden />
-          <span className={styles.word}>{stateLabel}</span>
-        </span>
+        {/* A board's own bar says whether it is connected. */}
+        {info.kind !== "serial" && (
+          <span className={cx(styles.state, info.state === "running" && styles.running, failed && styles.failed)} data-testid="pane-state" data-state={info.state} title={stateLabel}>
+            <State aria-hidden />
+            <span className={styles.word}>{stateLabel}</span>
+          </span>
+        )}
         <span className={styles.actions}>
           <IconButton size="s" label={t("pane.splitRight")} data-testid="split-right" onClick={() => void open({ beside: paneId, side: "right" })}>
             <Columns2 />
@@ -136,6 +141,7 @@ function Subfolders({ anchor, path, onClose, onGo }: { anchor: HTMLElement | nul
 function More({ anchor, paneId, terminalId, onClose }: { anchor: HTMLElement | null; paneId: string; terminalId: string; onClose: () => void }) {
   const workspaces = useWorkspaces((s) => s.workspaces);
   const move = useWorkspaces((s) => s.moveToWorkspace);
+  const notified = useTerminals((s) => s.infos[terminalId]?.notifications ?? true);
   const others = workspaces.filter((w) => !JSON.stringify(w.root).includes(`"${paneId}"`));
   const go = (action: () => void) => () => {
     onClose();
@@ -145,6 +151,9 @@ function More({ anchor, paneId, terminalId, onClose }: { anchor: HTMLElement | n
     <Menu open={anchor !== null} onClose={onClose} anchor={anchor} align="end" label={t("pane.more")}>
       <MenuItem icon={<Search />} testId="find-open" onSelect={go(() => useUi.getState().setFindIn(terminalId))}>
         {t("pane.find")}
+      </MenuItem>
+      <MenuItem icon={notified ? <Bell /> : <BellOff />} testId="toggle-notifications" onSelect={go(() => platform.terminals.setNotifications(terminalId, !notified))}>
+        {t(notified ? "pane.notifyOff" : "pane.notifyOn")}
       </MenuItem>
       <MenuTitle>{t("pane.moveTo")}</MenuTitle>
       {others.map((w) => (

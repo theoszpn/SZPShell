@@ -6,10 +6,13 @@ import { t } from "../../i18n";
 import { when } from "../../lib/format";
 import { panesOf } from "../../lib/tree";
 import { useWorkspaces } from "../../state/workspaces";
+import { useModals } from "../../state/modals";
+import { useSettings } from "../../state/settings";
 import styles from "./StartScreen.module.css";
 
 export function StartScreen() {
   const previous = useWorkspaces((s) => s.previous);
+  const tourSeen = useSettings((s) => s.settings.tourSeen);
   const resumable = previous?.workspaces.filter((w) => w.root) ?? [];
   const terminals = resumable.reduce((sum, w) => sum + panesOf(w.root).length, 0);
   return (
@@ -25,6 +28,11 @@ export function StartScreen() {
           </Button>
         )}
       </div>
+      {!tourSeen && (
+        <Button size="s" variant="ghost" data-testid="start-tour" onClick={() => useModals.getState().open({ type: "tour" })}>
+          {t("help.tour")}
+        </Button>
+      )}
       {previous && (
         <p className={styles.summary} data-testid="resume-summary">
           {t("start.summary", { terminals: t("start.terminals", { count: terminals }), workspaces: t("start.workspaces", { count: resumable.length }), when: when(previous.savedAt) })}

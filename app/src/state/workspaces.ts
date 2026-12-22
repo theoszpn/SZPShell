@@ -1,5 +1,5 @@
 // Workspaces, their split trees and the terminal behind each pane.
-import type { PaneItem, SessionSnapshot, Workspace } from "@szpshell/core/types";
+import type { PaneItem, SerialOptions, SessionSnapshot, Workspace } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
 import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
@@ -15,7 +15,16 @@ export interface OpenOptions {
   beside?: string | null;
   side?: Side;
   newWorkspace?: boolean;
+  /** Name of the pane; for SSH the saved machine, for serial the port: what a restart needs. */
+  title?: string;
+  sshHostId?: string;
+  serial?: SerialOptions;
 }
+
+/** How a serial board is opened when nothing else was chosen. */
+export const SERIAL_DEFAULTS = { baudRate: 115200, lineEnding: "lf", timestamps: false, reconnect: true } as const;
+
+export const QUICK_PANE = "quick";
 
 interface WorkspacesState {
   workspaces: Workspace[];
@@ -30,7 +39,8 @@ interface WorkspacesState {
   offers: Record<string, { command: string | null; claudeSessionId: string | null }>;
 
   init: () => Promise<void>;
-  open: (options?: OpenOptions) => Promise<void>;
+  /** Returns the new pane. */
+  open: (options?: OpenOptions) => Promise<string>;
   start: (paneId: string) => Promise<void>;
   closePane: (paneId: string) => Promise<void>;
   closeWorkspace: (id: string) => Promise<void>;
@@ -100,6 +110,19 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
     return copies;
   };
 
+  /** What a pane was opened with beyond its profile (SSH machine, serial port). */
+  const extras = new Map<string, Pick<OpenOptions, "sshHostId" | "serial">>();
+
+  const connection = async (pane: PaneItem): Promise<Pick<OpenOptions, "sshHostId" | "serial">> => {
+    const known = extras.get(pane.id);
+    if (known) return known;
+    // A restored pane: found again by its name.
+    if (pane.profileId === "serial" && pane.title) return { serial: { path: pane.title, ...SERIAL_DEFAULTS } };
+    if (pane.profileId !== "ssh") return {};
+    const host = (await platform.state.sshHosts()).find((h) => h.name === pane.title);
+    return host ? { sshHostId: host.id } : {};
+  };
+
   return {
     workspaces: [],
     activeId: null,
@@ -113,7 +136,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const [stored, live] = await Promise.all([platform.state.workspaces().catch(() => ({ saved: [], last: null })), platform.terminals.list().catch(() => [])]);
       set({ saved: stored.saved, previous: stored.last && stored.last.workspaces.some((w) => w.root) ? stored.last : null });
       // Claude Code terminals opened from the Claude view have no pane: they stay there.
-      const panes = live.filter((info) => info.kind !== "claude" || info.paneId);
+      const panes = live.filter((info) => (info.kind !== "claude" || info.paneId) && info.paneId !== QUICK_PANE);
       for (const info of live) if (!panes.includes(info)) useTerminals.getState().put(info);
       if (panes.length === 0) return;
       // The window reloaded while programs kept running: put them back where they were.
@@ -153,15 +176,18 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const beside = options.beside ?? workspace.activePaneId;
       const source = beside ? findPane(workspace.root, beside) : null;
       const info = source ? useTerminals.getState().infos[get().terminalOf[source.id] ?? ""] : undefined;
-      const profileId = options.profileId ?? (options.beside && source ? source.profileId : settings.defaultProfileId);
+      const inherited = options.beside && source && source.profileId !== "ssh" && source.profileId !== "serial" ? source.profileId : null;
+      const profileId = options.profileId ?? inherited ?? settings.defaultProfileId;
       // A split starts where the split pane is.
       const cwd = options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder;
-      const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? "powershell", cwd, title: null, claudeSessionId: null, lastCommand: null, mode: null };
+      const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? "powershell", cwd, title: options.title ?? null, claudeSessionId: null, lastCommand: null, mode: null };
+      if (options.sshHostId || options.serial) extras.set(pane.id, { ...(options.sshHostId ? { sshHostId: options.sshHostId } : {}), ...(options.serial ? { serial: options.serial } : {}) });
       const id = workspace.id;
       set({ activeId: id });
       change(id, (w) => ({ root: insertBeside(w.root, beside, options.side ?? "right", pane), activePaneId: pane.id, maximizedPaneId: null }));
       useUi.getState().show("terminals");
       await get().start(pane.id);
+      return pane.id;
     },
 
     async start(paneId) {
@@ -174,7 +200,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         return { failed };
       });
       try {
-        const info = await platform.terminals.create({ profileId: pane.profileId, cwd: pane.cwd, title: pane.title, cols: 80, rows: 24, mode: pane.mode ?? settings.defaultMode, paneId });
+        const info = await platform.terminals.create({ ...(await connection(pane)), profileId: pane.profileId, cwd: pane.cwd, title: pane.title, cols: 80, rows: 24, mode: pane.mode ?? settings.defaultMode, paneId });
         // The pane may have been closed while the shell was starting.
         if (!workspaceOfPane(get().workspaces, paneId)) return void platform.terminals.close(info.id, true);
         // A newer update may have arrived already: it wins.

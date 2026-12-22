@@ -49,5 +49,20 @@
   "settings.data.workspaces": "Workspaces",
   "settings.data.items": "{{count}} items",
   "settings.data.items.one": "{{count}} item",
-  "settings.about": "SZPShell {{version}}"
+  "settings.about": "SZPShell {{version}}",
+  "settings.alerts": "Alerts and safety",
+  "settings.notifications": "Windows notifications",
+  "settings.notifications.hint": "When a long command ends or a program waits for you, out of sight.",
+  "settings.danger": "Confirm destructive commands",
+  "settings.danger.hint": "Plain mode has no such protection.",
+  "settings.quick.hint": "A global shortcut drops one terminal over the current program. It works while SZPShell runs.",
+  "settings.quick.chord": "Quick terminal shortcut",
+  "settings.folders": "Folder search",
+  "settings.folders.roots": "Indexed folders",
+  "settings.folders.hint": "Their sub-folders can be found by name.",
+  "settings.folders.default": "None chosen: your home folder and the first levels of C:\\ are indexed.",
+  "settings.folders.add": "Add a folder…",
+  "settings.folders.remove": "Stop indexing {{name}}",
+  "settings.privacy.history": "Command history is kept locally; lines with secret-looking values are not saved.",
+  "settings.privacy.output": "Terminal output is not saved to disk."
 }

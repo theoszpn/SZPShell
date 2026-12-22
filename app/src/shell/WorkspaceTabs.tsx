@@ -16,6 +16,7 @@ export function WorkspaceTabs() {
   const [savedName, setSavedName] = useState<string | null>(null);
   const { select, rename, save, closeWorkspace } = useWorkspaces.getState();
   const current = workspaces.find((w) => w.id === menu?.id);
+  const shownTab = workspaces.find((w) => w.id === activeId);
 
   const act = (action: (id: string) => void) => () => {
     const id = menu!.id;
@@ -32,11 +33,14 @@ export function WorkspaceTabs() {
   };
 
   return (
-    <div className={styles.tabs} role="tablist" aria-label={t("strip.workspaces")}>
+    <div className={styles.tabs}>
+      {/* display: contents lets the options button sit visually beside the active tab without being
+          a child of the tablist, which may hold tabs only. */}
+      <div className={styles.list} role="tablist" aria-label={t("strip.workspaces")}>
       {workspaces.map((workspace, index) => {
         const active = workspace.id === activeId;
         return (
-          <span key={workspace.id} className={cx(styles.tab, active && inTerminals && styles.active)} data-workspace-tab={workspace.id}>
+          <span key={workspace.id} role="presentation" className={cx(styles.tab, active && inTerminals && styles.active)} style={{ order: index * 2 }} data-workspace-tab={workspace.id}>
             {editing === workspace.id ? (
               <input
                 className={styles.name}
@@ -55,41 +59,43 @@ export function WorkspaceTabs() {
                 }}
               />
             ) : (
-              <>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  className={styles.label}
-                  data-testid="workspace-tab"
-                  title={workspace.name}
-                  onClick={() => select(workspace.id)}
-                  onDoubleClick={() => setEditing(workspace.id)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setMenu({ id: workspace.id, anchor: e.currentTarget });
-                  }}
-                  onKeyDown={(e) => move(e, index)}
-                >
-                  {workspace.name}
-                </button>
-                <button
-                  type="button"
-                  className={styles.options}
-                  aria-label={t("tab.options", { name: workspace.name })}
-                  title={t("tab.options", { name: workspace.name })}
-                  aria-haspopup="menu"
-                  data-testid="workspace-options"
-                  onClick={(e) => setMenu({ id: workspace.id, anchor: e.currentTarget })}
-                >
-                  <ChevronDown aria-hidden />
-                </button>
-              </>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={styles.label}
+                data-testid="workspace-tab"
+                title={workspace.name}
+                onClick={() => select(workspace.id)}
+                onDoubleClick={() => setEditing(workspace.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ id: workspace.id, anchor: e.currentTarget });
+                }}
+                onKeyDown={(e) => move(e, index)}
+              >
+                {workspace.name}
+              </button>
             )}
           </span>
         );
       })}
+      </div>
+      {shownTab && editing !== shownTab.id && (
+        <button
+          type="button"
+          className={cx(styles.options, inTerminals && styles.optionsActive)}
+          style={{ order: workspaces.indexOf(shownTab) * 2 + 1 }}
+          aria-label={t("tab.options", { name: shownTab.name })}
+          title={t("tab.options", { name: shownTab.name })}
+          aria-haspopup="menu"
+          data-testid="workspace-options"
+          onClick={(e) => setMenu({ id: shownTab.id, anchor: e.currentTarget })}
+        >
+          <ChevronDown aria-hidden />
+        </button>
+      )}
       <Menu open={menu !== null} onClose={() => setMenu(null)} anchor={menu?.anchor ?? null} label={t("tab.options", { name: current?.name ?? "" })}>
         <MenuItem icon={<Pencil />} testId="workspace-rename" onSelect={act(setEditing)}>
           {t("tab.rename")}
@@ -112,7 +118,7 @@ export function WorkspaceTabs() {
         </MenuItem>
       </Menu>
       {savedName && (
-        <span className={styles.saved} role="status">
+        <span className={styles.saved} style={{ order: workspaces.length * 2 }} role="status">
           {t("tab.saved", { name: savedName })}
         </span>
       )}

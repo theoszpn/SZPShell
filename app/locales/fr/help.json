@@ -14,8 +14,17 @@
   "help.shortcuts": "Raccourcis",
   "help.shortcuts.note": "Ils se modifient dans les Réglages. Ctrl+C copie le texte sélectionné, sinon il interrompt le programme. Ctrl+V colle, sauf dans une session Claude Code où le programme s’en sert.",
   "help.stored": "Ce qui est enregistré",
-  "help.stored.body": "Sur cet ordinateur seulement : réglages, espaces de travail et historique des commandes. La sortie des terminaux n’est jamais enregistrée.",
+  "help.stored.body": "Sur cet ordinateur seulement : réglages, espaces de travail, historique, commandes enregistrées, projets, dossiers visités, machines SSH et événements de Claude Code. Aucun mot de passe, aucune clé, aucune sortie de terminal.",
   "help.limits": "Limites",
   "help.limits.plain": "Le mode simple est un terminal classique, sans champ de saisie.",
-  "help.limits.cmd": "Dans l’Invite de commandes, les codes de sortie ne sont pas connus."
+  "help.limits.cmd": "Dans l’Invite de commandes, les codes de sortie ne sont pas connus.",
+  "help.tour.about": "Cinq étapes courtes : ouvrir des terminaux, le champ de saisie, diviser, les dossiers et Claude Code.",
+  "help.tour.play": "Lancer la visite",
+  "help.tour.claude": "La vue Claude Code montre toutes les sessions et place en premier celles qui vous attendent. Ctrl+Maj+P trouve tout le reste.",
+  "help.limits.serial": "L’horodatage d’une carte est ajouté à l’arrivée des lignes, et disparaît si la fenêtre se recharge.",
+  "help.limits.claude": "Les sessions Claude Code lancées hors de SZPShell montrent moins d’informations.",
+  "tour.title": "Visite, étape {{step}} sur {{count}}",
+  "tour.back": "Précédent",
+  "tour.next": "Suivant",
+  "tour.done": "Terminer"
 }

@@ -26,7 +26,8 @@ export function Rail() {
   const { show, togglePanel } = useUi.getState();
   // Seen from anywhere: how many Claude Code sessions wait for the user.
   const asking = useClaude((s) => Object.values(s.sessions).filter((each) => each.state.value === "needs-you").length);
-  const page = (id: View, icon: LucideIcon) => <Item id={id} icon={icon} asking={id === "claude" ? asking : 0} current={view === id} onClick={() => show(view === id && id !== "terminals" ? "terminals" : id)} />;
+  // A full view is a place, not a panel: a second click stays there.
+  const page = (id: View, icon: LucideIcon) => <Item id={id} icon={icon} asking={id === "claude" ? asking : 0} current={view === id} onClick={() => show(id)} />;
   const side = (id: Panel, icon: LucideIcon) => <Item id={id} icon={icon} current={panel === id} onClick={() => togglePanel(id)} />;
   return (
     <nav className={styles.rail} aria-label={t("rail.label")} data-testid="rail">

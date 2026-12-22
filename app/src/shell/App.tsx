@@ -12,6 +12,10 @@ import { HelpView } from "../views/help/HelpView";
 import { ProjectsView } from "../views/projects/ProjectsView";
 import { SettingsView } from "../views/settings/SettingsView";
 import { TerminalsView } from "../views/terminals/TerminalsView";
+import { Palette } from "../views/palette/Palette";
+import { ConfirmCommands } from "../views/projects/ConfirmCommands";
+import { QuickTerminal } from "../views/quick/QuickTerminal";
+import { Modals } from "./Modals";
 import { DangerDialog } from "./DangerDialog";
 import { Dialogs } from "./Dialogs";
 import { LinkMenu } from "./LinkMenu";
@@ -61,14 +65,18 @@ export function App() {
             </div>
             {Full && (
               // A page that scrolls must be reachable by the keyboard.
-              <ScrollRegion key={view} className={cx(styles.layer, styles.full)} label={t(`rail.${view}`)}>
+              <ScrollRegion key={view} className={cx(styles.layer, styles.full)} label={t(`rail.${view}`)} autoFocus={view !== "claude"}>
                 <Full />
               </ScrollRegion>
             )}
+            <QuickTerminal />
             <OutputSheet />
           </main>
         </div>
       </div>
+      <Palette />
+      <Modals />
+      <ConfirmCommands />
       <Dialogs />
       <DangerDialog />
       <LinkMenu />

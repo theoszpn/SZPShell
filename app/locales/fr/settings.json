@@ -49,5 +49,20 @@
   "settings.data.workspaces": "Espaces de travail",
   "settings.data.items": "{{count}} éléments",
   "settings.data.items.one": "{{count}} élément",
-  "settings.about": "SZPShell {{version}}"
+  "settings.about": "SZPShell {{version}}",
+  "settings.alerts": "Alertes et sécurité",
+  "settings.notifications": "Notifications Windows",
+  "settings.notifications.hint": "Quand une longue commande finit ou qu’un programme vous attend, hors de vue.",
+  "settings.danger": "Confirmer les commandes destructives",
+  "settings.danger.hint": "Le mode simple n’a pas cette protection.",
+  "settings.quick.hint": "Un raccourci global fait descendre un terminal par-dessus le programme en cours. Il fonctionne tant que SZPShell est ouvert.",
+  "settings.quick.chord": "Raccourci du terminal rapide",
+  "settings.folders": "Recherche de dossiers",
+  "settings.folders.roots": "Dossiers indexés",
+  "settings.folders.hint": "Leurs sous-dossiers se trouvent par leur nom.",
+  "settings.folders.default": "Aucun choisi : votre dossier personnel et les premiers niveaux de C:\\ sont indexés.",
+  "settings.folders.add": "Ajouter un dossier…",
+  "settings.folders.remove": "Ne plus indexer {{name}}",
+  "settings.privacy.history": "L’historique des commandes reste sur cet ordinateur ; les lignes qui semblent contenir un secret ne sont pas enregistrées.",
+  "settings.privacy.output": "La sortie des terminaux n’est pas enregistrée sur le disque."
 }

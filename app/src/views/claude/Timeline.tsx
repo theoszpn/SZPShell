@@ -18,7 +18,7 @@ import styles from "./timeline.module.css";
 
 /** Widths in pixels used to lay marks out. */
 const MARK = 22;
-const MIN_BAR = 6;
+const MIN_BAR = 16;
 const GLYPH = 7;
 const TICK = 72;
 const MAX_ZOOM = 32;
@@ -162,6 +162,11 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
         const name = t("claude.timeline.agent", { task: label, state: t(`claude.agents.state.${agent.state}`), from: clockTime(agent.startedAt), to: agent.endedAt ? clockTime(agent.endedAt) : t("claude.timeline.stillRunning") });
         const Icon = agent.state === "failed" && fits(w, "") ? CircleX : null;
         const written = w >= 8 * GLYPH;
+        const initial = Icon ? null : (
+          <span className={styles.initial} aria-hidden>
+            {(agent.type || label).charAt(0).toUpperCase()}
+          </span>
+        );
         return (
           <button
             key={agent.id}
@@ -178,7 +183,7 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
             onClick={() => setPicked({ type: "agent", agent })}
           >
             {Icon && <Icon aria-hidden />}
-            {written && <span>{label}</span>}
+            {written ? <span>{label}</span> : initial}
           </button>
         );
       }),

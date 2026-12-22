@@ -1,0 +1,12 @@
+{
+  "palette.title": "Palette de commandes",
+  "palette.field": "Action, commande, dossier, projet, session…",
+  "palette.results": "Résultats",
+  "palette.none": "Rien ne correspond à « {{query}} ».",
+  "palette.theme": "Basculer entre clair et sombre",
+  "palette.group.action": "Action",
+  "palette.group.command": "Commande",
+  "palette.group.folder": "Dossier",
+  "palette.group.project": "Projet",
+  "palette.group.session": "Session"
+}

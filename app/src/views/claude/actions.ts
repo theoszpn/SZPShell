@@ -77,6 +77,12 @@ export async function endSession(session: ClaudeSession): Promise<void> {
   if (pane) await closePane(pane);
 }
 
+export async function removeSession(session: ClaudeSession): Promise<void> {
+  const yes = await useUi.getState().ask({ title: t("claude.remove.title", { name: sessionName(session) }), body: t("claude.remove.body"), action: t("claude.action.remove"), danger: true });
+  if (!yes) return;
+  if (!(await useClaude.getState().remove(session.id))) useUi.getState().fail(t("claude.remove.failed"));
+}
+
 export function stopSession(session: ClaudeSession): void {
   void platform.claude.stop(session.id).then((done) => done || useUi.getState().fail(t("claude.stop.failed")));
 }

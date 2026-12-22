@@ -29,6 +29,7 @@ export const SHORTCUT_IDS = [
   "view-projects",
   "panel-commands",
   "panel-folders",
+  "palette",
   "help",
 ] as const;
 
@@ -58,6 +59,7 @@ const DEFAULT_CHORDS: Record<ShortcutId, string> = {
   "view-projects": "Ctrl+Shift+J",
   "panel-commands": "Ctrl+Shift+K",
   "panel-folders": "Ctrl+Shift+O",
+  palette: "Ctrl+Shift+P",
   help: "F1",
 };
 

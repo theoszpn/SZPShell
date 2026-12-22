@@ -1,0 +1,16 @@
+.list {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+
+.sample {
+  position: absolute;
+  height: var(--list-row);
+  visibility: hidden;
+}
+
+.row {
+  height: var(--list-row);
+  overflow: hidden;
+}

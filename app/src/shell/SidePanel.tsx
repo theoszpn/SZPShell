@@ -12,7 +12,8 @@ export function SidePanel({ title, testId, children }: { title: string; testId: 
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    // A search field asks for the keyboard; otherwise the panel itself takes it.
+    (ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current)?.focus();
     return () => {
       if (!document.activeElement || document.activeElement === document.body) before?.focus();
     };

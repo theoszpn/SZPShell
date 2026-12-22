@@ -46,6 +46,8 @@ interface ClaudeState {
   loadEvents: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
   deleteEvents: () => Promise<void>;
+  /** Takes an ended session off the list, with its stored events. */
+  remove: (id: string) => Promise<boolean>;
 }
 
 const KEPT = "szpshell.claude-view";
@@ -116,6 +118,15 @@ export const useClaude = create<ClaudeState>((set, get) => ({
     } catch {
       set({ loaded: "failed" });
     }
+  },
+  async remove(id) {
+    if (!(await platform.claude.remove(id).catch(() => false))) return false;
+    set((s) => {
+      const { [id]: _session, ...sessions } = s.sessions;
+      const { [id]: _events, ...events } = s.events;
+      return { sessions, events, slots: s.slots.filter((slot) => slot !== id), selected: s.selected === id ? null : s.selected, dialog: null };
+    });
+    return true;
   },
   async deleteEvents() {
     await platform.claude.deleteEvents(null);

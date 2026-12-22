@@ -71,6 +71,11 @@ function check(segment: Segment, previous: Segment | null): Hit[] {
       if (args.some((a) => /^of=/.test(a.text))) hits.push({ level: "destructive", rule: "disk-tool", targets: args.filter((a) => /^of=/.test(a.text)).map((a) => a.text.slice(3)) });
       break;
     case "git": {
+      // Skip git's own options before the subcommand: `git -C . reset --hard`, `git -c a=b push -f`.
+      let g = 0;
+      while (g < args.length && !args[g]!.quoted && /^-/.test(args[g]!.text)) g += /^(-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/.test(args[g]!.text) ? 2 : 1;
+      const sub = (args[g]?.text ?? "").toLowerCase();
+      const rest = args.slice(g + 1);
       if (sub === "reset" && hasFlag(rest, /^--hard$/)) hits.push({ level: "destructive", rule: "git-reset-hard" });
       else if (sub === "clean" && (hasShort(rest, "f") || hasFlag(rest, /^--force$/))) hits.push({ level: "destructive", rule: "git-clean" });
       else if (sub === "push" && (hasFlag(rest, /^(--force|--force-with-lease(=.*)?|--mirror|--delete)$/) || hasShort(rest, "f") || plain(rest).some((t) => /^\+|^:/.test(t)))) hits.push({ level: "destructive", rule: "git-push-force" });

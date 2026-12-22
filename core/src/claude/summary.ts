@@ -24,7 +24,7 @@ export function buildSummary(
   const lastTest = tests[tests.length - 1];
   const starts = sorted.filter((e) => e.type === "subagent-start");
   const state = session.state.value;
-  const ending: NightSummary["ending"] = state === "working" ? "still-working" : state;
+  const ending: NightSummary["ending"] = state === "working" || state === "starting" ? "still-working" : state;
 
   // A question is open when nothing happened in the session after it was asked.
   const lastActivity = sorted.filter((e) => e.type !== "question" && e.type !== "notification" && e.type !== "status").pop()?.time ?? 0;

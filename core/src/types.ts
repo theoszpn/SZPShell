@@ -244,7 +244,8 @@ export interface PortUser {
 // ── Claude Code ─────────────────────────────────────────────────────────────
 
 /** SPEC 8.3, in display order. */
-export type ClaudeState = "needs-you" | "working" | "waiting-limit" | "done" | "error" | "ended";
+/** `starting`: the program was started but Claude Code has not said anything yet (it may be showing its own trust or login screen). */
+export type ClaudeState = "starting" | "needs-you" | "working" | "waiting-limit" | "done" | "error" | "ended";
 export type WaitingReason = "permission" | "question" | "plan" | "input" | null;
 export type ClaudePermissionMode = "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions";
 
@@ -446,9 +447,27 @@ export interface SavedPrompt {
 export interface NightCheck {
   id: "power" | "disk" | "awake" | "windows-update" | "permission-mode" | "auto-continue" | "git-clean" | "trusted";
   state: "ok" | "warning" | "problem" | "unknown";
-  /** Facts for the translated sentence. */
+  /**
+   * Facts for the translated sentence. Exactly these keys, whoever produces them:
+   * power { plugged: boolean | null }, disk { freeGb: number | null }, awake { on: boolean },
+   * windows-update { restartPending: boolean | null, paused: boolean | null },
+   * permission-mode { mode: string, deniesQuestions: boolean | null }, auto-continue { value: boolean | null },
+   * git-clean { repository: boolean, changes: number | null }, trusted { trusted: boolean | null }.
+   */
   facts: Record<string, string | number | boolean | null>;
 }
+
+/** The fact keys each night check carries (see NightCheck.facts). */
+export const NIGHT_FACTS: Record<NightCheck["id"], readonly string[]> = {
+  power: ["plugged"],
+  disk: ["freeGb"],
+  awake: ["on"],
+  "windows-update": ["restartPending", "paused"],
+  "permission-mode": ["mode", "deniesQuestions"],
+  "auto-continue": ["value"],
+  "git-clean": ["repository", "changes"],
+  trusted: ["trusted"],
+};
 
 /** Morning summary: only recorded facts. */
 export interface NightSummary {

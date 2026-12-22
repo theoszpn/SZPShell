@@ -56,7 +56,7 @@ export function newSession(id: string, folder: string, now: number, source: Clau
       name: null,
       source,
       terminalId: null,
-      state: { value: "done", updatedAt: now },
+      state: { value: "starting", updatedAt: now },
       waitingReason: null,
       pending: [],
       now: null,
@@ -90,7 +90,7 @@ export function sessionIdOf(raw: unknown): string | null {
 
 /** Order for lists: Needs you first (SPEC 8.3). */
 export function attentionRank(state: ClaudeState): number {
-  return ["needs-you", "error", "waiting-limit", "working", "done", "ended"].indexOf(state);
+  return ["needs-you", "error", "waiting-limit", "working", "starting", "done", "ended"].indexOf(state);
 }
 
 function timed<T>(value: T, now: number): Timed<T> {
@@ -227,6 +227,9 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
     events.push({ time: now, sessionId: s.id, subagentId: agentId, type, label: clean(label, 200), details });
   };
   const alive = s.state.value !== "ended";
+  // The main session moving on says nothing about a dialog one of its subagents still shows:
+  // only the main agent's own requests are closed by its prompt, stop or failure.
+  const mainOnly = (pid: string) => (memo.waiting[pid]?.agent ?? "") === "";
 
   switch (name) {
     case "SessionStart": {
@@ -248,7 +251,7 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       if (goal && !/^clear\s*$/i.test(goal[1]!)) s.goal = timed(clean(goal[1]!, 2000), now);
       memo.stopSeen = false;
       s.lastError = null;
-      closePending(t, () => true, "gone", effects);
+      closePending(t, mainOnly, "gone", effects);
       if (alive) {
         s.now = timed({ key: "claude.now.thinking", detail: "" }, now);
         settle(t, now);
@@ -293,15 +296,17 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       if (existing) break;
       const plan = tool === "ExitPlanMode";
       const question = tool === "AskUserQuestion";
+      const shown = plan ? { text: clean(str(input.plan, 20000) ?? "", 20000), complete: true } : permissionDetail(tool, input);
       const request: PendingRequest = {
         id: context.requestId ?? `p${memo.nextId++}`,
         kind: plan ? "plan" : question ? "question" : "permission",
         toolName: clean(tool, 80),
-        detail: plan ? clean(str(input.plan, 20000) ?? "", 20000) : permissionDetail(tool, input),
+        detail: shown.text,
         ...(question ? { questions: readQuestions(input) } : {}),
         askedAt: now,
         // Only a plain permission held by the server can be answered from a card.
-        answerable: !plan && !question && context.requestId !== undefined,
+        // And only when the card shows all of what would be approved.
+        answerable: !plan && !question && context.requestId !== undefined && shown.complete,
       };
       if (!alive) break;
       s.pending.push(request);
@@ -376,7 +381,7 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       const message = str(data.last_assistant_message, 20000);
       if (message !== null && message.trim() !== "") s.lastMessage = timed(clean(firstLine(message, 300), 300), now);
       memo.stopSeen = true;
-      closePending(t, () => true, "gone", effects);
+      closePending(t, mainOnly, "gone", effects);
       if (alive) settle(t, now);
       event("stop", s.lastMessage?.value ?? "Turn finished", {});
       break;
@@ -385,7 +390,7 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       const error = clean(str(data.error, 200) ?? "unknown", 80);
       const detail = firstLine(str(data.error_details, 2000) ?? "", 200);
       memo.stopSeen = true;
-      closePending(t, () => true, "gone", effects);
+      closePending(t, mainOnly, "gone", effects);
       if (error === "rate_limit") {
         if (alive) {
           s.state = timed("waiting-limit", now);

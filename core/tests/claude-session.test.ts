@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerFromCard, applyHook, applyStatusLine, attentionRank, markGone, type Tracked } from "../src/claude/session";
+import { answerFromCard, applyHook, applyStatusLine, attentionRank, markGone, newSession, type Tracked } from "../src/claude/session";
 import { buildClaudeArgs, buildClaudeSettings, displayCommand, INFO_EVENTS } from "../src/claude/settings";
 import { buildSummary } from "../src/claude/summary";
 import { describeTool, permissionDetail } from "../src/claude/actions";
@@ -31,6 +31,8 @@ describe("session states", () => {
   it("goes from ready to working to done on a simple turn", () => {
     const a = run([{ hook_event_name: "SessionStart", source: "startup" }]);
     expect(a.tracked.session.state.value).toBe("done");
+    // Before Claude Code has said anything, the session is not "ready": it may be showing its own trust screen.
+    expect(newSession("s1", "C:\\Projets\\meteo", 1).session.state.value).toBe("starting");
     const b = run([{ hook_event_name: "UserPromptSubmit", prompt: "Add a readme", prompt_id: "p1" }, { hook_event_name: "PreToolUse", ...write }], a.tracked);
     expect(b.tracked.session.state.value).toBe("working");
     expect(b.tracked.session.now?.value).toEqual({ key: "claude.now.writing", detail: "note.txt" });
@@ -114,6 +116,39 @@ describe("session states", () => {
     const end = run([{ hook_event_name: "SubagentStop", agent_id: "ag1", agent_type: "reviewer", last_assistant_message: "All good" }], r.tracked);
     expect(end.tracked.session.state.value).toBe("done");
     expect(end.tracked.session.subagents[0]).toMatchObject({ state: "done", finalMessage: "All good" });
+  });
+
+  it("keeps a subagent's permission when the main session stops or gets a new prompt", () => {
+    const sub = { agent_id: "ag1", agent_type: "builder" };
+    const bash = { tool_name: "Bash", tool_input: { command: "npm install" } };
+    const r = run(
+      [
+        { hook_event_name: "SubagentStart", ...sub },
+        { hook_event_name: "PreToolUse", ...sub, ...bash, tool_use_id: "s1" },
+        { hook_event_name: "PermissionRequest", ...sub, ...bash },
+        { hook_event_name: "Stop", last_assistant_message: "Waiting for the agent" },
+        { hook_event_name: "UserPromptSubmit", prompt: "and also this", prompt_id: "p2" },
+      ],
+      null,
+      ["req-sub"],
+    );
+    expect(r.effects).toEqual(["open:req-sub"]);
+    expect(r.tracked.session.pending.map((p) => p.id)).toEqual(["req-sub"]);
+    expect(r.tracked.session.state.value).toBe("needs-you");
+    const done = run([{ hook_event_name: "PostToolUse", ...sub, ...bash, tool_use_id: "s1" }], r.tracked);
+    expect(done.effects).toEqual(["close:req-sub:terminal"]);
+  });
+
+  it("shows every argument of an unknown tool, and refuses a card answer when the text had to be cut", () => {
+    const mcp = run([{ hook_event_name: "PermissionRequest", tool_name: "mcp__files__remove", tool_input: { path: "C:\\data", action: "delete", recursive: true } }], null, ["r1"]);
+    const detail = mcp.tracked.session.pending[0]!.detail;
+    expect(detail).toContain("delete");
+    expect(detail).toContain("recursive");
+    expect(mcp.tracked.session.pending[0]!.answerable).toBe(true);
+    const args = run([{ hook_event_name: "PermissionRequest", tool_name: "Run", tool_input: { command: "git", args: ["push", "--force"] } }], null, ["r2"]);
+    expect(args.tracked.session.pending[0]!.detail).toContain("--force");
+    const huge = run([{ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "echo " + "x".repeat(70000) } }], null, ["r3"]);
+    expect(huge.tracked.session.pending[0]!.answerable).toBe(false);
   });
 
   it("ignores the stop of a helper that never started", () => {
@@ -224,7 +259,7 @@ describe("tool words", () => {
 
   it("shows a permission's command complete", () => {
     const long = `python build.py ${"--flag ".repeat(200)}`.trim();
-    expect(permissionDetail("Bash", { command: long })).toBe(long);
+    expect(permissionDetail("Bash", { command: long })).toEqual({ text: long, complete: true });
   });
 });
 

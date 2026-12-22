@@ -76,20 +76,38 @@ function fileWords(key: string, verb: string, file: string | null): ToolWords {
   return { key, detail: name, label: `${verb} ${name}`.trim(), path };
 }
 
-/** The complete command or file of a permission request, for the card. Secrets stay: the user must see what he approves. */
-export function permissionDetail(toolName: string, input: unknown): string {
+/** Tools whose request is fully described by one field. Anything else is shown whole. */
+const SHOWN_BY: Record<string, string[]> = {
+  Bash: ["command"],
+  PowerShell: ["command"],
+  Write: ["file_path"],
+  Edit: ["file_path"],
+  MultiEdit: ["file_path"],
+  NotebookEdit: ["notebook_path"],
+  Read: ["file_path"],
+  WebFetch: ["url"],
+  WebSearch: ["query"],
+};
+const MAX_DETAIL = 60000;
+
+/**
+ * What a permission request asks for, for the card. Secrets stay: the user must see what he approves.
+ * `complete` is false when the text had to be cut: such a request must not be answerable from a card.
+ */
+export function permissionDetail(toolName: string, input: unknown): { text: string; complete: boolean } {
   const data = bag(input) ?? {};
-  const command = str(data.command, 20000);
-  if (command !== null) return clean(command.replace(/\r?\n/g, "\n"), 20000);
-  const file = str(data.file_path) ?? str(data.path) ?? str(data.notebook_path);
-  if (file !== null) return clean(file, 2000);
-  const url = str(data.url) ?? str(data.query);
-  if (url !== null) return clean(url, 2000);
-  let text = "";
-  try {
-    text = JSON.stringify(data, null, 1) ?? "";
-  } catch {
-    text = "";
+  const field = SHOWN_BY[toolName]?.find((f) => typeof data[f] === "string");
+  let raw: string;
+  if (field !== undefined) raw = (data[field] as string).replace(/\r\n/g, "\n");
+  else {
+    // An unknown tool (MCP and others): every argument matters, so all of them are shown.
+    try {
+      raw = JSON.stringify(data, null, 2) ?? "";
+    } catch {
+      raw = "";
+    }
+    if (raw === "" || raw === "{}") raw = clean(toolName, 80);
   }
-  return clean(text.replace(/\n\s*/g, " "), 2000) || clean(toolName, 80);
+  const text = clean(raw, MAX_DETAIL);
+  return { text, complete: raw.trim().length <= MAX_DETAIL && raw.trim() !== "" };
 }

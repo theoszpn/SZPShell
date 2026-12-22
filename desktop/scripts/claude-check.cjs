@@ -339,14 +339,128 @@ async function scenarios() {
     const block = (await terminals("attach", info.id)).blocks.at(-1);
     same(`typed ${profile}: exit code of claude on its block`, [block.command, block.exitCode], ['claude "x"', 1]);
     check(`typed ${profile}: crash seen`, !!(await until(async () => (await inPage((i) => Object.values(window.__log.sessions).some((v) => v.terminalId === i && v.state.value === "error"), info.id)), 15_000)));
+    await resumedByHand(profile, info.id, submit, prompt);
     await terminals("close", info.id, true);
   }
+
+  await resumedElsewhere();
+  await resumedInside();
+  await nightWithoutWindow();
+  await bridgeOff();
 
   same("claude data can be deleted", await (async () => {
     await claude("deleteEvents", null);
     return (await inPage(() => window.szpshell.state.stored())).some((s) => s.kind === "claude-events");
   })(), false);
   same("the user's Claude settings are untouched", fs.readFileSync(path.join(home, ".claude", "settings.json"), "utf8"), userSettings);
+}
+
+// ── A session that starts again ─────────────────────────────────────────────
+
+/** The session is alive in that terminal, and a card can answer what it asks. */
+async function aliveAndAnswerable(label, id, terminalId) {
+  const request = await until(async () => (await session(id))?.pending.find((p) => p.answerable), 30_000);
+  // Past every delayed "the program is gone" (1.5 s and 3 s).
+  await sleep(3500);
+  const s = await session(id);
+  same(`${label}: alive, in that terminal, its request open`, [s?.state.value, s?.terminalId === terminalId, s?.pending.some((p) => p.id === request?.id && p.answerable)], ["needs-you", true, true]);
+  same(`${label}: the card answers it`, request ? await claude("answerPermission", id, request.id, { behavior: "allow" }) : false, true);
+}
+
+/** `claude --resume <id>` typed right after the program died without saying goodbye. */
+async function resumedByHand(profile, terminalId, submit, prompt) {
+  const ps = profile === "powershell";
+  await submit(ps ? "$env:FAKE_CLAUDE_SCENARIO='crash'" : "export FAKE_CLAUDE_SCENARIO=crash");
+  await prompt();
+  await submit('claude "avant la panne"');
+  const id = await until(() => inPage((i) => window.__log.infos[i]?.claudeSessionId, terminalId), 30_000);
+  await until(async () => (await inPage((i) => window.__log.infos[i]?.state, terminalId)) === "prompt", 30_000);
+  check(`resume typed ${profile}: the first life is there`, !!id);
+  if (!id) return;
+  await submit(ps ? `$env:FAKE_CLAUDE_SCENARIO='permission'; claude --resume ${id} "suite"` : `FAKE_CLAUDE_SCENARIO=permission claude --resume ${id} "suite"`);
+  await aliveAndAnswerable(`resume typed ${profile}`, id, terminalId);
+}
+
+/** A Claude pane dies, and the session is resumed at once in another one. */
+async function resumedElsewhere() {
+  const run = await start("crash", { speed: 30 });
+  await until(async () => (await inPage((i) => window.__log.infos[i]?.state, run.terminal)) === "exited", 30_000);
+  Object.assign(process.env, { FAKE_CLAUDE_SCENARIO: "permission", FAKE_CLAUDE_SPEED: "10", FAKE_CLAUDE_FACTS: path.join(work, "facts-resumed.json") });
+  const info = await claude("start", { folder: run.cwd, model: "haiku", effort: null, mode: "default", name: null, prompt: "suite", resumeId: run.id }, 120, 30, null);
+  await aliveAndAnswerable("resume in a new pane", run.id, info.id);
+  await terminals("close", run.terminal, true);
+  await sleep(500);
+  check("resume in a new pane: closing the old one leaves it alive", !["ended", "error"].includes((await session(run.id))?.state.value), (await session(run.id))?.state.value);
+  await terminals("close", info.id, true);
+}
+
+/** What Claude Code sends, sent by hand: `/resume` inside a session, `claude -c`, late messages. */
+async function resumedInside() {
+  const bridge = path.join(userData, "bridge");
+  const token = fs.readFileSync(path.join(bridge, "hdr.txt"), "utf8").split(":")[1].trim();
+  const port = /127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(bridge, fs.readdirSync(bridge).find((f) => f.startsWith("settings-"))), "utf8"))[1];
+  const post = (terminal, body) =>
+    fetch(`http://127.0.0.1:${port}/hook?t=${terminal}`, { method: "POST", headers: { "X-SZP-Token": token, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.text());
+  const cwd = folder("inside");
+  const hook = (terminal, id, name, extra = {}) => post(terminal, { hook_event_name: name, session_id: id, cwd, ...extra });
+  const shell = async () => {
+    const info = await terminals("create", { profileId: "powershell", cwd, cols: 100, rows: 30 });
+    await terminals("attach", info.id);
+    await until(() => inPage((i) => window.__log.infos[i]?.state === "prompt", info.id), 30_000);
+    // A program at work in it, as Claude Code would be.
+    await terminals("submit", info.id, "Start-Sleep 60");
+    await until(() => inPage((i) => window.__log.infos[i]?.state === "running", info.id), 10_000);
+    return info.id;
+  };
+  const one = await shell();
+  const two = await shell();
+  const ask = async (label, terminal, id, command) => {
+    const answer = hook(terminal, id, "PermissionRequest", { tool_name: "Bash", tool_input: { command } });
+    const request = await until(async () => (await session(id))?.pending.find((p) => p.answerable), 10_000);
+    same(`${label}: its request is answerable`, [(await session(id))?.state.value, (await session(id))?.terminalId === terminal, !!request], ["needs-you", true, true]);
+    same(`${label}: the card answers it`, request ? await claude("answerPermission", id, request.id, { behavior: "allow" }) : false, true);
+    check(`${label}: the hook receives the answer`, (await answer).includes('"allow"'));
+  };
+  await hook(one, "inside-a", "SessionStart", { source: "startup" });
+  check("inside: first session", !!(await until(() => inPage((i) => window.__log.infos[i]?.claudeSessionId === "inside-a", one), 10_000)));
+  // /resume: the end of one, the start of another, in the same terminal.
+  await hook(one, "inside-a", "SessionEnd", { reason: "resume" });
+  await hook(one, "inside-b", "SessionStart", { source: "resume" });
+  await ask("/resume", one, "inside-b", "echo b");
+  same("/resume: the other one is ended, the terminal shows the new one", [(await session("inside-a"))?.state.value, await inPage((i) => window.__log.infos[i]?.claudeSessionId, one)], ["ended", "inside-b"]);
+  // Back again, with the two messages the wrong way round.
+  await hook(one, "inside-a", "SessionStart", { source: "resume" });
+  await hook(one, "inside-b", "SessionEnd", { reason: "resume" });
+  await ask("/resume back", one, "inside-a", "echo a");
+  same("/resume back: the terminal shows it", await inPage((i) => window.__log.infos[i]?.claudeSessionId, one), "inside-a");
+  // `claude -c` in another terminal, then the first one's late goodbye.
+  await hook(two, "inside-a", "SessionStart", { source: "resume" });
+  await hook(one, "inside-a", "SessionEnd", { reason: "other" });
+  await sleep(300);
+  await ask("claude -c elsewhere", two, "inside-a", "echo c");
+  await terminals("close", one, true);
+  await terminals("close", two, true);
+}
+
+async function nightWithoutWindow() {
+  await claude("keepAwake", false);
+  const run = await start("permission", { night: true });
+  await until(async () => (await session(run.id))?.pending.find((p) => p.answerable), 30_000);
+  const awake = async () => (await claude("nightChecks", run.cwd, "auto")).find((c) => c.id === "awake").facts.on;
+  same("night: awake without the window asking, and it cannot turn it off", [await awake(), await claude("keepAwake", false)], [true, true]);
+  await end(run);
+  check("night: asleep again after the grace period", !!(await until(async () => !(await awake()), 10_000)));
+}
+
+async function bridgeOff() {
+  const settings = await inPage(() => window.szpshell.state.settings());
+  await inPage((b) => window.szpshell.state.saveSettings({ claudeBridge: b }), { ...settings.claudeBridge, enabled: false });
+  const run = await start("simple", { speed: 10 });
+  check("bridge off: the program ran", !!(await finished(run, "done")));
+  same("bridge off: no --settings, shown as limited", [run.facts().argv.includes("--settings"), (await session(run.id))?.source], [false, "limited"]);
+  await end(run);
+  check("bridge off: over with its terminal", ["ended", "error"].includes((await session(run.id))?.state.value));
+  await inPage((b) => window.szpshell.state.saveSettings({ claudeBridge: b }), settings.claudeBridge);
 }
 
 /** Last: SZPShell closes while a permission is asked. Nothing may be approved. */

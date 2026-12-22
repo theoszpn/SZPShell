@@ -16,6 +16,7 @@ import type { Block, TerminalInfo, TerminalMode } from "@szpshell/core/types";
 import { gitBranch } from "../gitHead";
 import type { CreateExtra, HostConfig } from "../hostProtocol";
 import { InputPipe } from "./inputPipe";
+import { InputQueue } from "./inputQueue";
 import { OutputFlow } from "./output";
 import type { Shell } from "./profiles";
 
@@ -52,6 +53,8 @@ const START_SETTLE_MS = 80;
 const ESCAPE_APART_MS = 60;
 /** Ctrl+G: at a Git Bash prompt it changes nothing, whether it arrives or is the key that is lost. */
 const AFTER_RESIZE_AT_PROMPT = "\x07";
+/** Sent ahead of a box submit when no spare key could be: the line is cleared by it anyway. */
+const SPARE_BEFORE_SUBMIT = "\x05";
 /**
  * ConPTY takes the new size and the keys by two different ways: the keys wait until the size has
  * surely arrived, then these two take the loss.
@@ -77,17 +80,19 @@ export class Session {
   private readonly startTimer: ReturnType<typeof setTimeout>;
   private wakes: Array<ReturnType<typeof setTimeout>> = [];
   private lastOutput = 0;
-  /** The user's input waiting behind a resize, in order. Null when nothing is held back. */
-  private behindResize: Array<() => void> | null = null;
+  /** Everything the user sends to the program, in order. */
+  private readonly input = new InputQueue();
   private spares: Array<ReturnType<typeof setTimeout>> = [];
   /** Git Bash was resized and has not been given a key at a prompt since. */
   private resized = false;
+  /** No spare key could be sent after a resize: the next key may be the lost one. */
+  private keyAtRisk = false;
   /** A line was handed to the shell and its command has not started yet. */
   private starting: ReturnType<typeof setTimeout> | null = null;
   /** From a Ctrl+C typed in that gap: every key waits behind it, in order. */
   private held: string[] = [];
   /** Lines still to type, one per prompt (cmd). */
-  private queue: string[] = [];
+  private lines: string[] = [];
   private submitting = false;
   private attaching: Array<{ reqId: string; reply: (reqId: string, snapshot: TerminalSnapshot | null) => void }> = [];
   private attachGeneration = 0;
@@ -192,7 +197,7 @@ export class Session {
         // After the last output has been read, so that its marks count.
         this.term.write("", () => {
           this.flow.flush();
-          this.queue = [];
+          this.lines = [];
           this.tracker.exited(exitCode, Date.now());
           this.changed();
           resolve();
@@ -294,7 +299,9 @@ export class Session {
     if (!this.starting) return;
     clearTimeout(this.starting);
     this.starting = null;
-    for (const data of this.held.splice(0)) this.write(data);
+    const held = this.held.splice(0);
+    // Older than whatever is queued: they go in front of it.
+    if (held.length > 0) this.input.first(() => held.forEach((data) => this.writeNow(data)));
   }
 
   private mark(mark: Parameters<BlockTracker["apply"]>[0]): void {
@@ -310,7 +317,7 @@ export class Session {
       // Resized while a command ran: the first key at this prompt would be the lost one.
       this.takeLostKey();
       void this.readBranch();
-      if (this.queue.length > 0) queueMicrotask(() => this.nextLine());
+      if (this.lines.length > 0) queueMicrotask(() => this.nextLine());
     } else if (mark.type === "cwd") void this.readBranch();
   }
 
@@ -449,14 +456,14 @@ export class Session {
   }
 
   write(data: string): void {
-    if (this.behindResize) {
-      this.behindResize.push(() => this.write(data));
-      return;
-    }
-    if (data.includes("\x03")) {
-      this.queue = [];
-      this.flow.release();
-    }
+    // Output a window has not drawn yet must not keep a Ctrl+C from the program.
+    if (data.includes("\x03")) this.flow.release();
+    this.input.push(() => this.writeNow(data));
+  }
+
+  private writeNow(data: string): void {
+    if (this.disposed) return;
+    if (data.includes("\x03")) this.lines = [];
     const state = this.tracker.state;
     if (this.starting && (this.held.length > 0 || data.includes("\x03"))) {
       this.held.push(data);
@@ -464,6 +471,7 @@ export class Session {
     }
     // A key wakes stalled output by itself; resizing again would only put the next one at risk.
     for (const timer of this.wakes.splice(0)) clearTimeout(timer);
+    this.keyAtRisk = false;
     this.track(() => this.tracker.typed(data, Date.now(), () => this.promptText()));
     this.toProcess(data);
     if (state === "prompt" && this.tracker.state === "running") this.awaitStart();
@@ -471,14 +479,15 @@ export class Session {
   }
 
   paste(text: string): void {
-    if (this.behindResize) {
-      this.behindResize.push(() => this.paste(text));
-      return;
-    }
+    this.input.push(() => this.pasteNow(text));
+  }
+
+  private pasteNow(text: string): void {
     const state = this.tracker.state;
-    if (state === "exited") return;
+    if (state === "exited" || this.disposed) return;
     const atPrompt = state === "prompt";
     const family = familyOf(this.options.shell.profile.kind);
+    this.keyAtRisk = false;
     // PSReadLine takes the text as one piece: several lines are inserted without running.
     if (atPrompt && family === "powershell" && this.tracker.exactInput && !this.tracker.bracketedPaste) {
       const clean = sanitizePaste(text);
@@ -491,24 +500,34 @@ export class Session {
     this.tracker.inserted();
   }
 
-  async submit(text: string): Promise<SubmitResult> {
-    const waiting = this.behindResize;
-    if (waiting) await new Promise<void>((resolve) => waiting.push(resolve));
+  submit(text: string): Promise<SubmitResult> {
+    return new Promise((resolve, reject) => {
+      // The queue waits until the keys are written, not until the shell has answered.
+      this.input.push(() => new Promise<void>((written) => void this.submitNow(text, written).then(resolve, reject).finally(written)));
+    });
+  }
+
+  private async submitNow(text: string, written: () => void): Promise<SubmitResult> {
     const t = this.tracker;
-    if (t.state === "exited") return { ok: false, reason: "exited" };
+    if (t.state === "exited" || this.disposed) return { ok: false, reason: "exited" };
     const family = familyOf(this.options.shell.profile.kind);
     const refused: SubmitResult = { ok: false, reason: "not-at-prompt" };
-    if (t.state !== "prompt" || this.submitting || this.queue.length > 0 || this.pipe.busy || !family) return refused;
+    if (t.state !== "prompt" || this.submitting || this.lines.length > 0 || this.pipe.busy || !family) return refused;
     const plan = planSubmit(text, { family, box: t.exactInput, bracketedPaste: t.bracketedPaste, dirty: t.dirty });
     if (!plan || t.integration === "none") return refused;
     const sent = sanitizePaste(text).replace(/\n+$/, "");
     this.submitting = true;
     try {
+      if (this.keyAtRisk) {
+        this.keyAtRisk = false;
+        this.toProcess(SPARE_BEFORE_SUBMIT);
+      }
       if (plan.method === "pipe") {
         this.track(() => t.submitted(sent, Date.now()));
         this.awaitStart();
         const read = this.pipe.offer(plan.text, PIPE_TIMEOUT_MS);
         this.toProcess(plan.keys);
+        written();
         if (!(await read)) {
           this.track(() => t.cancelSubmit());
           this.started();
@@ -525,7 +544,7 @@ export class Session {
           if (this.tracker.state !== "prompt") return refused;
         }
         const [line = "", ...rest] = plan.lines;
-        this.queue = rest;
+        this.lines = rest;
         this.track(() => t.submitted(family === "cmd" ? line : sent, Date.now()));
         this.awaitStart();
         this.toProcess(`${line}\r`);
@@ -537,13 +556,20 @@ export class Session {
   }
 
   private nextLine(): void {
-    if (this.tracker.state !== "prompt") return;
-    const line = this.queue.shift();
-    if (line === undefined) return;
-    this.track(() => this.tracker.submitted(line, Date.now()));
-    // Keys typed while the previous line ran must not join this one.
-    this.toProcess("\x1b");
-    setTimeout(() => this.toProcess(`${line}\r`), ESCAPE_APART_MS);
+    this.input.push(() => {
+      if (this.tracker.state !== "prompt") return;
+      const line = this.lines.shift();
+      if (line === undefined) return;
+      this.track(() => this.tracker.submitted(line, Date.now()));
+      // Keys typed while the previous line ran must not join this one.
+      this.toProcess("\x1b");
+      return new Promise<void>((resolve) =>
+        setTimeout(() => {
+          this.toProcess(`${line}\r`);
+          resolve();
+        }, ESCAPE_APART_MS),
+      );
+    });
   }
 
   resize(cols: number, rows: number): void {
@@ -597,19 +623,24 @@ export class Session {
     );
   }
 
+  /**
+   * The spare key is Ctrl+G, which in an incremental history search would abandon the search. bash
+   * does not say it is searching, so none is sent once the user has typed anything at this prompt
+   * (`dirty`, which Ctrl+R sets like any key). Accepted: there, the first key typed after a resize
+   * can still be lost. A box submit is safe: it puts a harmless key of its own in front.
+   */
   private takeLostKey(): void {
     if (!this.resized) return;
     this.resized = false;
-    this.behindResize ??= [];
+    this.input.hold();
     for (const timer of this.spares.splice(0)) clearTimeout(timer);
-    this.spares = SPARE_KEYS_AFTER_MS.map((ms) => setTimeout(() => this.toProcess(AFTER_RESIZE_AT_PROMPT), ms));
-    this.spares.push(
+    this.spares = SPARE_KEYS_AFTER_MS.map((ms) =>
       setTimeout(() => {
-        const held = this.behindResize ?? [];
-        this.behindResize = null;
-        for (const input of held) input();
-      }, KEYS_AGAIN_AFTER_MS),
+        if (this.tracker.dirty) this.keyAtRisk = true;
+        else this.toProcess(AFTER_RESIZE_AT_PROMPT);
+      }, ms),
     );
+    this.spares.push(setTimeout(() => this.input.release(), KEYS_AGAIN_AFTER_MS));
   }
 
   setClaudeSession(sessionId: string | null): void {
@@ -643,7 +674,8 @@ export class Session {
     this.starting = null;
     this.held = [];
     for (const timer of [...this.wakes.splice(0), ...this.spares.splice(0)]) clearTimeout(timer);
-    this.behindResize = null;
+    // Whatever still waits is answered (nothing is written once disposed).
+    this.input.release();
     this.flow.detach();
     this.pipe.close();
     this.markers.clear();

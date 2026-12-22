@@ -194,3 +194,29 @@ describe("edges", () => {
     expect(second.exactInput).toBe(true);
   });
 });
+
+describe("what was typed at a prompt", () => {
+  const atPrompt = () => {
+    const tracker = make("gitbash");
+    marks(tracker, [A, B]);
+    return tracker;
+  };
+
+  it("is still known when the shell draws the same prompt again, as after a resize", () => {
+    const tracker = atPrompt();
+    tracker.typed("\x12", 1100);
+    marks(tracker, [A, B]);
+    expect([tracker.state, tracker.dirty]).toEqual(["prompt", true]);
+  });
+
+  it("is forgotten on Ctrl+C and at the next prompt", () => {
+    const tracker = atPrompt();
+    tracker.typed("abc", 1100);
+    tracker.typed("\x03", 1200);
+    expect(tracker.dirty).toBe(false);
+    tracker.typed("abc", 1300);
+    tracker.typed("\r", 1400);
+    marks(tracker, [E("abc"), C, D(0), A, B]);
+    expect(tracker.dirty).toBe(false);
+  });
+});

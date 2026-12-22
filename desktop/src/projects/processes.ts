@@ -2,6 +2,7 @@
 // after a click, and only for a process of this user that is not part of Windows.
 import { execFile } from "node:child_process";
 import http from "node:http";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { isSystemProcess, parseListeners, parseProcessFacts } from "@szpshell/core/projects/ports.ts";
@@ -109,7 +110,13 @@ export async function endCommandTree(shellPid: number, attached: number[]): Prom
   return ended.some(Boolean);
 }
 
-/** True when an HTTP server on this computer answers. Never anywhere else, never redirected. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * True when a web server on this computer answers. Never anywhere else, and a redirect is an
+ * answer, never followed. Development servers sign their own certificates: they are accepted
+ * here, where the address is this computer's and nothing is sent or read.
+ */
 export function probe(address: string): Promise<boolean> {
   return new Promise((resolve) => {
     let url: URL;
@@ -118,7 +125,8 @@ export function probe(address: string): Promise<boolean> {
     } catch {
       return resolve(false);
     }
-    if (url.protocol !== "http:" || (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") || url.username || url.password) return resolve(false);
+    const secure = url.protocol === "https:";
+    if ((!secure && url.protocol !== "http:") || !LOCAL_HOSTS.has(url.hostname) || url.username || url.password) return resolve(false);
     let done = false;
     const finish = (answer: boolean) => {
       if (done) return;
@@ -127,7 +135,9 @@ export function probe(address: string): Promise<boolean> {
       request.destroy();
       resolve(answer);
     };
-    const request = http.request(url, { method: "GET", agent: false }, () => finish(true));
+    const options = { method: "GET", agent: false as const };
+    const answered = () => finish(true);
+    const request = secure ? https.request(url, { ...options, rejectUnauthorized: false }, answered) : http.request(url, options, answered);
     const timer = setTimeout(() => finish(false), PROBE_MS);
     request.on("error", () => finish(false));
     request.end();

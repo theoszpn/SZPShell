@@ -579,7 +579,45 @@ async function unrecorded() {
   await shut(id);
 }
 
+/**
+ * Right after a resize, while Git Bash input is held: a box submit, and a key typed just before or
+ * just after it. The key never gets into the command, and never ahead of it.
+ */
+async function orderAfterResize() {
+  const id = await open("gitbash");
+  const wrong = [];
+  const lines = async () => (await attach(id)).screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g, "\n").split(/\r?\n/).filter((l) => l === "szp-order").length;
+  for (let i = 0; i < 20; i++) {
+    await run(id, "clear");
+    const before = (await attach(id)).blocks.length;
+    send("resize", id, i % 2 ? 120 : 100, i % 2 ? 30 : 26);
+    await sleep((i % 5) * 10);
+    // Before: the box clears it away. After: it is typed ahead of the next prompt.
+    const early = i % 4 < 2;
+    if (early) send("write", id, "q");
+    const submitted = request("submit", id, "echo szp-order");
+    if (!early) send("write", id, "q");
+    const result = await submitted;
+    let snap = await attach(id);
+    await until(async () => {
+      snap = await attach(id);
+      return snap.blocks.length > before && snap.blocks.at(-1).state !== "running";
+    }, 6000);
+    await atPrompt(id, 8000);
+    await sleep(150);
+    const block = snap.blocks.length > before ? snap.blocks.at(-1) : undefined;
+    const count = await lines();
+    if (!result.ok || block?.command !== "echo szp-order" || block?.exitCode !== 0 || count !== 1) wrong.push(`${i}: ${result.reason ?? ""} ${JSON.stringify(block?.command)} ${block?.exitCode}, ${count} output lines`);
+    send("write", id, "\x03");
+    await sleep(200);
+    await atPrompt(id, 8000);
+  }
+  check("gitbash: submit and a key right after a resize stay in order, 20 runs", wrong.length === 0, wrong.slice(0, 4).join("; "));
+  await shut(id);
+}
+
 const FAULTS = {
+  g: orderAfterResize,
   f: async () => {
     await recalledLine();
     await unrecorded();
@@ -639,7 +677,7 @@ app.whenReady().then(async () => {
       if (!profiles.some((p) => p.id === profile)) check(`${profile}: available`, false);
       else await scenario(profile);
     }
-    const faults = (process.env.SZP_CASES ?? "a,b,c,d,e,f").split(",");
+    const faults = (process.env.SZP_CASES ?? "a,b,c,d,e,f,g").split(",");
     for (const name of faults.filter((n) => FAULTS[n])) await FAULTS[name]();
     check("the user's PowerShell history file is unchanged", historyStamp() === before);
     console.log(`memory of the host: ${JSON.stringify(app.getAppMetrics().filter((m) => m.type === "Utility").map((m) => [m.name, Math.round(m.memory.peakWorkingSetSize / 1024)]))} MB peak`);

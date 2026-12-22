@@ -43,7 +43,7 @@ export class BlockTracker {
   exitCode: number | null = null;
   runningSince: number | null = null;
   bracketedPaste = false;
-  /** Keys were typed at the current prompt. */
+  /** Keys were typed at the current prompt. Kept when the shell only draws that prompt again. */
   dirty = false;
   private box = false;
   private open: Block | null = null;
@@ -120,11 +120,11 @@ export class BlockTracker {
         break;
       case "prompt-end":
         this.unprompted = this.enteredSince = this.lost = false;
+        if (this.state !== "prompt") this.dirty = false;
         this.state = "prompt";
         this.promptLine = line;
         this.runningSince = null;
         this.reported = this.sent = null;
-        this.dirty = false;
         break;
       case "output-start":
         this.outputStart(line, now);
@@ -271,7 +271,8 @@ export class BlockTracker {
       return;
     }
     if (enter < 0) {
-      this.dirty = true;
+      // Ctrl+C abandons the line: only what follows it is on the new one.
+      this.dirty = keys.lastIndexOf("\x03") < keys.length - 1;
       return;
     }
     const had = this.dirty || enter > 0;

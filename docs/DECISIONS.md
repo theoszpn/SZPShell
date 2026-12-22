@@ -46,3 +46,8 @@ One line each: what, and why. Newest at the bottom.
 - **SSH and serial live in the + menu and the palette.** Why: no permanent screen space.
 - **Importing and exporting commands exists on the desktop side but is left out of the interface (P2).**
 - **Night check facts have one fixed set of keys in `core/src/types.ts`.** Why: review finding; the desktop and the interface had drifted apart and the checklist was wrong.
+- **A requested terminal folder is used or refused (`folder-not-found`), never replaced by another.** Why: final review; a project command could otherwise run in the home folder.
+- **No spare Ctrl+G after anything was typed at a Git Bash prompt.** Why: it would cancel a history search; the price is one possibly lost key there after a resize.
+- **Everything written to a terminal goes through one ordered queue** (keys, pastes, box submits, Ctrl+C). Why: keys held after a resize could overtake a submit.
+- **A session that ended and starts again with the same id lives again; a compaction never changes its state or its requests.** Why: final review; a resumed session stayed "Ended" and its permission requests were not shown.
+- **The bridge itself keeps the computer awake for the night sessions it hosts** (starting, working, needs you, waiting for a limit; 2 minutes of grace). Why: it must not depend on the window asking.

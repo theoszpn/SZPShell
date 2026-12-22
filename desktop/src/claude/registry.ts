@@ -55,7 +55,7 @@ function restored(value: unknown): SessionRecord | null {
   if (!s || !isSessionId(s.id) || typeof s.folder !== "string" || typeof s.startedAt !== "number") return null;
   const base = newSession(s.id, s.folder, s.startedAt);
   if (!s.state || !STATES.includes(s.state.value)) return null;
-  const session = { ...base.session, ...s, pending: [], subagents: Array.isArray(s.subagents) ? s.subagents : [], source: "connected" as const };
+  const session = { ...base.session, ...s, pending: [], subagents: Array.isArray(s.subagents) ? s.subagents : [], source: s.source === "limited" ? ("limited" as const) : ("connected" as const) };
   const dirty = typeof item.startDirty === "object" && item.startDirty !== null ? (item.startDirty as Record<string, string>) : undefined;
   return { tracked: { ...base, session }, startHead: typeof item.startHead === "string" ? item.startHead : null, ...(dirty ? { startDirty: dirty } : {}) };
 }
@@ -150,10 +150,21 @@ export class Registry {
     return record;
   }
 
-  /** `requestId` is set when the server holds the message's answer. */
-  hook(message: unknown, terminalId: string | null, requestId: string | null): void {
+  /**
+   * `requestId` is set when the server holds the message's answer. `marker` is the terminal the
+   * message names, even one that no longer exists.
+   */
+  hook(message: unknown, terminalId: string | null, requestId: string | null, marker: string | null = terminalId): void {
     const id = sessionIdOf(message);
     if (id !== null && isSessionId(id)) {
+      const before = this.records.get(id)?.tracked.session.terminalId;
+      if (before && marker && before !== marker) {
+        const name = (message as { hook_event_name?: unknown }).hook_event_name;
+        // Hooks do not wait for each other: the end of an earlier life can arrive after the resume.
+        if (name === "SessionEnd") return;
+        // Started again in another terminal: the earlier life is over, with what it was asking.
+        if (name === "SessionStart" && terminalId) this.gone(id, false);
+      }
       const current = this.records.get(id)?.tracked ?? null;
       const applied = applyHook(current, message, this.now(), requestId ? { requestId } : {});
       if (applied) this.apply(this.attach(id, applied.tracked, terminalId), applied);

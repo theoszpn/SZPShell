@@ -83,7 +83,11 @@ export function registerIpc(context: IpcContext): void {
       extra = { ssh: sshLaunch(machine) };
       checked.title ??= machine.name || machine.host;
     } else extra = checked.serial ? {} : await claude.prepareShell(checked.profileId);
-    const info = await host.request("create", checked, extra);
+    // A terminal that could not be made (its folder is gone) is forgotten by the bridge as well.
+    const info = await host.request("create", checked, extra).catch((error: unknown) => {
+      if (extra.id) claude.terminalClosed(extra.id);
+      throw error;
+    });
     terminals.add(info.id);
     return info;
   });

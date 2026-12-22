@@ -14,6 +14,7 @@ import type { ClaudeEvent, ClaudeGitFacts, ClaudeLimits, ClaudeSession, ClaudeSt
 import type { Home } from "../home";
 import type { CreateExtra } from "../hostProtocol";
 import { Storage } from "../storage";
+import { AwakeGuard } from "./awake";
 import { emptyFolderIn, Git } from "./git";
 import { nightChecks, reportFiles } from "./night";
 import { PastSessions } from "./past";
@@ -75,9 +76,9 @@ export class ClaudeBridge {
   /** The Claude Code session shown in each terminal. */
   private readonly shown = new Map<string, string>();
   private version: { installed: boolean; version: string | null } | null = null;
-  private blocker: number | null = null;
-  private awakeUsed = false;
-  private awakeTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly awake: AwakeGuard;
+  /** Sessions whose program ended, not yet marked so: their SessionEnd may be on its way. */
+  private readonly leaving = new Map<string, ReturnType<typeof setTimeout>>();
   private closing = false;
 
   constructor(private readonly deps: BridgeDeps) {
@@ -86,10 +87,14 @@ export class ClaudeBridge {
     this.events = new EventStore(path.join(deps.userData, "claude-events"));
     this.git_ = new Git(() => findGit(process.env), emptyFolderIn(deps.userData));
     this.past_ = new PastSessions(deps.home.claude);
+    this.awake = new AwakeGuard(deps.power, test() ? 500 : 120_000);
     this.server = new BridgeServer(this.token, {
       hook: (message, terminal, requestId) => {
-        if (message.hook_event_name === "SessionStart" && typeof message.session_id === "string") this.begun.add(message.session_id);
-        this.registry.hook(message, this.known(terminal), requestId);
+        if (message.hook_event_name === "SessionStart" && typeof message.session_id === "string") {
+          this.begun.add(message.session_id);
+          if (message.source !== "compact") this.startedAgain(message.session_id);
+        }
+        this.registry.hook(message, this.known(terminal), requestId, terminal);
       },
       statusLine: (message, terminal) => this.statusLine(message, terminal),
       abandoned: (requestId) => this.registry.lose(requestId),
@@ -123,6 +128,18 @@ export class ClaudeBridge {
 
   private discovered(session: ClaudeSession): void {
     void this.git_.start(session.folder).then((start) => this.registry.setStart(session.id, start));
+  }
+
+  /**
+   * A session is resumed while the end of its earlier life is still waiting: that end is recorded
+   * now, before the new start, and never afterwards.
+   */
+  private startedAgain(sessionId: string): void {
+    const timer = this.leaving.get(sessionId);
+    if (!timer) return;
+    clearTimeout(timer);
+    this.leaving.delete(sessionId);
+    this.registry.gone(sessionId, false);
   }
 
   /** A terminal knows which session is in it; a shell forgets it when that session is over. */
@@ -169,13 +186,20 @@ export class ClaudeBridge {
     const ids = this.sessionsIn(info.id).map((s) => s.id);
     if (ids.length === 0) return;
     // SessionEnd may still be on its way.
-    setTimeout(() => {
-      if (this.closing) return;
-      for (const id of ids) {
-        const state = this.registry.get(id)?.tracked.session.state.value;
-        this.registry.gone(id, info.exitCode !== null && info.exitCode !== 0 && state !== "done");
-      }
-    }, claude ? 1500 : 3000);
+    for (const id of ids) {
+      clearTimeout(this.leaving.get(id));
+      this.leaving.set(
+        id,
+        setTimeout(() => {
+          this.leaving.delete(id);
+          const session = this.registry.get(id)?.tracked.session;
+          // Resumed in another terminal meanwhile: this one's end says nothing about it.
+          if (this.closing || session?.terminalId !== info.id) return;
+          this.begun.delete(id);
+          this.registry.gone(id, info.exitCode !== null && info.exitCode !== 0 && session.state.value !== "done");
+        }, claude ? 1500 : 3000),
+      );
+    }
   }
 
   terminalClosed(id: string): void {
@@ -190,6 +214,7 @@ export class ClaudeBridge {
       for (const session of this.sessionsIn(id)) this.registry.gone(session.id, session.state.value !== "done");
     }
     this.terminals.clear();
+    this.watchAwake();
   }
 
   private async writeSettings(name: string, terminalId: string): Promise<string> {
@@ -248,6 +273,10 @@ export class ClaudeBridge {
 
     this.terminals.set(terminalId, { kind: "claude", state: "starting", bracketedPaste: false });
     this.outside.delete(sessionId);
+    // A resumed session: nothing left over from its earlier life may end or unlock this one.
+    clearTimeout(this.leaving.get(sessionId));
+    this.leaving.delete(sessionId);
+    this.begun.delete(sessionId);
     this.registry.register(
       sessionId,
       options.folder,
@@ -445,7 +474,7 @@ export class ClaudeBridge {
   nightChecks(folder: string, mode: NewSessionOptions["mode"]): Promise<NightCheck[]> {
     return nightChecks(folder, mode, {
       onBattery: () => this.deps.power.onBattery(),
-      keptAwake: () => this.blocker !== null,
+      keptAwake: () => this.awake.held,
       gitPending: (f) => this.git_.pending(f),
       userSettings: () => this.past_.userSettings(),
       claudeJson: this.deps.home.claudeJson,
@@ -453,29 +482,12 @@ export class ClaudeBridge {
   }
 
   keepAwake(on: boolean): boolean {
-    if (this.awakeTimer) clearTimeout(this.awakeTimer);
-    this.awakeTimer = null;
-    this.awakeUsed = false;
-    if (on) this.blocker ??= this.deps.power.start();
-    else if (this.blocker !== null) {
-      this.deps.power.stop(this.blocker);
-      this.blocker = null;
-    }
-    this.watchAwake();
-    return this.blocker !== null;
+    return this.awake.ask(on);
   }
 
-  /** Lets the computer sleep again once no night session has been at work for a while. */
+  /** A night session hosted here keeps the computer awake by itself, window or not. */
   private watchAwake(): void {
-    if (this.blocker === null) return;
-    const working = this.registry.list().some((s) => s.night && AWAKE_STATES.includes(s.state.value));
-    if (working) {
-      this.awakeUsed = true;
-      if (this.awakeTimer) clearTimeout(this.awakeTimer);
-      this.awakeTimer = null;
-    } else if (this.awakeUsed) {
-      this.awakeTimer ??= setTimeout(() => this.keepAwake(false), test() ? 500 : 120_000);
-    }
+    if (!this.closing) this.awake.update(this.nightSessions() > 0);
   }
 
   /** Night sessions that closing the window would stop. */
@@ -531,7 +543,9 @@ export class ClaudeBridge {
     await this.server.close();
     // SZPShell ends the sessions it hosts.
     for (const session of this.registry.list()) if (session.terminalId && this.terminals.has(session.terminalId)) this.registry.gone(session.id, false);
-    this.keepAwake(false);
+    for (const timer of this.leaving.values()) clearTimeout(timer);
+    this.leaving.clear();
+    this.awake.dispose();
     await this.registry.flush().catch((error: unknown) => console.error(error));
     await rm(this.headerFile, { force: true }).catch(() => undefined);
   }

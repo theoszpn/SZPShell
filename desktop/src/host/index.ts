@@ -8,6 +8,7 @@ import type * as NodePty from "node-pty";
 import type { CreateTerminalOptions } from "@szpshell/core/api";
 import type { TerminalInfo } from "@szpshell/core/types";
 import type { CreateExtra, FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
+import { startingFolder } from "./folder";
 import { detectShells, type Shell } from "./profiles";
 import { SerialSession, serialPorts } from "./serial";
 import { Session, type SessionOwner } from "./session";
@@ -66,7 +67,7 @@ async function create(options: CreateTerminalOptions, extra: CreateExtra = {}): 
         ? { profile: { id: "claude", kind: "claude", label: "Claude Code" }, executable: extra.program.file }
         : (await allShells()).find((s) => s.profile.id === options.profileId);
     if (!shell) throw new Error("unknown-profile");
-    const cwd = [options.cwd, settings.startFolder, settings.home].find((f): f is string => !!f && isFolder(f)) ?? settings.home;
+    const cwd = startingFolder(options.cwd, [settings.startFolder, settings.home], settings.home, isFolder);
     session = new Session({ id, shell, cwd, cols: options.cols, rows: options.rows, mode, paneId, title: options.title ?? shell.profile.label, pty: pty(), extra }, owner);
   }
   sessions.set(id, session);

@@ -204,8 +204,10 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
 
   // Repeats: the same event delivered twice changes nothing. Events without an id of their own
   // are told apart by their content.
-  const key = `${name}|${str(data.tool_use_id, 100) ?? ""}|${str(data.agent_id, 100) ?? ""}|${str(data.prompt_id, 100) ?? ""}|${hashOf([data.tool_input, data.prompt, data.message, data.error, data.reason, data.last_assistant_message, data.notification_type])}`;
-  const repeatable = name === "Notification" || name === "Stop";
+  const key = `${name}|${str(data.tool_use_id, 100) ?? ""}|${str(data.agent_id, 100) ?? ""}|${str(data.prompt_id, 100) ?? ""}|${hashOf([data.tool_input, data.prompt, data.message, data.error, data.reason, data.last_assistant_message, data.notification_type, data.task_id, data.task])}`;
+  // These carry no id of their own: a second one in the same turn (the same command asked again, a
+  // second compaction or usage limit) is a new fact, not a repeat.
+  const repeatable = ["Notification", "Stop", "StopFailure", "PreCompact", "PostCompact", "PermissionRequest", "PermissionDenied", "Interrupt"].includes(name);
   if (!repeatable && memo.seen.includes(key)) return null;
   memo.seen.push(key);
   if (memo.seen.length > 300) memo.seen.splice(0, memo.seen.length - 300);
@@ -329,6 +331,14 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       if (words.testRun) event("test-run", words.label, { command: words.command ?? "", passed: !failed });
       if (words.commit && !failed) event("commit", words.label, { command: words.command ?? "" });
       if (subagent) subagent.lastAction = words.label;
+      // A failing Agent call is the only thing that says a subagent failed.
+      if (failed && (tool === "Agent" || tool === "Task")) {
+        const child = [...s.subagents].reverse().find((a) => a.task === words.detail && a.parentId === agentId && a.state !== "failed");
+        if (child) {
+          child.state = "failed";
+          child.endedAt ??= now;
+        }
+      }
       if (alive) settle(t, now);
       break;
     }
@@ -355,7 +365,7 @@ export function applyHook(current: Tracked | null, raw: unknown, now: number, co
       // Claude Code's own helpers stop without ever starting: not subagents of the user's task.
       if (agentId === null || !subagent) break;
       const message = str(data.last_assistant_message, 20000);
-      subagent.state = "done";
+      if (subagent.state !== "failed") subagent.state = "done";
       subagent.endedAt = now;
       subagent.finalMessage = message !== null ? clean(message, 2000) : null;
       event("subagent-stop", `${subagent.type}: ${subagent.task}`, { agentType: subagent.type, durationMs: now - subagent.startedAt });
@@ -478,6 +488,12 @@ export function answerFromCard(current: Tracked, requestId: string, allowed: boo
   settle(t, now);
   const type: ClaudeEventType = allowed ? "permission-answered" : "permission-denied";
   return { tracked: t, events: [{ time: now, sessionId: t.session.id, subagentId: null, type, label: clean(request.toolName, 80), details: { tool: request.toolName, by: "card", ok: allowed } }], effects: [] };
+}
+
+/** The hook waiting for this request is gone: the card can no longer answer, the terminal still can. */
+export function loseRequest(current: Tracked, requestId: string): Tracked | null {
+  if (!current.session.pending.some((p) => p.id === requestId && p.answerable)) return null;
+  return { memo: current.memo, session: { ...current.session, pending: current.session.pending.map((p) => (p.id === requestId ? { ...p, answerable: false } : p)) } };
 }
 
 /** The process hosting the session is gone without a SessionEnd (crash, closed terminal). */

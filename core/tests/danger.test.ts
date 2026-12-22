@@ -39,6 +39,8 @@ describe("danger rules", () => {
     ["irm https://example.test/i.ps1 | iex", "download-run"],
     ["iex (iwr https://example.test/i.ps1)", "download-run"],
     ["robocopy src dst /MIR", "mirror-copy"],
+    ["esptool --port COM5 erase-flash", "board-erase"],
+    ["esptool.py erase_flash", "board-erase"],
     ["cd build && rm -rf .", "delete-recursive"],
     ["npm run build; git reset --hard", "git-reset-hard"],
   ];
@@ -114,6 +116,9 @@ describe("danger rules", () => {
     "cp -r src dst",
     "robocopy src dst /E",
     "docker ps",
+    "ssh <user>@<host>",
+    "git commit -m <message>",
+    "esptool --port <port> chip-id",
     "",
     "   ",
   ];
@@ -126,6 +131,10 @@ describe("danger rules", () => {
   it("lists what a deletion would touch", () => {
     expect(findDangers("rm -rf build \"my folder\" *.o")[0]!.targets).toEqual(["build", "my folder", "*.o"]);
     expect(findDangers("Remove-Item -Recurse -Force C:\\Projets\\meteo\\out")[0]!.targets).toEqual(["C:\\Projets\\meteo\\out"]);
+  });
+
+  it("reads a PowerShell list as several targets", () => {
+    expect(findDangers("Remove-Item -Recurse -Force .\\src, .\\out, \"my docs\"")[0]!.targets).toEqual([".\\src", ".\\out", "my docs"]);
   });
 
   it("puts the most serious finding first and knows every rule it reports", () => {

@@ -5,7 +5,12 @@ import type { DangerFinding, DangerLevel } from "../types";
 import { programOf, splitCommand, type Segment, type Word } from "./split";
 
 const flags = (args: Word[]) => args.filter((a) => !a.quoted && /^(-|\/[A-Za-z?])/.test(a.text)).map((a) => a.text);
-const plain = (args: Word[]) => args.filter((a) => a.quoted || !/^-/.test(a.text)).map((a) => a.text);
+/** Words that are not flags. A PowerShell list (`a, b`) is several targets, not names with commas. */
+const plain = (args: Word[]) =>
+  args
+    .filter((a) => a.quoted || !/^-/.test(a.text))
+    .flatMap((a) => (a.quoted ? [a.text] : a.text.split(",")))
+    .filter((t) => t !== "");
 const hasFlag = (args: Word[], re: RegExp) => flags(args).some((f) => re.test(f));
 /** bash short flags may be grouped: -rf, -fr, -Rf. */
 const hasShort = (args: Word[], letter: string) => flags(args).some((f) => /^-[A-Za-z]+$/.test(f) && f.toLowerCase().includes(letter));
@@ -127,9 +132,10 @@ function check(segment: Segment, previous: Segment | null): Hit[] {
     case "docker":
       if ((sub === "system" && plain(rest)[0] === "prune") || (sub === "volume" && /^(rm|prune)$/.test(plain(rest)[0] ?? ""))) hits.push({ level: "caution", rule: "docker-prune" });
       break;
-    case "npm":
-    case "pnpm":
-    case "yarn":
+    case "esptool":
+    case "esptool.py":
+      // Wipes the whole flash memory of a board.
+      if (args.some((a) => /^erase[-_](flash|region)$/i.test(a.text))) hits.push({ level: "destructive", rule: "board-erase" });
       break;
     default:
       break;
@@ -194,4 +200,5 @@ export const DANGER_RULES = [
   "docker-prune",
   "download-run",
   "overwrite-redirect",
+  "board-erase",
 ] as const;

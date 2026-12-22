@@ -30,14 +30,23 @@ export interface BridgeTarget {
   headerFile: string;
   /** Git Bash runs hook commands when installed, otherwise PowerShell. */
   shell: "bash" | "powershell";
+  /** For `claude` typed by hand: the terminal whose settings file this is, sent with every message. */
+  terminal?: string;
 }
 
 const forward = (path: string) => path.replace(/\\/g, "/");
 
+/** One argument for the hook's shell. In PowerShell an unquoted `@` is splatting; in both, a user name may hold spaces. */
+function quoted(shell: BridgeTarget["shell"], value: string): string {
+  return `'${value.replace(/'/g, shell === "bash" ? `'\\''` : "''")}'`;
+}
+
 function curl(target: BridgeTarget, route: string, seconds: number): string {
   // On Windows a refused local connection is retried for about 2 s: cap the wait so a closed
   // SZPShell costs a session nothing noticeable.
-  const base = `curl.exe -s --connect-timeout 0.3 -m ${seconds} -H @${forward(target.headerFile)} -H "Content-Type: application/json" --data-binary @- http://127.0.0.1:${target.port}${route}`;
+  const q = (value: string) => quoted(target.shell, value);
+  const marker = target.terminal ? `?t=${target.terminal.replace(/[^A-Za-z0-9-]/g, "")}` : "";
+  const base = `curl.exe -s --connect-timeout 0.3 -m ${seconds} -H ${q(`@${forward(target.headerFile)}`)} -H ${q("Content-Type: application/json")} --data-binary ${q("@-")} ${q(`http://127.0.0.1:${target.port}${route}${marker}`)}`;
   // A closed SZPShell must stay invisible: the command always succeeds.
   return target.shell === "bash" ? `${base} || true` : `${base}; exit 0`;
 }
@@ -54,10 +63,12 @@ export function buildClaudeSettings(target: BridgeTarget): GeneratedSettings {
   }
   // The only hook Claude Code waits for. No answer (closed app, time-out) leaves its own dialog waiting.
   hooks.PermissionRequest = [{ hooks: [{ type: "command", shell: target.shell, command: curl(target, "/hook", 86000), timeout: 86400 }] }];
-  return { hooks, statusLine: { type: "command", command: curl(target, "/statusline", 2) } };
+  return { hooks, statusLine: { type: "command", command: curl(target, "/statusline", 3) } };
 }
 
-const MODELS = /^[A-Za-z0-9._\-[\]]{1,80}$/;
+// Never starting with "-": a value must not be read as an option.
+const MODELS = /^[A-Za-z0-9][A-Za-z0-9._\-[\]]{0,79}$/;
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const MODES = ["default", "acceptEdits", "plan", "auto"];
 
@@ -65,9 +76,10 @@ const MODES = ["default", "acceptEdits", "plan", "auto"];
 export function buildClaudeArgs(options: NewSessionOptions, settingsFile: string | null, sessionId: string | null): string[] {
   const args: string[] = [];
   if (settingsFile) args.push("--settings", settingsFile);
-  if (options.resumeId && /^[A-Za-z0-9._-]{1,100}$/.test(options.resumeId)) {
+  if (options.resumeId && SESSION_ID.test(options.resumeId)) {
     args.push("--resume", options.resumeId);
-    if (options.fork) args.push("--fork-session");
+    // A copy may be given its id in advance, so that its card exists before the first event.
+    if (options.fork) args.push("--fork-session", ...(sessionId ? ["--session-id", sessionId] : []));
   } else if (sessionId) args.push("--session-id", sessionId);
   if (options.model && MODELS.test(options.model)) args.push("--model", options.model);
   if (options.effort && EFFORTS.includes(options.effort)) args.push("--effort", options.effort);
@@ -76,7 +88,8 @@ export function buildClaudeArgs(options: NewSessionOptions, settingsFile: string
   const name = (options.name ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
   if (name) args.push("--name", name.slice(0, 120));
   const prompt = (options.prompt ?? "").trim();
-  if (prompt) args.push(prompt);
+  // A prompt beginning with "-" would be read as an option (one of them skips every permission).
+  if (prompt) args.push(prompt.startsWith("-") ? ` ${prompt}` : prompt);
   return args;
 }
 

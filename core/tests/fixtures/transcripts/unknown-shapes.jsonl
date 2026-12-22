@@ -1,0 +1,5 @@
+{"type":"user"}
+{"type":"assistant","message":{"content":42}}
+{"type":"user","message":{"content":{"nested":true}}}
+{"no":"type","cwd":12}
+

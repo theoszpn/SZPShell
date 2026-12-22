@@ -1,0 +1,11 @@
+{"type":"user","cwd":"C:\\Projets\\meteo","sessionId":"aaaaaaaa-0000-0000-0000-000000000001","timestamp":"2026-12-01T08:00:00.000Z","message":{"role":"user","content":"Add a forecast page\nwith three days"}}
+this line is broken {
+{"type":"assistant","timestamp":"2026-12-01T08:00:05.000Z","message":{"role":"assistant","content":[{"type":"text","text":"I will add it."},{"type":"tool_use","name":"Write","input":{"content":"SECRET-BODY"}}]}}
+{"type":"user","timestamp":"2026-12-01T08:00:06.000Z","message":{"role":"user","content":[{"type":"tool_result","content":"TOOL-OUTPUT"}]}}
+{"type":"something-new","payload":{"deep":[1,2,3]},"timestamp":"not a date"}
+{"type":"user","isMeta":true,"message":{"content":"meta text"}}
+{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}
+[1,2,3]
+null
+{"type":"custom-title","customTitle":"Forecast work\u001b[31m"}
+{"type":"user","timestamp":"2026-12-01T09:00:00.000Z","message":{"role":"user","content":"Now translate it"}}

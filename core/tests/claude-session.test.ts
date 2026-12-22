@@ -235,7 +235,7 @@ describe("generated settings", () => {
     for (const event of INFO_EVENTS) {
       const h = s.hooks[event]![0]!.hooks[0]!;
       expect(h).toMatchObject({ type: "command", async: true, shell: "bash" });
-      expect(h.command).toMatch(/^curl\.exe -s --connect-timeout 0\.3 -m 2 -H @C:\/data\/bridge\/hdr\.txt .*http:\/\/127\.0\.0\.1:4567\/hook \|\| true$/);
+      expect(h.command).toMatch(/^curl\.exe -s --connect-timeout 0\.3 -m 2 -H '@C:\/data\/bridge\/hdr\.txt' .*'http:\/\/127\.0\.0\.1:4567\/hook' \|\| true$/);
     }
     expect(s.hooks.PermissionRequest![0]!.hooks[0]!.async).toBeUndefined();
     expect(JSON.stringify(s)).not.toMatch(/subagentStatusLine|"http"/);

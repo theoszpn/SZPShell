@@ -63,6 +63,12 @@ export function splitCommand(line: string): Segment[] {
       current += next;
       has = true;
       i++;
+    } else if (c === "<" && /^<[a-z0-9](?:[a-z0-9 .-]{0,28}[a-z0-9])?>/.test(line.slice(i, i + 32))) {
+      // A `<part>` of a saved command is a word to fill in, not a redirection.
+      const end = line.indexOf(">", i);
+      current += line.slice(i, end + 1);
+      has = true;
+      i = end;
     } else if (/\s/.test(c)) {
       if (c === "\n") endSegment(";");
       else endWord();

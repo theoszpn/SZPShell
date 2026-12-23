@@ -1,0 +1,89 @@
+# The macOS beta: checks, a smoke test of the packaged app on both processors, then the unsigned
+# (ad-hoc signed) dmg and zip as artifacts. Nothing is ever published or released from here.
+name: macOS
+
+on:
+  push:
+    branches: [macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple Silicon and Intel.
+        runner: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: This machine
+        run: |
+          sw_vers
+          uname -m
+          /bin/zsh --version
+          /bin/bash --version | head -1
+      - run: npm run typecheck
+      - run: npm run unit
+      - run: npm run build
+      - run: npm run pack:mac
+      - name: What was packaged
+        run: |
+          app=$(ls -d desktop/release/mac*/SZPShell.app | head -1)
+          ls -la "$app/Contents/Resources/integration" "$app/Contents/Resources/integration/zsh"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1
+          find "$app" -name spawn-helper -exec ls -l {} \;
+      - name: Smoke test of the packaged app
+        run: npm run e2e:desktop:smoke
+        env:
+          SZP_TRACE: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.runner }}
+          path: |
+            e2e/test-results
+            e2e/shots
+          if-no-files-found: warn
+
+  packages:
+    needs: smoke
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: npm run dist:mac
+      - name: Check both builds
+        run: |
+          cd desktop/release
+          ls -l *.dmg *.zip
+          for image in *.dmg; do hdiutil verify "$image"; done
+          for app in mac*/SZPShell.app; do
+            codesign --verify --deep --strict "$app"
+            echo "$app: $(lipo -archs "$app/Contents/MacOS/SZPShell")"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SZPShell-macos
+          path: |
+            desktop/release/SZPShell-*.dmg
+            desktop/release/SZPShell-*.zip
+          if-no-files-found: error

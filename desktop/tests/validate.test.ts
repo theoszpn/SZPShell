@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { isRunnable } from "../src/runnable";
 import * as check from "../src/validate";
+import { MAC } from "../src/os";
 
-describe("paths", () => {
+describe.runIf(MAC)("paths on macOS", () => {
+  it("accepts absolute paths, normalised, and nothing else", () => {
+    expect(check.localPath("/Users/ada/a/../b")).toBe("/Users/ada/b");
+    for (const bad of ["a/b", "../x", "~/x", "//server/share", "/net/host/x", "/a\nb", "/a\0", "C:\\x", "", 4, null]) {
+      expect(() => check.localPath(bad), String(bad)).toThrow(check.InvalidArgument);
+    }
+  });
+});
+
+describe.runIf(!MAC)("paths", () => {
   it("accepts local absolute paths and WSL, normalised", () => {
     expect(check.localPath("C:/work/a/../b")).toBe("C:\\work\\b");
     expect(check.localPath("\\\\wsl.localhost\\Ubuntu\\home")).toBe("\\\\wsl.localhost\\Ubuntu\\home");
@@ -102,11 +112,11 @@ describe("serial, ssh and project arguments", () => {
   });
   it("refuses a project action that climbs out or hides a second line", () => {
     const action = { id: "a", label: "dev", command: "npm run dev", role: "start", cwd: "", reason: { key: "k", detail: "d" }, source: "user", hidden: false, confirmed: false };
-    const project = { id: "p-1", path: "C:\\Projets\\demo", name: "demo", types: ["node"], packageManager: "npm", pythonEnv: null, detected: [], chosen: [action], groups: [], mainActionId: null, addedAt: 1 };
+    const project = { id: "p-1", path: MAC ? "/Users/ada/demo" : "C:\\Projets\\demo", name: "demo", types: ["node"], packageManager: "npm", pythonEnv: null, detected: [], chosen: [action], groups: [], mainActionId: null, addedAt: 1 };
     expect(check.project(project).chosen).toEqual([action]);
     expect(() => check.project({ ...project, chosen: [{ ...action, command: "npm run dev\nwhoami" }] })).toThrow();
     expect(() => check.project({ ...project, chosen: [{ ...action, cwd: "..\\ailleurs" }] })).toThrow();
-    expect(() => check.project({ ...project, path: "\\\\serveur\\partage" })).toThrow();
+    expect(() => check.project({ ...project, path: MAC ? "//serveur/partage" : "\\\\serveur\\partage" })).toThrow();
   });
   it("validates a global shortcut and never accepts Ctrl+Alt", () => {
     expect(check.accelerator("Ctrl+Shift+Space")).toBe("Control+Shift+Space");

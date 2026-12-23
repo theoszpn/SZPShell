@@ -96,7 +96,12 @@ const MAC_MENU: Electron.MenuItemConstructorOptions[] = [{ role: "appMenu" }, { 
 
 async function start(): Promise<void> {
   // Before anything looks for a program or starts one: the host and every terminal inherit it.
-  if (MAC) process.env.PATH = mergePath(await loginPath(process.env.SHELL), process.env.PATH ?? "");
+  if (MAC) {
+    process.env.PATH = mergePath(await loginPath(process.env.SHELL), process.env.PATH ?? "");
+    // Nor has it a language: without one, programs take "é" for two characters.
+    const { LANG, LC_ALL, LC_CTYPE } = process.env;
+    if (!LANG && !LC_ALL && !LC_CTYPE) process.env.LANG = app.getLocale().startsWith("fr") ? "fr_FR.UTF-8" : "en_US.UTF-8";
+  }
   // Before anything reads the data folder: the first builds kept it elsewhere.
   if (app.isPackaged && !dataOverride && !MAC) {
     const earlier = path.join(app.getPath("appData"), "@szpshell", "desktop");

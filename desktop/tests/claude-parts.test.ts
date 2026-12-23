@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseChanges, parseLog } from "../src/claude/git";
@@ -9,6 +9,7 @@ import { atLeast, findSzpflow } from "../src/claude/szpflow";
 import { resolveHome } from "../src/home";
 import { Storage } from "../src/storage";
 import * as check from "../src/validate";
+import { MAC } from "../src/os";
 
 const base = path.resolve(__dirname, "../../.tmp/unit");
 mkdirSync(base, { recursive: true });
@@ -20,7 +21,7 @@ const write = (file: string, text = "") => {
 };
 
 describe("validation of what the window asks", () => {
-  const options = { folder: "C:\\p", model: "haiku", effort: "high", mode: "auto", name: "n", prompt: "p" };
+  const options = { folder: MAC ? "/p" : "C:\\p", model: "haiku", effort: "high", mode: "auto", name: "n", prompt: "p" };
   it("accepts a well-formed session", () => {
     expect(check.sessionOptions({ ...options, resumeId: "abc", fork: true, night: true })).toMatchObject({ mode: "auto", resumeId: "abc", night: true });
   });
@@ -49,16 +50,18 @@ describe("validation of what the window asks", () => {
 
 describe("home override", () => {
   it("replaces the home everywhere", () => {
-    const home = resolveHome({ SZPSHELL_HOME: "C:\\t\\home", CLAUDE_CONFIG_DIR: "C:\\other" }, "C:\\real");
-    expect(home).toMatchObject({ home: "C:\\t\\home", claude: "C:\\t\\home\\.claude", claudeJson: "C:\\t\\home\\.claude.json" });
+    const [own, other, real] = MAC ? ["/t/home", "/other", "/real"] : ["C:\\t\\home", "C:\\other", "C:\\real"];
+    const home = resolveHome({ SZPSHELL_HOME: own, CLAUDE_CONFIG_DIR: other }, real!);
+    expect(home).toMatchObject({ home: own, claude: path.join(own!, ".claude"), claudeJson: path.join(own!, ".claude.json") });
   });
   it("never reads the real ~/.claude in a test without its own home", () => {
     expect(resolveHome({ SZPSHELL_TEST: "1" }, "C:\\real")).toMatchObject({ claude: null, claudeJson: null });
-    expect(resolveHome({}, "C:\\real").claude).toBe("C:\\real\\.claude");
+    expect(resolveHome({}, "C:\\real").claude).toBe(path.join("C:\\real", ".claude"));
   });
 });
 
-describe("finding claude", () => {
+// Launchers as npm writes them on Windows.
+describe.runIf(!MAC)("finding claude", () => {
   it("reads a launcher instead of running a shell, and ignores the current folder", () => {
     const folder = fresh();
     const node = write(path.join(folder, "node.exe"));
@@ -75,6 +78,19 @@ describe("finding claude", () => {
     expect(findClaude({ PATH: folder, SZPSHELL_TEST: "1" })).toBeNull();
     const bin = write(path.join(folder, "other.exe"));
     expect(findClaude({ PATH: folder, SZPSHELL_TEST: "1", SZPSHELL_CLAUDE_BIN: bin })).toEqual({ file: bin, args: [] });
+  });
+});
+
+describe.runIf(MAC)("finding claude on macOS", () => {
+  it("takes an executable on PATH, never one of the current folder, and only the override in a test", () => {
+    const folder = fresh();
+    const program = write(path.join(folder, "claude"), "#!/bin/sh\n");
+    expect(findClaude({ PATH: folder })).toBeNull();
+    chmodSync(program, 0o755);
+    expect(findClaude({ PATH: `.:relative:${folder}` })).toEqual({ file: program, args: [] });
+    expect(findClaude({ PATH: "." })).toBeNull();
+    expect(findClaude({ PATH: folder, SZPSHELL_TEST: "1" })).toBeNull();
+    expect(findClaude({ PATH: folder, SZPSHELL_TEST: "1", SZPSHELL_CLAUDE_BIN: program })).toEqual({ file: program, args: [] });
   });
 });
 

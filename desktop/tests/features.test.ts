@@ -1,6 +1,7 @@
 // The new desktop parts that need no window: git facts, big event files, folders, processes.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { devNull } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { Git } from "../src/claude/git";
@@ -11,6 +12,7 @@ import { NIGHT_FACTS } from "@szpshell/core/types";
 import { nightChecks } from "../src/claude/night";
 import { isRunnable } from "../src/runnable";
 import * as check from "../src/validate";
+import { MAC } from "../src/os";
 import { commandProcesses } from "../src/projects/processes";
 import { folderView } from "../src/projects/view";
 
@@ -18,12 +20,12 @@ const base = path.resolve(__dirname, "..", "..", ".tmp", "desktop-unit");
 mkdirSync(base, { recursive: true });
 const fresh = () => mkdtempSync(path.join(base, "t-"));
 
-// Git for Windows is part of what is tested: without it these tests fail.
-const gitExe = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].map((root) => path.join(root ?? "", "Git", "cmd", "git.exe")).find((f) => existsSync(f));
+// Git (for Windows, or Apple's) is part of what is tested: without it these tests fail.
+const gitExe = MAC ? "/usr/bin/git" : [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].map((root) => path.join(root ?? "", "Git", "cmd", "git.exe")).find((f) => existsSync(f));
 
 describe("git facts", () => {
   const git = new Git(() => gitExe!, path.join(base, "empty"));
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: "NUL", GIT_CONFIG_NOSYSTEM: "1" };
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: MAC ? devNull : "NUL", GIT_CONFIG_NOSYSTEM: "1" };
   const run = (cwd: string, ...args: string[]) => execFileSync(gitExe!, ["-c", "user.name=Ada", "-c", "user.email=ada@example.invalid", ...args], { cwd, env, stdio: "pipe" });
 
   it("leaves out what was already not committed, and names files from the session's folder", { timeout: 30_000 }, async () => {
@@ -79,7 +81,7 @@ describe("folders", () => {
     const root = fresh();
     for (const made of ["alpha/beta/gamma", "node_modules/dep", ".cache/x"]) mkdirSync(path.join(root, made), { recursive: true });
     const found = await scanFolders({ roots: [{ path: root, depth: 2 }, { path: "\\\\server\\share", depth: 2 }], cap: 100, exclude: [] });
-    expect(found.map((f) => path.relative(root, f)).sort()).toEqual(["", "alpha", "alpha\\beta"]);
+    expect(found.map((f) => path.relative(root, f)).sort()).toEqual(["", "alpha", path.join("alpha", "beta")]);
     expect(await scanFolders({ roots: [{ path: root, depth: 4 }], cap: 2, exclude: [] })).toHaveLength(2);
   });
 
@@ -128,7 +130,8 @@ describe("night checks", () => {
       userSettings: async () => null,
       claudeJson: null,
     });
-    expect(checks.map((c) => c.id).sort()).toEqual(Object.keys(NIGHT_FACTS).sort());
+    // Windows Update is asked only on Windows.
+    expect(checks.map((c) => c.id).sort()).toEqual(Object.keys(NIGHT_FACTS).filter((id) => !MAC || id !== "windows-update").sort());
     for (const check of checks) expect([check.id, Object.keys(check.facts).sort()]).toEqual([check.id, [...NIGHT_FACTS[check.id]].sort()]);
   });
 });

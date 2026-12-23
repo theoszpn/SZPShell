@@ -39,7 +39,7 @@ test("the first click on a detected command shows it; Cancel runs nothing", asyn
   await add(page, "meteo");
   await card(page, "meteo").getByTestId("project-start").click();
   const confirm = page.getByTestId("confirm-command");
-  await expect(confirm).toContainText("npm run dev");
+  await expect(confirm).toContainText("npm.cmd run dev");
   await expect(confirm).toContainText("C:\\Projets\\meteo");
   await expect(page.getByTestId("confirm-cancel")).toBeFocused();
   await page.getByTestId("confirm-cancel").click();
@@ -56,13 +56,13 @@ test("running, Open in browser once it answers, Stop; the second start does not 
   await expect(line(page)).toHaveAttribute("data-state", "running", { timeout: 20_000 });
   await expect(page.getByTestId("open-browser")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("open-browser")).toHaveAttribute("title", "http://localhost:5190/");
-  expect(await submissions(page, "npm run dev")).toBe(1);
+  expect(await submissions(page, "npm.cmd run dev")).toBe(1);
   await page.getByTestId("run-stop").click();
   await expect(line(page)).not.toHaveAttribute("data-state", /running|stopping/, { timeout: 20_000 });
   await expect(page.getByTestId("open-browser")).toHaveCount(0);
   await card(page, "meteo").getByTestId("project-start").click();
   await expect(page.getByTestId("confirm-command")).toHaveCount(0);
-  await expect.poll(() => submissions(page, "npm run dev"), { timeout: 20_000 }).toBe(2);
+  await expect.poll(() => submissions(page, "npm.cmd run dev"), { timeout: 20_000 }).toBe(2);
 });
 
 test("one click, one block: the command is recorded once", async ({ page }) => {
@@ -73,7 +73,7 @@ test("one click, one block: the command is recorded once", async ({ page }) => {
   await page.getByTestId("rail-projects").click();
   await expect(page.getByTestId("open-browser")).toBeVisible({ timeout: 20_000 });
   const [id] = await terminalIds(page);
-  expect((await blocks(page, id)).map((b) => [b.command, b.state])).toEqual([["npm run dev", "running"]]);
+  expect((await blocks(page, id)).map((b) => [b.command, b.state])).toEqual([["npm.cmd run dev", "running"]]);
 });
 
 test("a command that prints no address offers no browser", async ({ page }) => {
@@ -121,12 +121,12 @@ test("a group starts its actions side by side, after confirming each command", a
   await page.getByTestId("group-save").click();
   await card(page, "meteo").getByTestId("project-group").click();
   const confirm = page.getByTestId("confirm-command");
-  await expect(confirm).toContainText("npm run dev");
-  await expect(confirm).toContainText(/npm (run )?test/);
+  await expect(confirm).toContainText("npm.cmd run dev");
+  await expect(confirm).toContainText(/npm\.cmd (run )?test/);
   expect(await terminalIds(page)).toEqual([]);
   await page.getByTestId("confirm-run").click();
-  await expect.poll(() => submissions(page, "npm run dev"), { timeout: 30_000 }).toBe(1);
-  await expect.poll(() => submissions(page, "npm test"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => submissions(page, "npm.cmd run dev"), { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => submissions(page, "npm.cmd test"), { timeout: 30_000 }).toBe(1);
   await expect(page.getByTestId("pane")).toHaveCount(2);
 });
 

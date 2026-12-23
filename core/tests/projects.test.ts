@@ -21,23 +21,25 @@ describe("project detection", () => {
     const d = detectProject(view({ "package.json": JSON.stringify({ scripts: { build: "vite build", dev: "vite", test: "vitest", lint: "eslint ." }, devDependencies: { vite: "^8" } }), "package-lock.json": "{}", "node_modules/x": null }));
     expect(d.types).toEqual(["node", "vite"]);
     expect(d.packageManager).toBe("npm");
-    expect(commands(d)).toEqual(["start: npm run dev", "build: npm run build", "test: npm test", "other: npm run lint"]);
+    expect(commands(d)).toEqual(["start: npm.cmd run dev", "build: npm.cmd run build", "test: npm.cmd test", "other: npm.cmd run lint"]);
     expect(d.detected[0]!.reason).toEqual({ key: "projects.reason.packageScript", detail: "dev" });
     expect(d.mainActionId).toBe(d.detected[0]!.id);
     expect(d.detected.every((a) => !a.confirmed && a.source === "detected")).toBe(true);
+    // bun is a program, not a script launcher: it keeps its name.
+    expect(detectProject(view({ "package.json": "{\"scripts\":{\"dev\":\"x\"}}", "bun.lock": "", "node_modules/x": null })).detected[0]!.command).toBe("bun run dev");
   });
 
   it("chooses the package manager from the lock file and offers install without node_modules", () => {
     const d = detectProject(view({ "package.json": JSON.stringify({ scripts: { start: "node ." }, dependencies: { electron: "45" } }), "pnpm-lock.yaml": "" }));
     expect(d.packageManager).toBe("pnpm");
     expect(d.types).toContain("electron");
-    expect(commands(d)).toEqual(["start: pnpm start", "install: pnpm install"]);
-    expect(detectProject(view({ "package.json": "{\"scripts\":{\"dev\":\"x\"}}", "yarn.lock": "" })).detected[0]!.command).toBe("yarn dev");
+    expect(commands(d)).toEqual(["start: pnpm.cmd start", "install: pnpm.cmd install"]);
+    expect(detectProject(view({ "package.json": "{\"scripts\":{\"dev\":\"x\"}}", "yarn.lock": "" })).detected[0]!.command).toBe("yarn.cmd dev");
   });
 
   it("never puts an unsafe script name on a command line", () => {
     const d = detectProject(view({ "package.json": JSON.stringify({ scripts: { "dev; calc": "x", "ok": "y", "a b": "z" } }), "node_modules/x": null }));
-    expect(commands(d)).toEqual(["other: npm run ok"]);
+    expect(commands(d)).toEqual(["other: npm.cmd run ok"]);
   });
 
   it("survives a broken package.json", () => {
@@ -109,7 +111,7 @@ describe("keeping the user's choices", () => {
     // A detected command that changed underneath is taken, and must be confirmed again.
     const changed = detectProject(view({ "package.json": JSON.stringify({ scripts: { dev: "vite" } }), "pnpm-lock.yaml": "", "node_modules/x": null })).detected;
     const remerged = mergeChosen(changed, [{ ...first[0]!, confirmed: true }]);
-    expect(remerged[0]).toMatchObject({ command: "pnpm run dev", confirmed: false });
+    expect(remerged[0]).toMatchObject({ command: "pnpm.cmd run dev", confirmed: false });
   });
 });
 

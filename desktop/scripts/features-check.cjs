@@ -108,15 +108,15 @@ async function folders() {
 
 async function projects() {
   const added = await api("projects", "add", site);
-  check("add detects a node project", added?.packageManager === "npm" && added.types.includes("vite") && added.detected.some((a) => a.command === "npm run dev"), added?.types.join(","));
+  check("add detects a node project", added?.packageManager === "npm" && added.types.includes("vite") && added.detected.some((a) => a.command === "npm.cmd run dev"), added?.types.join(","));
   const flask = await api("projects", "add", robot);
   check("add detects a Python project", !!flask?.types.includes("flask"), flask?.detected.map((a) => a.command).join(" | "));
-  const chosen = added.detected.map((a) => (a.command === "npm run dev" ? { ...a, label: "Serveur", confirmed: true } : a));
+  const chosen = added.detected.map((a) => (a.command === "npm.cmd run dev" ? { ...a, label: "Serveur", confirmed: true } : a));
   await api("projects", "save", { ...added, chosen });
   fs.writeFileSync(path.join(site, "package.json"), JSON.stringify({ scripts: { dev: "vite", test: "vitest", build: "vite build" }, devDependencies: { vite: "1" } }));
   const again = await api("projects", "refresh", added.id);
-  const dev = again?.chosen.find((a) => a.command === "npm run dev");
-  check("refresh keeps the user's choices and finds what is new", dev?.label === "Serveur" && dev.confirmed === true && again.chosen.some((a) => a.command === "npm run build"));
+  const dev = again?.chosen.find((a) => a.command === "npm.cmd run dev");
+  check("refresh keeps the user's choices and finds what is new", dev?.label === "Serveur" && dev.confirmed === true && again.chosen.some((a) => a.command === "npm.cmd run build"));
   await api("projects", "remove", flask.id);
   await until(async () => (await api("files", "findFolders", "robot", 5)).length > 0, 30_000);
   const found = await api("projects", "discover");

@@ -73,6 +73,8 @@ export function detectProject(view: FolderView): Detected {
     if ("electron" in deps) types.add("electron");
     if ("next" in deps) types.add("next");
     const scripts = typeof pkg.scripts === "object" && pkg.scripts !== null ? (pkg.scripts as Record<string, unknown>) : {};
+    // bun is a real program; npm, pnpm and yarn are script launchers with a `.cmd` twin.
+    const tool = packageManager === "bun" ? "bun" : `${packageManager}.cmd`;
     const scriptNames = Object.keys(scripts).filter((s) => SAFE_NAME.test(s) && typeof scripts[s] === "string");
     scriptNames.sort((a, b) => {
       const ia = START_SCRIPTS.indexOf(a);
@@ -81,10 +83,12 @@ export function detectProject(view: FolderView): Detected {
     });
     for (const script of scriptNames.slice(0, 40)) {
       const direct = packageManager === "npm" ? script === "start" || script === "test" : true;
-      const command = packageManager === "npm" ? (direct ? `npm ${script}` : `npm run ${script}`) : `${packageManager} ${packageManager === "yarn" || script === "start" || script === "test" ? script : `run ${script}`}`;
+      // In PowerShell `npm` is `npm.ps1`, which the default Restricted policy refuses to run. The
+      // `.cmd` launcher installed beside it is not a PowerShell script and works under any policy.
+      const command = packageManager === "npm" ? (direct ? `${tool} ${script}` : `${tool} run ${script}`) : `${tool} ${packageManager === "yarn" || script === "start" || script === "test" ? script : `run ${script}`}`;
       add(script, command, roleOfScript(script), "projects.reason.packageScript", script);
     }
-    if (!view.exists("node_modules")) add("install", `${packageManager} install`, "install", "projects.reason.noNodeModules", packageManager);
+    if (!view.exists("node_modules")) add("install", `${tool} install`, "install", "projects.reason.noNodeModules", packageManager);
   }
 
   // ── Python ──────────────────────────────────────────────────────────────

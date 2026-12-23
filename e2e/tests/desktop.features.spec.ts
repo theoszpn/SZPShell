@@ -163,7 +163,7 @@ test.describe("projects", () => {
     await add(szp, await freePort());
     expect(await terminalIds(page)).toEqual([]);
     await page.getByTestId("project-start").click();
-    await expect(page.getByTestId("confirm-command")).toContainText("npm run dev");
+    await expect(page.getByTestId("confirm-command")).toContainText("npm.cmd run dev");
     expect(await terminalIds(page)).toEqual([]);
     await page.getByTestId("confirm-run").click();
     await expect.poll(async () => (await terminalIds(page)).length).toBe(1);
@@ -172,7 +172,7 @@ test.describe("projects", () => {
     // Not clicked: it would open the owner's browser.
     await expect(page.getByTestId("open-browser")).toBeVisible({ timeout: 30_000 });
     const [id] = await terminalIds(page);
-    expect((await blocks(page, id)).map((b) => b.command)).toEqual(["npm run dev"]);
+    expect((await blocks(page, id)).map((b) => b.command)).toEqual(["npm.cmd run dev"]);
     await page.getByTestId("run-stop").click();
     await expect(page.getByTestId("run-line")).not.toHaveAttribute("data-state", /running|stopping/, { timeout: 20_000 });
     await expect.poll(async () => (await appState(page)).terminals[id!]?.state).toBe("prompt");

@@ -275,6 +275,8 @@ export class FakeShell {
 
   /** Development servers: they hold their port until stopped, and say when it is taken. */
   private serve(command: string): boolean {
+    // Project actions call the .cmd launchers (npm.cmd run dev): the same tools.
+    command = command.replace(/^(npm|pnpm|yarn)\.cmd\b/i, "$1");
     const vite = /^npm run (dev|preview)\b/.test(command);
     const flask = /\bflask\b.*\brun\b/.test(command);
     if (!vite && !flask) return false;
@@ -296,6 +298,8 @@ export class FakeShell {
 
   /** The other commands a project runs. */
   private tool(command: string): boolean {
+    // Project actions call the .cmd launchers (npm.cmd run dev): the same tools.
+    command = command.replace(/^(npm|pnpm|yarn)\.cmd\b/i, "$1");
     const lines = /^git add\b/.test(command)
       ? []
       : /^git commit\b/.test(command)

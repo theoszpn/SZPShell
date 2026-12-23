@@ -153,6 +153,9 @@ describe("another port", () => {
     expect(withPort("python manage.py runserver", ["django"], 8001)).toBe("python manage.py runserver 8001");
     expect(withPort("python -m streamlit run app.py", ["streamlit"], 8502)).toBe("python -m streamlit run app.py --server.port 8502");
     expect(withPort("npm run dev", ["node"], 3001)).toBeNull();
+    // The .cmd launchers that detected commands use are the same tools.
+    expect(withPort("npm.cmd run dev", ["vite"], 5191)).toBe("npm.cmd run dev -- --port 5191");
+    expect(withPort("pnpm.cmd dev", ["next"], 3001)).toBe("pnpm.cmd dev --port 3001");
     expect(withPort("docker compose up", ["docker"], 81)).toBeNull();
   });
 });

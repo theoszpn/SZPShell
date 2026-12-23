@@ -32,7 +32,7 @@
     "@xterm/addon-serialize": "^0.14.0"
   },
   "build": {
-    "appId": "fr.szpshell.app",
+    "appId": "fr.szp.szpshell",
     "productName": "SZPShell",
     "electronVersion": "45.8.2",
     "copyright": "Copyright © 2026 SZP",
@@ -92,6 +92,9 @@
     ],
     "asarUnpack": [
       "node_modules/**"
-    ]
+    ],
+    "extraMetadata": {
+      "name": "SZPShell"
+    }
   }
 }

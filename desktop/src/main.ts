@@ -246,7 +246,11 @@ async function start(): Promise<void> {
   });
 }
 
-app.setAppUserModelId("fr.szpshell.app");
+// Windows remembers one taskbar and notification icon per application id. Development and test
+// runs happen under electron.exe (the atom icon): they must never share the installed app's id,
+// or Windows shows the atom for the real app too. The id of the packaged app equals `build.appId`,
+// which the installer writes on the Start-menu shortcut.
+app.setAppUserModelId(app.isPackaged ? "fr.szp.szpshell" : "fr.szp.szpshell.dev");
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", show);

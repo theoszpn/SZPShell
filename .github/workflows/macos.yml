@@ -36,7 +36,9 @@ jobs:
           /bin/zsh --version
           /bin/bash --version | head -1
       - run: npm run typecheck
-      - run: npm run unit
+      # One core test file at a time: its "under 100 ms" search test is a measure, and on a shared
+      # Intel runner the other files beside it pushed it to many times its time. The limit is unchanged.
+      - run: npm run test -w core -- --no-file-parallelism && npm run test -w app && npm run test -w desktop
       # Each step runs even after a failed one, so that one run shows everything that is wrong.
       - run: npm run build
         if: ${{ !cancelled() }}

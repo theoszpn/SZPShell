@@ -86,6 +86,12 @@ export function launcher(file: string, env: Env): Program | null {
   return MAC && isExecutable(file) ? { file, args: [] } : null;
 }
 
+/** Where the installers put `claude`, looked at even when the login shell could not give its PATH. */
+export function macClaudePlaces(home: string | undefined): string[] {
+  const own = home ? [`${home}/.claude/local/claude`, `${home}/.local/bin/claude`] : [];
+  return [...own, "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
+}
+
 /**
  * The real `claude`, or null when it is not installed. In test mode only `SZPSHELL_CLAUDE_BIN` counts:
  * a test must never reach the real program and its sessions.
@@ -93,9 +99,7 @@ export function launcher(file: string, env: Env): Program | null {
 export function findClaude(env: Env): Program | null {
   if (env.SZPSHELL_TEST === "1") return env.SZPSHELL_CLAUDE_BIN ? launcher(env.SZPSHELL_CLAUDE_BIN, env) : null;
   if (MAC) {
-    // The native installer's place, in case the login shell's PATH does not name it.
-    const usual = env.HOME ? [path.join(env.HOME, ".local", "bin", "claude")] : [];
-    const file = [...pathFolders(env).map((folder) => path.join(folder, "claude")), ...usual].find(isExecutable);
+    const file = [...pathFolders(env).map((folder) => path.join(folder, "claude")), ...macClaudePlaces(env.HOME)].find(isExecutable);
     return file ? { file, args: [] } : null;
   }
   for (const folder of pathFolders(env)) {

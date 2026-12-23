@@ -36,6 +36,14 @@ describe("clearing a terminal", () => {
       const after = await screen();
       expect(after).not.toContain("old-line");
       expect(after).toContain("prompt>");
+
+      // A full-screen program owns the screen: nothing is forgotten then, or behind it.
+      output("\r\nkept-line\r\n\x1b[?1049hfull screen program");
+      await screen();
+      session.detach();
+      session.clear();
+      const during = await screen();
+      expect([during.includes("kept-line"), during.includes("full screen program")]).toEqual([true, true]);
     } finally {
       await session.dispose();
     }

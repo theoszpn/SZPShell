@@ -9,6 +9,7 @@ import { useModals } from "../state/modals";
 import { closeBeside, sessionOfPane } from "../state/companion";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
+import { leftToBrowser, ON_SESSION_TERMINAL } from "./shortcutTargets";
 import { activeWorkspace, useWorkspaces } from "../state/workspaces";
 import { shortcutFor, type ShortcutId } from "../shortcuts";
 import { existingController } from "../terminal/registry";
@@ -44,8 +45,9 @@ export function runShortcut(id: ShortcutId): void {
   const ui = useUi.getState();
   const workspaces = useWorkspaces.getState();
   const near = besideFocused();
-  const { pane, id: terminalId, terminal } = near ?? activeTerminal();
-  if (ON_PANES.has(id) && (near ? !ON_BESIDE.has(id) : ui.view !== "terminals" || !pane)) return;
+  const own = ON_SESSION_TERMINAL.has(id) ? sessionTerminalFocused() : null;
+  const { pane, id: terminalId, terminal } = near ?? own ?? activeTerminal();
+  if (!own && ON_PANES.has(id) && (near ? !ON_BESIDE.has(id) : ui.view !== "terminals" || !pane)) return;
   const actions: Record<ShortcutId, () => unknown> = {
     "new-terminal": () => workspaces.open(),
     "new-workspace": () => workspaces.newWorkspace(),
@@ -85,14 +87,15 @@ export function runShortcut(id: ShortcutId): void {
   void actions[id]();
 }
 
-/**
- * On a Mac, Command+C and Command+V are also how a field or a page copies and pastes: the terminal takes
- * them only when the keys are not meant for one of those.
- */
-function leftToBrowser(id: ShortcutId, target: Element): boolean {
-  if (!isMac() || (id !== "copy" && id !== "paste")) return false;
-  if (target.matches("input, textarea") && !target.classList.contains("xterm-helper-textarea")) return true;
-  return id === "copy" && Boolean(window.getSelection()?.toString());
+/** A Claude session's own terminal, when the keyboard is in it: it has no pane. Mac only: elsewhere its keys are its own. */
+function sessionTerminalFocused() {
+  const id = isMac() ? document.activeElement?.closest<HTMLElement>("[data-session-terminal]")?.dataset["sessionTerminal"] : undefined;
+  return id ? { pane: undefined, id, terminal: existingController(id) } : null;
+}
+
+function keyTarget(element: Element) {
+  const field = element.matches("input, textarea") && !element.classList.contains("xterm-helper-textarea");
+  return { field, filled: field && (element as HTMLInputElement).value !== "", selection: Boolean(window.getSelection()?.toString()) };
 }
 
 export function useShortcuts(): void {
@@ -114,7 +117,7 @@ export function useShortcuts(): void {
       // During the welcome and the tour nothing behind them may be opened or changed.
       if (!useSettings.getState().settings.welcomeSeen || useModals.getState().modal?.type === "tour") return;
       const id = shortcutFor(event, useSettings.getState().settings.shortcuts);
-      if (!id || ui.question || ui.danger || leftToBrowser(id, event.target as Element)) return;
+      if (!id || ui.question || ui.danger || leftToBrowser(isMac(), id, keyTarget(event.target as Element))) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) runShortcut(id);

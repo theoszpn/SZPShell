@@ -16,6 +16,8 @@ export interface HostConfig {
   background: string;
   /** Language of the few lines the host itself writes in a terminal (serial status). */
   french?: boolean;
+  /** macOS: the PATH for the programs started from now on. */
+  path?: string;
 }
 
 /** What only the main process may decide about a new terminal; never comes from the window. */

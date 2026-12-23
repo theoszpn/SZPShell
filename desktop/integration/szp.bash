@@ -3,14 +3,15 @@
 # It first loads what a login shell would load, so the user's own setup is kept,
 # then adds prompt markers. No file is written anywhere.
 
-if [ -z "$__szp_nonce" ]; then
+# Every expansion that may be unset says so: the user's files may turn `set -u` on.
+if [ -z "${__szp_nonce-}" ]; then
 
 # Git Bash reads /etc/bash.bashrc by itself before this file, and /etc/profile loads it again: a
 # login shell loads it once. SZPShell sets that file's own guard to skip the first pass; it is
 # lifted here, so that the profile loads it as usual.
-[ -n "$SZP_SYSRC_SKIPPED" ] && unset CYG_SYS_BASHRC SZP_SYSRC_SKIPPED
+[ -n "${SZP_SYSRC_SKIPPED-}" ] && unset CYG_SYS_BASHRC SZP_SYSRC_SKIPPED
 
-if [ -z "$SZP_NO_PROFILE" ]; then
+if [ -z "${SZP_NO_PROFILE-}" ]; then
   [ -r /etc/profile ] && . /etc/profile
   __szp_found=
   for __szp_f in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -21,10 +22,10 @@ if [ -z "$SZP_NO_PROFILE" ]; then
 fi
 
 # Set by SZPShell's own tests: nothing they run may reach the user's history file.
-[ -n "$SZP_NO_HISTORY" ] && unset HISTFILE
+[ -n "${SZP_NO_HISTORY-}" ] && unset HISTFILE
 __szp_nonce=$SZP_NONCE
 # Settings file that connects a `claude` typed here to SZPShell, read once.
-__szp_claude=$SZP_CLAUDE_SETTINGS
+__szp_claude=${SZP_CLAUDE_SETTINGS-}
 # Programs started from this shell must not learn the nonce.
 unset SZP_NONCE SZP_INTEGRATION SZP_NO_PROFILE SZP_NO_HISTORY SZP_CLAUDE_SETTINGS
 __szp_ran=
@@ -39,7 +40,7 @@ __szp_dummy=x
 if [ -n "$__szp_claude" ] && ! declare -F claude >/dev/null && ! alias claude >/dev/null 2>&1 && command -v claude >/dev/null; then
   claude() {
     local a
-    case "$1" in
+    case "${1-}" in
       update|doctor|mcp|agents|config|install|plugin|auth|setup-token) command claude "$@"; return ;;
     esac
     for a in "$@"; do
@@ -65,10 +66,22 @@ __szp_number() {
   printf '%s' "${n%%[!0-9]*}"
 }
 
+# True when the last line in the history holds only a comment, or nothing.
+__szp_comment() {
+  local line
+  line=$(HISTTIMEFORMAT= builtin history 1)
+  # The number, and the mark of an edited line, come before the text.
+  line=${line#"${line%%[!0-9 ]*}"}
+  line=${line#\*}
+  line=${line#"${line%%[![:space:]]*}"}
+  case $line in '' | '#'*) return 0 ;; esac
+  return 1
+}
+
 __szp_debug() {
   [ -n "$__szp_armed" ] || return 0
   # Completion runs commands of its own.
-  [ -z "$COMP_LINE" ] || return 0
+  [ -z "${COMP_LINE-}" ] || return 0
   # An empty line: the first command seen is the prompt's own.
   case $BASH_COMMAND in __szp_*) return 0 ;; esac
   __szp_armed=
@@ -83,7 +96,8 @@ __szp_precmd() {
     # A line the DEBUG trap did not see (a lone subshell, for one) still has an exit code: the
     # history says that one was entered.
     # Its marks come after its output, and say so.
-    if [ -n "$__szp_armed" ] && [ -n "$seen" ] && ((10#$seen > 10#${__szp_last:-0})); then
+    # A comment is in the history too, but ran nothing: it has no result of its own.
+    if [ -n "$__szp_armed" ] && [ -n "$seen" ] && ((10#$seen > 10#${__szp_last:-0})) && ! __szp_comment; then
       __szp_ran=1
       __szp_preexec 'late;'
     fi
@@ -117,14 +131,14 @@ __szp_preexec() {
   n=${c#"${c%%[0-9]*}"}
   n=${n%%[!0-9]*}
   if [ -n "$__szp_last" ] && { [ -z "$n" ] || [ "$n" -le "$__szp_last" ]; }; then
-    printf '\e]133;C;%sszp=%s\a' "$1" "$__szp_nonce"
+    printf '\e]133;C;%sszp=%s\a' "${1-}" "$__szp_nonce"
     return
   fi
   c=${c#*[0-9]  }
   c=${c//\\/\\\\}
   c=${c//$'\n'/\\n}
   c=${c//[[:cntrl:]]/}
-  printf '\e]7717;%s;E;esc:%s\a\e]133;C;%sszp=%s\a' "$__szp_nonce" "$c" "$1" "$__szp_nonce"
+  printf '\e]7717;%s;E;esc:%s\a\e]133;C;%sszp=%s\a' "$__szp_nonce" "$c" "${1-}" "$__szp_nonce"
 }
 
 # Some prompt tools rebuild PS1 at every prompt: wrap it again when our marks are gone.
@@ -152,7 +166,7 @@ if ((__szp_old)); then
   fi
   unset __szp_theirs
 else
-  PS0='${__szp_dummy:$((__szp_ran=1,0)):0}$(__szp_preexec)'"$PS0"
+  PS0='${__szp_dummy:$((__szp_ran=1,0)):0}$(__szp_preexec)'"${PS0-}"
 fi
 # From bash 5.1 each element of an array runs, and each sees the command's own $?. The user's part
 # is element 0, the one that `PROMPT_COMMAND=...` typed later replaces: ours then stay.
@@ -161,7 +175,10 @@ if ((BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1)));
   PROMPT_COMMAND=("${__szp_own[0]-}" __szp_precmd "${__szp_own[@]:1}" __szp_wrap)
   unset __szp_own
 else
-  PROMPT_COMMAND="__szp_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}; __szp_wrap"
+  # Joined by newlines: the user's part may end in ";", and "; ;" is a syntax error.
+  __szp_nl=$'\n'
+  PROMPT_COMMAND="__szp_precmd${PROMPT_COMMAND:+$__szp_nl$PROMPT_COMMAND}${__szp_nl}__szp_wrap"
+  unset __szp_nl
 fi
 
 fi

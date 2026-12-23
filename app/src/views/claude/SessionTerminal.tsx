@@ -5,6 +5,7 @@ import { useSurface } from "../../state/settings";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
 import type { TerminalController } from "../../terminal/controller";
+import { FindBar } from "../../terminal/FindBar";
 import { controller } from "../../terminal/registry";
 import styles from "./claude.module.css";
 
@@ -14,6 +15,7 @@ export function SessionTerminal({ terminalId, focus, name }: { terminalId: strin
   const screen = useRef<HTMLDivElement>(null);
   const [terminal, setTerminal] = useState<TerminalController | null>(null);
   const busy = useUi((s) => s.question !== null);
+  const finding = useUi((s) => s.findIn === terminalId);
 
   useLayoutEffect(() => {
     if (!known) return;
@@ -30,8 +32,9 @@ export function SessionTerminal({ terminalId, focus, name }: { terminalId: strin
   }, [focus, terminal, busy]);
 
   return (
-    <div className={styles.terminal} data-theme={surface} data-term={surface} role="group" aria-label={t("pane.label", { name })}>
+    <div className={styles.terminal} data-theme={surface} data-term={surface} data-session-terminal={terminalId} role="group" aria-label={t("pane.label", { name })}>
       {known ? <div ref={screen} className={styles.screen} data-testid="terminal-screen" /> : <p className={styles.gone}>{t("claude.terminal.gone")}</p>}
+      {finding && terminal && <FindBar terminal={terminal} />}
     </div>
   );
 }

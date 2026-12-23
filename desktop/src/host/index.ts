@@ -133,7 +133,10 @@ const sends: { [K in keyof HostSends]: (...args: HostSends[K]) => void } = {
 };
 
 async function handle(message: ToHost, ports: Electron.MessagePortMain[]): Promise<void> {
-  if (message.type === "config") config = message.config;
+  if (message.type === "config") {
+    config = message.config;
+    if (config.path) process.env.PATH = config.path;
+  }
   else if (message.type === "port") {
     port?.close();
     // A new window page: nothing is attached to it yet.

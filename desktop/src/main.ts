@@ -17,7 +17,7 @@ import { MAC } from "./os";
 import { Projects } from "./projects/store";
 import { State } from "./state";
 import { Storage } from "./storage";
-import { loginPath, mergePath } from "./system/loginPath";
+import { loginPath, mergePath, USUAL_FOLDERS } from "./system/loginPath";
 import { QuickShortcut } from "./system/quick";
 
 const root = path.join(__dirname, "..");
@@ -95,9 +95,14 @@ function createWindow(closing: Closing): BrowserWindow {
 const MAC_MENU: Electron.MenuItemConstructorOptions[] = [{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }];
 
 async function start(): Promise<void> {
-  // Before anything looks for a program or starts one: the host and every terminal inherit it.
+  // Asked in the background, so that the window is not kept waiting. Whatever starts a program waits
+  // for this same answer (see registerIpc), and the host is then told.
+  let pathFound: Promise<void> = Promise.resolve();
   if (MAC) {
-    process.env.PATH = mergePath(await loginPath(process.env.SHELL), process.env.PATH ?? "");
+    const own = process.env.PATH ?? "";
+    pathFound = loginPath(process.env.SHELL).then((found) => {
+      process.env.PATH = mergePath(found, `${own}:${USUAL_FOLDERS}`);
+    });
     // Nor has it a language: without one, programs take "é" for two characters.
     const { LANG, LC_ALL, LC_CTYPE } = process.env;
     if (!LANG && !LC_ALL && !LC_CTYPE) process.env.LANG = app.getLocale().startsWith("fr") ? "fr_FR.UTF-8" : "en_US.UTF-8";
@@ -132,6 +137,8 @@ async function start(): Promise<void> {
       foreground: light ? "#1d1d1f" : "#e5e5e7",
       background: light ? "#ffffff" : "#0c0c0d",
       french: s.language === "system" ? app.getLocale().startsWith("fr") : s.language === "fr",
+      // A host started before the login shell answered has the short PATH until this reaches it.
+      ...(MAC ? { path: process.env.PATH ?? "" } : {}),
     };
   };
   const send = (channel: string, value: unknown) => {
@@ -196,7 +203,11 @@ async function start(): Promise<void> {
   });
   let roots = state.settings.indexedRoots.join("|");
 
+  // Before any handler that waits for it, so that the host knows the PATH before it is asked for a terminal.
+  const ready = pathFound.then(() => host.configChanged());
+
   registerIpc({
+    ready,
     folders,
     projects,
     quick,

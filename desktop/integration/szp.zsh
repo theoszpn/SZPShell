@@ -24,19 +24,29 @@ if [[ -n $__szp_claude ]] && (( ! ${+functions[claude]} && ! ${+aliases[claude]}
   }
 fi
 
+# Marks go to the terminal itself: during startup powerlevel10k's instant prompt takes standard
+# output, and reports anything printed there.
+function __szp_out {
+  if [[ -n ${TTY-} && -w ${TTY-} ]]; then
+    builtin printf "$@" >$TTY
+  else
+    builtin printf "$@"
+  fi
+}
+
 function __szp_precmd {
   local ec=$?
   emulate -L zsh
   if [[ -z $__szp_first ]]; then
     if [[ -n $__szp_ran ]]; then
-      builtin printf '\e]133;D;%s;szp=%s\a' $ec $__szp_nonce
+      __szp_out '\e]133;D;%s;szp=%s\a' $ec $__szp_nonce
     else
-      builtin printf '\e]133;D;;szp=%s\a' $__szp_nonce
+      __szp_out '\e]133;D;;szp=%s\a' $__szp_nonce
     fi
   fi
   __szp_first=
   __szp_ran=
-  builtin printf '\e]7717;%s;W;%s\a' $__szp_nonce "${PWD//[[:cntrl:]]/}"
+  __szp_out '\e]7717;%s;W;%s\a' $__szp_nonce "${PWD//[[:cntrl:]]/}"
 }
 
 # $1 is the line as typed (empty when it is not kept in the history), $3 what is about to run.
@@ -47,7 +57,7 @@ function __szp_preexec {
   c=${c//$bs/$bs$bs}
   c=${c//$nl/${bs}n}
   c=${c//[[:cntrl:]]/}
-  builtin printf '\e]7717;%s;E;esc:%s\a\e]133;C;szp=%s\a' $__szp_nonce "$c" $__szp_nonce
+  __szp_out '\e]7717;%s;E;esc:%s\a\e]133;C;szp=%s\a' $__szp_nonce "$c" $__szp_nonce
 }
 
 # Last of the precmd hooks: a theme that rebuilds PROMPT at every prompt is wrapped again.
@@ -72,7 +82,7 @@ if zle -la .bracketed-paste 2>/dev/null; then
   unset __szp_map
   # Said at the first prompt, once: only now is the box text safe to send.
   function __szp_announce {
-    builtin printf '\e]7717;%s;F;box\a' $__szp_nonce
+    __szp_out '\e]7717;%s;F;box\a' $__szp_nonce
     precmd_functions=(${precmd_functions:#__szp_announce})
   }
   precmd_functions+=(__szp_announce)

@@ -14,6 +14,9 @@ export function parseLoginPath(output: string): string | null {
   return start < 0 || end < 0 ? null : output.slice(start + BEGIN.length, end);
 }
 
+/** Where Homebrew and most installers put programs: added last, so that they are there even without an answer. */
+export const USUAL_FOLDERS = "/opt/homebrew/bin:/usr/local/bin";
+
 /** The login shell's folders first, then those this process had and the shell does not name. */
 export function mergePath(login: string | null, own: string): string {
   const folders = [...(login ?? "").split(":"), ...own.split(":")].filter((folder) => folder.startsWith("/"));

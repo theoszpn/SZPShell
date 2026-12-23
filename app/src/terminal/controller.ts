@@ -532,6 +532,8 @@ export class TerminalController {
 
   /** Empties the screen and the scrollback, keeping the line being typed (Command+K). */
   clear(): void {
+    // A full-screen program or Claude Code owns what is on screen: it is not ours to empty.
+    if (this.term.buffer.active.type === "alternate" || this.isClaude()) return;
     this.term.clear();
     platform.terminals.clear(this.id);
     this.changedView();

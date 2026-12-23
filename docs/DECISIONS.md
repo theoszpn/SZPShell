@@ -85,10 +85,18 @@ One line each: what, and why. Newest at the bottom.
 - macOS ships bash 3.2, which has no `PS0`: commands are announced from a DEBUG trap, and a command the trap missed (a lone subshell) is announced after the fact with `133;C;late`, its output placed under the command line.
 - The path used to find `claude` and project tools is read once from a login shell. Why: an app started from Finder gets a bare path.
 - Hooks call `/usr/bin/curl` on macOS. Why: it is always there, whatever the user installed.
-- Closing a terminal ends its process group. Why: a child started by the shell would otherwise outlive it.
+- Closing a terminal on macOS sends SIGHUP to the process group its shell leads, then SIGKILL to what is left of that group after half a second. Why: a child started by the shell would otherwise outlive it. Jobs the shell put in groups of their own get the hang-up the shell and the terminal send them, as in Terminal.app.
 - The window uses the system's traffic lights (`hiddenInset`) with 78 px kept free for them; shortcuts use Cmd and are worded in `locales/*/macos.json`.
 - Clearing a terminal (Cmd+K) forgets the finished blocks in the host and keeps the running one.
 - The macOS command pack is separate, hidden on Windows and over SSH. Error explanations carry optional macOS wording; the Windows wording is unchanged.
 - Packages are signed ad hoc and not notarised: there is no Apple developer account. macOS asks the user to allow the app once (`docs/macos-beta.md`).
 - Both packages (Apple Silicon and Intel) are built on GitHub's Intel runner. Why: Apple Silicon runners were not always available; either one builds both.
 - The macOS code is checked only on GitHub's runners, by a short smoke set on the packaged app for each processor. Why: no Mac is at hand; the full Windows suites still run for Windows.
+
+- The background folder index on macOS leaves Desktop, Documents, Downloads and Library alone. Why: each would raise a privacy question before the user did anything; folders he goes to are still recorded.
+- The login shell's PATH is asked for in the background; only what starts a program waits for it, and the usual install folders are added even without an answer.
+- Cmd+K does nothing while a full-screen program or Claude Code owns the terminal.
+- Cmd+Up and Cmd+Down belong to a text field that holds text; they move between blocks otherwise.
+- A Claude session's own terminal takes Cmd+C, Cmd+V and Cmd+F on a Mac.
+- zsh writes its marks to the terminal device, not to standard output. Why: powerlevel10k's instant prompt reports output during startup.
+- The version of this beta is 1.1.0-beta.1.

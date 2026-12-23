@@ -18,6 +18,7 @@ import type { CreateExtra, HostConfig } from "../hostProtocol";
 import { MAC } from "../os";
 import { InputPipe } from "./inputPipe";
 import { InputQueue } from "./inputQueue";
+import { endGroup } from "./endGroup";
 import { OutputFlow } from "./output";
 import type { Shell } from "./profiles";
 
@@ -659,7 +660,7 @@ export class Session {
   clear(): void {
     // After everything received so far, as in the window.
     this.term.write("", () => {
-      if (this.disposed) return;
+      if (this.disposed || this.tracker.state === "fullscreen") return;
       // Clearing drops every marker: finished blocks are gone with their lines.
       this.term.clear();
       this.markers.clear();
@@ -707,6 +708,8 @@ export class Session {
     this.flow.detach();
     this.pipe.close();
     this.markers.clear();
+    // macOS: the whole group the terminal's program leads, not that one process only.
+    const group = running && MAC ? endGroup(this.process.pid) : null;
     if (running) {
       try {
         this.process.resume();
@@ -716,6 +719,8 @@ export class Session {
       }
     }
     this.term.dispose();
-    return running ? Promise.race([this.exitedPromise, new Promise<void>((r) => setTimeout(r, 1000))]) : Promise.resolve();
+    const ended = running ? Promise.race([this.exitedPromise, new Promise<void>((r) => setTimeout(r, 1000))]) : Promise.resolve();
+    // The host may exit right after: the forced end of the group is waited for.
+    return group ? Promise.all([ended, group]).then(() => undefined) : ended;
   }
 }

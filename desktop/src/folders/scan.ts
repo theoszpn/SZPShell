@@ -20,7 +20,12 @@ export interface ScanRequest {
   exclude: string[];
 }
 
-const GUARDED = ["Library", "Pictures", "Music", "Movies", "Applications"];
+/**
+ * Folders macOS asks a permission question for, or that hold no work: the background index leaves
+ * them alone, so that nothing is asked before the user did anything. A folder he goes to is recorded
+ * with the visits, whatever its place.
+ */
+export const GUARDED = ["Desktop", "Documents", "Downloads", "Library", "Pictures", "Music", "Movies", "Applications"];
 
 /** Names with the Hidden or System attribute, which Node cannot read. Asked for the roots only. */
 function hiddenNames(folder: string): Promise<Set<string>> {

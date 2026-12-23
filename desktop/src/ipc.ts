@@ -32,6 +32,8 @@ export interface IpcContext {
   folders: Folders;
   projects: Projects;
   quick: QuickShortcut;
+  /** Settles once programs can be found (macOS: the login shell has given its PATH). */
+  ready: Promise<void>;
   notify(title: string, body: string, target: { terminalId?: string; sessionId?: string }): void;
   setTitleBarTheme(dark: boolean): void;
 }
@@ -76,6 +78,7 @@ export function registerIpc(context: IpcContext): void {
   listen(CHANNEL.portRequest, (event) => host.connect(event.sender));
   handle("terminals.profiles", () => host.request("profiles"));
   handle("terminals.create", async (options) => {
+    await context.ready;
     const checked = check.createOptions(options);
     let extra: CreateExtra;
     if (checked.sshHostId !== undefined) {
@@ -250,11 +253,12 @@ export function registerIpc(context: IpcContext): void {
 
   // ── Claude Code ───────────────────────────────────────────────────────────
   const optionalTime = (value: unknown) => (value === undefined || value === null ? undefined : check.integer(value, "time", 0, Number.MAX_SAFE_INTEGER));
-  handle("claude.available", () => claude.available());
-  handle("claude.sessions", () => claude.sessions());
+  handle("claude.available", () => context.ready.then(() => claude.available()));
+  handle("claude.sessions", () => context.ready.then(() => claude.sessions()));
   handle("claude.limits", () => claude.limits());
   handle("claude.commandLine", (options) => claude.commandLine(check.sessionOptions(options)));
   handle("claude.start", async (options, cols, rows, paneId) => {
+    await context.ready;
     const info = await claude.startSession(
       check.sessionOptions(options),
       check.size(cols, "cols"),

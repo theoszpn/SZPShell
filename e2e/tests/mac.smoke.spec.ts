@@ -3,9 +3,10 @@
 // or the fake did, not by what the app says of itself.
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { externalRequests, mac, newTestFolder, shot } from "./support/desktop";
+import { externalRequests, mac, newTestFolder, projectRoot, shot } from "./support/desktop";
 import { activeId, blocks, box, cwd, finished, openShell, run, submit, terminalState, test, text } from "./support/drive";
 import { openClaude, sessions } from "./support/claude";
 
@@ -13,6 +14,25 @@ import { openClaude, sessions } from "./support/claude";
 test.skip(!mac, "macOS only");
 
 const block = async (page: Page) => (await blocks(page)).at(-1)!;
+
+/** Collects what reaches the window from now on. */
+const record = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __raw: string; szpshell: { terminals: { onData(listener: (id: string, data: string) => void): void } } };
+    w.__raw = "";
+    w.szpshell.terminals.onData((_id, data) => void (w.__raw += data));
+  });
+
+/** The data received and the host's copy of the screen, escaped so that a log shows every byte. */
+async function keepRecord(page: Page, name: string): Promise<void> {
+  const id = await activeId(page);
+  const kept = await page.evaluate(async (i) => {
+    const w = window as unknown as { __raw: string; szpshell: { terminals: { attach(i: string): Promise<{ screen: string } | null> } } };
+    return { data: w.__raw, screen: (await w.szpshell.terminals.attach(i))?.screen ?? "" };
+  }, id);
+  mkdirSync(path.join(projectRoot, "e2e/shots"), { recursive: true });
+  writeFileSync(path.join(projectRoot, "e2e/shots", `${name}.json`), JSON.stringify(kept, null, 1));
+}
 
 test("the packaged app starts, empty and offline, and offers zsh and bash", async ({ szp }) => {
   const { app, page } = szp;
@@ -39,6 +59,8 @@ test("the packaged app starts, empty and offline, and offers zsh and bash", asyn
   });
   expect(taken).toEqual({ roles: [], keys: [] });
   await shot(page, "mac-start");
+  // The real screen too, with the window buttons macOS draws. For the eye only: a runner may refuse it.
+  spawnSync("/usr/sbin/screencapture", ["-x", path.join(projectRoot, "e2e/shots/mac-screen.png")], { timeout: 10_000 });
   expect(await externalRequests(app)).toEqual([]);
 });
 
@@ -70,7 +92,10 @@ for (const shell of ["zsh", "bash"] as const) {
       const { page, home, startFolder } = szp;
       writeFileSync(path.join(home, shell === "zsh" ? ".zshrc" : ".bash_profile"), "export SZP_SMOKE_RC=from-user-rc\n");
       mkdirSync(path.join(startFolder, "sous dossier é"), { recursive: true });
+      await record(page);
       await openShell(page, shell);
+      // What the shell printed to get to its first prompt, kept with the results.
+      await keepRecord(page, `first-prompt-${shell}`);
 
       expect(await run(page, "true")).toMatchObject({ command: "true", state: "ok", exitCode: 0 });
       expect(await run(page, "false")).toMatchObject({ command: "false", state: "failed", exitCode: 1 });

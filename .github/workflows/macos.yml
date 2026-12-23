@@ -64,9 +64,10 @@ jobs:
             e2e/shots
           if-no-files-found: warn
 
+  # On Intel: Apple Silicon runners are often not to be had, and either one builds and signs both.
   packages:
     needs: smoke
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

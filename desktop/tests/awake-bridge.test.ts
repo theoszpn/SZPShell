@@ -6,6 +6,7 @@ import https from "node:https";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MAC } from "../src/os";
 import type { ClaudeSession } from "@szpshell/core/types";
 import { AwakeGuard } from "../src/claude/awake";
 import { Registry } from "../src/claude/registry";
@@ -85,8 +86,8 @@ describe("probing a local address", () => {
     server.closeAllConnections();
     server.close();
   };
-  // Git for Windows brings openssl: the self-signed certificate is made for this run only.
-  const openssl = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].map((root) => path.join(root ?? "", "Git", "usr", "bin", "openssl.exe")).find((f) => existsSync(f));
+  // Git for Windows brings openssl, macOS has its own: the self-signed certificate is made for this run only.
+  const openssl = MAC ? "/usr/bin/openssl" : [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].map((root) => path.join(root ?? "", "Git", "usr", "bin", "openssl.exe")).find((f) => existsSync(f));
 
   it("accepts a self-signed certificate on this computer's addresses", { timeout: 30_000 }, async () => {
     const folder = fresh();

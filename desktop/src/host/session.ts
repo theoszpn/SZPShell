@@ -654,6 +654,22 @@ export class Session {
     this.spares.push(setTimeout(() => this.input.release(), KEYS_AGAIN_AFTER_MS));
   }
 
+  /** The window emptied its terminal: the host's copy must not bring the old lines back. */
+  clear(): void {
+    // After everything received so far, as in the window.
+    this.term.write("", () => {
+      if (this.disposed) return;
+      // Clearing drops every marker: finished blocks are gone with their lines.
+      this.term.clear();
+      this.markers.clear();
+      this.promptMarker = this.tracker.state === "prompt" ? (this.term.registerMarker(0) ?? null) : null;
+      const open = this.tracker.openBlock;
+      if (open) this.markers.set(open.id, { line: this.term.registerMarker(0) ?? null, output: this.term.registerMarker(0) ?? null, end: null });
+      this.tracker.blocks = open ? [open] : [];
+      this.changed();
+    });
+  }
+
   setClaudeSession(sessionId: string | null): void {
     this.claudeSessionId = sessionId;
     this.changed();

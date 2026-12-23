@@ -56,6 +56,7 @@ export interface HostSends {
   setMode: [string, TerminalMode];
   setNotifications: [string, boolean];
   rename: [string, string];
+  clear: [string];
   setClaudeSession: [string, string | null];
   shutdown: [];
 }

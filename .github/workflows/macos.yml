@@ -37,9 +37,13 @@ jobs:
           /bin/bash --version | head -1
       - run: npm run typecheck
       - run: npm run unit
+      # Each step runs even after a failed one, so that one run shows everything that is wrong.
       - run: npm run build
+        if: ${{ !cancelled() }}
       - run: npm run pack:mac
+        if: ${{ !cancelled() }}
       - name: What was packaged
+        if: ${{ !cancelled() }}
         run: |
           app=$(ls -d desktop/release/mac*/SZPShell.app | head -1)
           ls -la "$app/Contents/Resources/integration" "$app/Contents/Resources/integration/zsh"
@@ -47,6 +51,7 @@ jobs:
           codesign -dv "$app" 2>&1
           find "$app" -name spawn-helper -exec ls -l {} \;
       - name: Smoke test of the packaged app
+        if: ${{ !cancelled() }}
         run: npm run e2e:desktop:smoke
         env:
           SZP_TRACE: "1"

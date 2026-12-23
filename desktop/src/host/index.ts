@@ -127,6 +127,7 @@ const sends: { [K in keyof HostSends]: (...args: HostSends[K]) => void } = {
   setMode: (id, mode) => sessions.get(id)?.setMode(mode),
   setNotifications: (id, on) => sessions.get(id)?.setNotifications(on),
   rename: (id, title) => sessions.get(id)?.rename(title),
+  clear: (id) => sessions.get(id)?.clear(),
   setClaudeSession: (id, sessionId) => sessions.get(id)?.setClaudeSession(sessionId),
   shutdown: () => void shutdown(),
 };

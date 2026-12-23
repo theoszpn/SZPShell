@@ -1,5 +1,5 @@
 // Why an SSH connection ended, in words, when its output says so (SPEC 10.2).
-import { commandFamily } from "../../lib/os";
+import { commandFamily, currentOs } from "../../lib/os";
 import { explainError } from "@szpshell/core/shell/errors/index";
 import type { TerminalInfo } from "@szpshell/core/types";
 import { TriangleAlert } from "lucide-react";
@@ -20,7 +20,7 @@ export function ConnectionHelp({ info }: { info: TerminalInfo }) {
     // The last lines arrive with the end of the program.
     const timer = setTimeout(() => {
       const output = existingController(info.id)?.text().split("\n").slice(-20).join("\n") ?? "";
-      setFound(explainError({ output, command: "ssh", exitCode: info.exitCode, shell: commandFamily(undefined) }));
+      setFound(explainError({ output, command: "ssh", exitCode: info.exitCode, shell: commandFamily(undefined), os: currentOs() }));
     }, 200);
     return () => clearTimeout(timer);
   }, [info.id, info.exitCode]);

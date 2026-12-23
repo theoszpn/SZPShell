@@ -3,6 +3,11 @@ import { ERROR_RULES, explainError } from "../src/shell/errors";
 
 // One realistic output per rule (several for the common ones). Invented names only.
 const SAMPLES: Array<[string, string, string?]> = [
+  ["zsh-permission-denied", "zsh: permission denied: ./run.sh"],
+  ["mac-python-command", "zsh: command not found: python"],
+  ["command-not-found", "zsh: command not found: gti"],
+  ["claude-not-found", "zsh: command not found: claude"],
+  ["conda-not-activated", "zsh: command not found: conda"],
   ["ps-scripts-disabled", "npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded because running scripts is disabled on this system."],
   ["ps-scripts-disabled", "npm : Impossible de charger le fichier C:\\Program Files\\nodejs\\npm.ps1, car l’exécution de scripts est désactivée sur ce système."],
   ["ssh-host-key-changed", "@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\nOffending ECDSA key in C:\\Users\\sam/.ssh/known_hosts:4\nHost key verification failed."],
@@ -79,7 +84,8 @@ describe("error rules", () => {
 
   for (const [id, output, command] of SAMPLES) {
     it(`${id}: ${output.split("\n").pop()!.slice(0, 60)}`, () => {
-      expect(explainError({ output, command: command ?? "some command", exitCode: 1, shell: "powershell" })?.rule).toBe(id);
+      const os = id.startsWith("mac-") ? ("macos" as const) : ("windows" as const);
+      expect(explainError({ output, command: command ?? "some command", exitCode: 1, shell: "powershell", os })?.rule).toBe(id);
     });
   }
 
@@ -95,6 +101,19 @@ describe("error rules", () => {
     expect(explainError({ output: "ModuleNotFoundError: No module named 'x;calc'", command: "python app.py", exitCode: 1, shell: "cmd" })).toMatchObject({ rule: "python-module-not-found" });
     expect(explainError({ output: "ImportError: No module named x$(calc)", command: "p", exitCode: 1, shell: "cmd" })?.insert).toBe("python -m pip install x");
     expect(explainError({ output: "Error: EBUSY: resource busy or locked", command: "npm run build\nsecond", exitCode: 1, shell: "cmd" })!.insert).toBe("npm run build");
+  });
+
+  it("speaks of macOS on a Mac, and of python3", () => {
+    const on = (output: string) => explainError({ output, command: "x", exitCode: 1, shell: "bash", os: "macos" })!;
+    expect(on("bash: ./run.sh: Permission denied").what.en).toMatch(/^macOS/);
+    expect(on("ModuleNotFoundError: No module named 'flask'").insert).toBe("python3 -m pip install flask");
+    expect(on("error: externally-managed-environment").insert).toBe("python3 -m venv .venv");
+    expect(on("zsh: command not found: python").insert).toBe("python3");
+    expect(on("zsh: command not found: python3x").rule).toBe("command-not-found");
+    // Elsewhere nothing changed: the Windows words, and no Mac rule.
+    expect(explainError({ output: "Access is denied.", command: "x", exitCode: 1, shell: "cmd" })!.what.en).toMatch(/^Windows/);
+    expect(explainError({ output: "bash: python: command not found", command: "python", exitCode: 127, shell: "bash" })!.rule).toBe("command-not-found");
+    for (const rule of ERROR_RULES) for (const text of [rule.mac?.what, rule.mac?.fix]) if (text) expect(`${text.en} ${text.fr}`, rule.id).not.toMatch(/Windows|!|—/);
   });
 
   it("says nothing about a success or an unknown failure", () => {

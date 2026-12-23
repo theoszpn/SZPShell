@@ -181,6 +181,8 @@ export function createTerminals(PROFILES: ShellProfile[] = WINDOWS_PROFILES): Br
       entry.info.notifications = on;
       publish(entry);
     },
+    // The simulated computer keeps no second copy of the screen.
+    clear() {},
     rename(id, title) {
       const entry = entries.get(id);
       if (!entry) return;

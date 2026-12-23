@@ -533,6 +533,7 @@ export class TerminalController {
   /** Empties the screen and the scrollback, keeping the line being typed (Command+K). */
   clear(): void {
     this.term.clear();
+    platform.terminals.clear(this.id);
     this.changedView();
   }
 

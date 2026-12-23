@@ -21,6 +21,8 @@ const DOMAINS = [
   "man7.org",
   "www.gnu.org",
   "www.openssh.com",
+  "docs.brew.sh",
+  "support.apple.com",
 ];
 
 const FORBIDDEN = [
@@ -59,8 +61,8 @@ const flagsOf = (line: string) =>
     .map((word) => word.replace(/[:=].*$/, ""));
 
 describe("packs", () => {
-  it("are the eight packs, each with 12 to 25 commands", () => {
-    expect(PACKS.map((p) => p.id)).toEqual(["git", "python", "claude-code", "raspberry-pi", "esp32-arduino", "npm-node", "windows-fixes", "files-folders"]);
+  it("are the nine packs, each with 12 to 25 commands", () => {
+    expect(PACKS.map((p) => p.id)).toEqual(["git", "python", "claude-code", "raspberry-pi", "esp32-arduino", "npm-node", "windows-fixes", "files-folders", "macos"]);
     for (const pack of PACKS) {
       expect(pack.commands.length, pack.id).toBeGreaterThanOrEqual(12);
       expect(pack.commands.length, pack.id).toBeLessThanOrEqual(25);

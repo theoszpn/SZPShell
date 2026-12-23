@@ -1,5 +1,6 @@
 // Fetches the candidates of a context. Folders, branches and scripts are kept a few seconds, so that
 // typing never waits for the disk.
+import { forAnotherComputer } from "../../lib/packs";
 import { isMac } from "../../lib/os";
 import { textFor } from "@szpshell/core/commands/index";
 import type { ShellFamily } from "@szpshell/core/types";
@@ -33,6 +34,7 @@ function commandsFor(query: string, family: ShellFamily): Suggestion[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found: Suggestion[] = [];
   for (const command of allCommands(stored)) {
+    if (forAnotherComputer(command)) continue;
     const text = textFor(command, family);
     const title = command.title[lang];
     if (text === null || !words.every((w) => `${title} ${command.tags.join(" ")}`.toLowerCase().includes(w))) continue;

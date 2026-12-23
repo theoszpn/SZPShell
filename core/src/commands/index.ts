@@ -4,6 +4,7 @@ import { claudeCodePack } from "./packs/claude-code";
 import { esp32ArduinoPack } from "./packs/esp32-arduino";
 import { filesFoldersPack } from "./packs/files-folders";
 import { gitPack } from "./packs/git";
+import { macosPack } from "./packs/macos";
 import { npmNodePack } from "./packs/npm-node";
 import { pythonPack } from "./packs/python";
 import { raspberryPiPack } from "./packs/raspberry-pi";
@@ -12,7 +13,7 @@ import { windowsFixesPack } from "./packs/windows-fixes";
 export { findParts, nextPart, type Part } from "./parts";
 export { searchCommands } from "./search";
 
-export const PACKS: readonly Pack[] = [gitPack, pythonPack, claudeCodePack, raspberryPiPack, esp32ArduinoPack, npmNodePack, windowsFixesPack, filesFoldersPack];
+export const PACKS: readonly Pack[] = [gitPack, pythonPack, claudeCodePack, raspberryPiPack, esp32ArduinoPack, npmNodePack, windowsFixesPack, filesFoldersPack, macosPack];
 
 /** Every pack command, in pack order. */
 export function allPackCommands(): SavedCommand[] {

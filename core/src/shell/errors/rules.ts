@@ -1,5 +1,6 @@
 // Error rules (SPEC 6.7): what happened, and the likely fix, in both languages.
 // A fix is only ever INSERTED in the input box. Rules are tried in order: specific first.
+import type { Os } from "../../os";
 import type { Bilingual, ShellFamily } from "../../types";
 
 export interface ErrorContext {
@@ -20,6 +21,10 @@ export interface ErrorRule {
   /** Text to insert; `$1`… take groups of the match, `{command}` the command that failed. */
   insert?: string | Partial<Record<ShellFamily, string>>;
   risk?: Bilingual;
+  /** Only on this system. */
+  os?: Os;
+  /** What differs on macOS, where the usual words would speak of Windows. */
+  mac?: Partial<Pick<ErrorRule, "what" | "fix" | "insert">>;
 }
 
 const b = (en: string, fr: string): Bilingual => ({ en, fr });
@@ -150,6 +155,7 @@ export const ERROR_RULES: ErrorRule[] = [
     what: b("Python cannot find this module: it is not installed, or the wrong environment is active.", "Python ne trouve pas ce module : il n'est pas installé, ou ce n'est pas le bon environnement qui est actif."),
     fix: b("Activate the project's environment (.venv or conda) and install the module there. The module's package can have a different name.", "Activez l'environnement du projet (.venv ou conda) et installez-y le module. Le paquet peut porter un autre nom que le module."),
     insert: "python -m pip install $1",
+    mac: { insert: "python3 -m pip install $1" },
   },
   {
     id: "python-not-found",
@@ -175,6 +181,7 @@ export const ERROR_RULES: ErrorRule[] = [
     what: b("This Python belongs to the system and refuses direct installs.", "Ce Python appartient au système et refuse les installations directes."),
     fix: b("Create an environment for the project and install inside it.", "Créez un environnement pour le projet et installez à l'intérieur."),
     insert: "python -m venv .venv",
+    mac: { insert: "python3 -m venv .venv" },
   },
   {
     id: "pip-no-matching-distribution",
@@ -184,7 +191,7 @@ export const ERROR_RULES: ErrorRule[] = [
   },
   {
     id: "conda-not-activated",
-    test: /CommandNotFoundError: Your shell has not been properly configured to use 'conda activate'|'conda' (?:is not recognized|n.est pas reconnu)|conda: command not found|conda : (?:The term|Le terme)/i,
+    test: /CommandNotFoundError: Your shell has not been properly configured to use 'conda activate'|'conda' (?:is not recognized|n.est pas reconnu)|conda: command not found|command not found: conda\b|conda : (?:The term|Le terme)/i,
     what: b("conda is not set up in this kind of terminal.", "conda n'est pas configuré dans ce type de terminal."),
     fix: b("Use the terminal where conda works, or run \"conda init\" yourself once for this shell (it changes your profile, so SZPShell does not do it).", "Utilisez le terminal où conda fonctionne, ou lancez vous-même une fois « conda init » pour ce shell (cela modifie votre profil, SZPShell ne le fait donc pas)."),
   },
@@ -200,6 +207,10 @@ export const ERROR_RULES: ErrorRule[] = [
     test: /EACCES|EPERM|Access is denied|Accès refusé|L.accès (?:au chemin d.accès .* )?est refusé|PermissionError: \[(?:Errno 13|WinError 5)\]|Permission denied$/im,
     what: b("Windows refused access to a file or folder.", "Windows a refusé l'accès à un fichier ou à un dossier."),
     fix: b("Check that the file is not open in another program and that the folder is yours. Folders such as Program Files need administrator rights, which SZPShell never asks for.", "Vérifiez que le fichier n'est pas ouvert dans un autre programme et que le dossier vous appartient. Des dossiers comme Program Files exigent des droits d'administrateur, que SZPShell ne demande jamais."),
+    mac: {
+      what: b("macOS refused access to a file or folder.", "macOS a refusé l'accès à un fichier ou à un dossier."),
+      fix: b("Check that the file and folder are yours. If macOS asks whether SZPShell may use Desktop, Documents or Downloads, allow it in System Settings, Privacy & Security.", "Vérifiez que le fichier et le dossier vous appartiennent. Si macOS demande si SZPShell peut utiliser Bureau, Documents ou Téléchargements, autorisez-le dans Réglages Système, Confidentialité et sécurité."),
+    },
   },
   {
     id: "file-locked",
@@ -207,6 +218,7 @@ export const ERROR_RULES: ErrorRule[] = [
     what: b("Another program is using this file.", "Un autre programme utilise ce fichier."),
     fix: b("Close the program that has it open (an editor, a running server, a file explorer preview) and try again.", "Fermez le programme qui l'a ouvert (un éditeur, un serveur en cours, un aperçu de l'explorateur) et réessayez."),
     insert: "{command}",
+    mac: { fix: b("Close the program that has it open (an editor, a running server, a disk image) and try again.", "Fermez le programme qui l'a ouvert (un éditeur, un serveur en cours, une image disque) et réessayez.") },
   },
   {
     id: "path-with-spaces",
@@ -214,6 +226,21 @@ export const ERROR_RULES: ErrorRule[] = [
     command: /[A-Za-z]:\\[^"'\n]*\s[^"'\n]*\\|\\[^"'\\\n]+ [^"'\\\n]+\\/,
     what: b("A path with spaces was cut at the first space.", "Un chemin contenant des espaces a été coupé au premier espace."),
     fix: b("Put the whole path between quotes.", "Mettez le chemin entier entre guillemets."),
+  },
+  {
+    id: "zsh-permission-denied",
+    test: /zsh: permission denied: [^\n]+/,
+    what: b("This cannot be run: it is a folder, or a file that has no permission to run.", "Impossible de l'exécuter : c'est un dossier, ou un fichier sans le droit d'exécution."),
+    fix: b("For a script of yours, give it the permission, or run it with its program (bash script.sh).", "Pour un script à vous, donnez-lui ce droit, ou lancez-le avec son programme (bash script.sh)."),
+    insert: "chmod +x <file>",
+  },
+  {
+    id: "mac-python-command",
+    os: "macos",
+    test: /command not found: python(?![\w.-])|\bpython: command not found/,
+    what: b("macOS has no \"python\" command: it is called python3, until an environment is active.", "macOS n'a pas de commande « python » : elle s'appelle python3, tant qu'aucun environnement n'est actif."),
+    fix: b("Use python3, or activate the project's environment (.venv or conda) first.", "Utilisez python3, ou activez d'abord l'environnement du projet (.venv ou conda)."),
+    insert: "python3",
   },
   {
     id: "command-not-found",
@@ -306,7 +333,7 @@ export const ERROR_RULES: ErrorRule[] = [
   },
   {
     id: "claude-not-found",
-    test: /'claude' (?:is not recognized|n.est pas reconnu)|claude: command not found|(?:The term|Le terme) 'claude'/i,
+    test: /'claude' (?:is not recognized|n.est pas reconnu)|claude: command not found|command not found: claude\b|(?:The term|Le terme) 'claude'/i,
     what: b("Claude Code is not installed, or this terminal does not find it.", "Claude Code n'est pas installé, ou ce terminal ne le trouve pas."),
     fix: b("Install it, then open a new terminal.", "Installez-le, puis ouvrez un nouveau terminal."),
     insert: "npm install -g @anthropic-ai/claude-code",
@@ -327,7 +354,7 @@ export const ERROR_RULES: ErrorRule[] = [
 ];
 
 // Rules about one precise tool come before the general ones they would otherwise hide behind.
-const FIRST = ["venv-activation-blocked", "serial-port-busy", "serial-port-missing", "esp-connect-failed", "docker-not-running", "claude-not-found", "wsl-not-installed", "conda-not-activated", "python-not-found"];
+const FIRST = ["zsh-permission-denied", "mac-python-command", "venv-activation-blocked", "serial-port-busy", "serial-port-missing", "esp-connect-failed", "docker-not-running", "claude-not-found", "wsl-not-installed", "conda-not-activated", "python-not-found"];
 ERROR_RULES.sort((a, b) => {
   const ia = FIRST.indexOf(a.id);
   const ib = FIRST.indexOf(b.id);

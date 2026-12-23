@@ -97,6 +97,8 @@ export interface TerminalsApi {
   setMode(id: string, mode: TerminalMode): void;
   setNotifications(id: string, on: boolean): void;
   rename(id: string, title: string): void;
+  /** Forgets the screen and scrollback the host keeps (the window clears its own), keeping the line being typed. */
+  clear(id: string): void;
   /** Ends the terminal. With `force` false, a terminal with a running command is not closed and `false` is returned. */
   close(id: string, force: boolean): Promise<boolean>;
   /** Serial only: let go of the port for an upload, or take it back. */

@@ -27,8 +27,41 @@ test("the packaged app starts, empty and offline, and offers zsh and bash", asyn
   // Without an Edit menu Cmd+C and Cmd+V do nothing on macOS.
   const roles = await app.evaluate(({ Menu }) => (Menu.getApplicationMenu()?.items ?? []).map((item) => String(item.role).toLowerCase()));
   expect(roles).toContain("editmenu");
+  // Command+W, K, comma and D are the app's own keys: no menu item may take them.
+  const taken = await app.evaluate(({ Menu }) => {
+    type Item = { role?: string; accelerator?: string | null; submenu?: { items: Item[] } | null };
+    const all = (items: Item[]): Item[] => items.flatMap((item) => [item, ...all(item.submenu?.items ?? [])]);
+    const items = all((Menu.getApplicationMenu()?.items ?? []) as unknown as Item[]);
+    return {
+      roles: items.map((item) => String(item.role ?? "").toLowerCase()).filter((role) => role === "close" || role === "filemenu"),
+      keys: items.map((item) => String(item.accelerator ?? "")).filter((key) => /^(Cmd|Command|CmdOrCtrl|CommandOrControl)\+(W|K|D|,)$/i.test(key)),
+    };
+  });
+  expect(taken).toEqual({ roles: [], keys: [] });
   await shot(page, "mac-start");
   expect(await externalRequests(app)).toEqual([]);
+});
+
+test.describe("a first start", () => {
+  test.use({ launch: { welcome: true } });
+
+  test("greets the user", async ({ szp: { page } }) => {
+    await expect(page.getByTestId("welcome")).toBeVisible();
+    await shot(page, "mac-welcome");
+  });
+});
+
+test("Command+K empties the terminal, in the window and in what a reload brings back", async ({ szp: { page } }) => {
+  await openShell(page, "zsh");
+  await run(page, "echo cleared-away-$((40+2))");
+  await expect.poll(() => text(page)).toContain("cleared-away-42");
+  await page.keyboard.press("Meta+k");
+  await expect.poll(() => text(page)).not.toContain("cleared-away-42");
+  await page.reload();
+  await expect(page.getByTestId("pane")).toHaveCount(1);
+  await expect.poll(() => terminalState(page)).toBe("prompt");
+  expect(await text(page)).not.toContain("cleared-away-42");
+  expect(await run(page, "echo after-the-clear")).toMatchObject({ state: "ok" });
 });
 
 for (const shell of ["zsh", "bash"] as const) {
@@ -115,6 +148,9 @@ test.describe("Claude Code, permission", () => {
     await shot(page, "mac-needs-you");
     await page.getByTestId("allow").click();
     await expect.poll(() => permissions().map((p) => [p.answer, p.by])[0], { timeout: 30_000 }).toEqual(["allow", "hook"]);
+    await openClaude(page, "sessions");
+    await expect(page.getByTestId("session-cell")).toHaveCount(1);
+    await shot(page, "mac-claude-sessions");
   });
 });
 

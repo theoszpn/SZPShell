@@ -129,6 +129,7 @@ export function registerIpc(context: IpcContext): void {
   onTerminal("setMode", (id, mode) => host.send("setMode", id, check.mode(mode)));
   onTerminal("setNotifications", (id, value) => host.send("setNotifications", id, check.bool(value, "value")));
   onTerminal("rename", (id, title) => host.send("rename", id, check.text(title, "title", 200)));
+  onTerminal("clear", (id) => host.send("clear", id));
 
   // ── State ─────────────────────────────────────────────────────────────────
   handle("state.settings", () => state.settings);

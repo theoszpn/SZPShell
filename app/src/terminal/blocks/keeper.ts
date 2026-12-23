@@ -7,6 +7,7 @@ import { BlockTracker, type TrackerOptions } from "@szpshell/core/shell/tracker"
 import type { Block, ErrorExplanation, Mark, TerminalInfo } from "@szpshell/core/types";
 import type { IDecoration, IMarker, Terminal } from "@xterm/xterm";
 import { t } from "../../i18n";
+import { currentOs } from "../../lib/os";
 import { decorate } from "./decorate";
 import { replaceLines, type SerializeLines } from "./rewrite";
 
@@ -232,7 +233,7 @@ export class BlockKeeper {
     const shell = familyOf(this.options.kind);
     if (block.state !== "failed" || !shell) return;
     const output = this.outputText(block.id).split("\n").slice(-ERROR_LINES).join("\n");
-    const found = explainError({ output, command: block.command, exitCode: block.exitCode, shell });
+    const found = explainError({ output, command: block.command, exitCode: block.exitCode, shell, os: currentOs() });
     if (found) this.errors.set(block.id, found);
   }
 

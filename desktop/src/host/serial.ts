@@ -316,6 +316,10 @@ export class SerialSession {
     this.changed();
   }
 
+  clear(): void {
+    this.term.write("", () => this.term.clear());
+  }
+
   rename(title: string): void {
     this.title = title;
     this.changed();

@@ -107,6 +107,7 @@ const api: PlatformApi = {
     setMode: (id, mode) => send("terminals.setMode", id, mode),
     setNotifications: (id, on) => send("terminals.setNotifications", id, on),
     rename: (id, title) => send("terminals.rename", id, title),
+    clear: (id) => send("terminals.clear", id),
     close: (id, force) => call("terminals.close", id, force),
     serialRelease: (id, release) => call("terminals.serialRelease", id, release),
     onData: data.on,

@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { DirEntry } from "@szpshell/core/types";
+import { MAC } from "./os";
 import { isRunnable } from "./runnable";
 import { localPath } from "./validate";
 
@@ -42,6 +43,11 @@ export async function open(target: string): Promise<boolean> {
   if (!real) return false;
   try {
     if (isRunnable(localPath(real))) return false;
+    // macOS runs a file that has permission to, whatever its name.
+    if (MAC) {
+      const info = await stat(real);
+      if (info.isFile() && (info.mode & 0o111) !== 0) return false;
+    }
   } catch {
     return false;
   }
@@ -51,6 +57,11 @@ export async function open(target: string): Promise<boolean> {
 export const fileExists = (file: string): boolean => existsSync(file);
 
 export function findVsCode(): string | null {
+  if (MAC) {
+    const inside = ["Visual Studio Code.app", "Contents", "Resources", "app", "bin", "code"];
+    const folders = ["/Applications", ...(process.env.HOME ? [path.join(process.env.HOME, "Applications")] : [])];
+    return folders.map((folder) => path.join(folder, ...inside)).find((file) => existsSync(file)) ?? null;
+  }
   const roots = [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs"), process.env.ProgramFiles];
   for (const root of roots) {
     if (!root) continue;

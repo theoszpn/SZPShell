@@ -1,5 +1,7 @@
 // What Windows might run when asked to "open" it. Kept apart from files.ts so it can be tested.
 import path from "node:path";
+import type { Os } from "@szpshell/core/os";
+import { OS } from "./os";
 
 const RUNNABLE = new Set(
   (
@@ -11,9 +13,15 @@ const RUNNABLE = new Set(
   ).split(" "),
 );
 
-export function isRunnable(file: string): boolean {
+/** What macOS would run, install or be configured by, besides the above. Apps are folders. */
+const MAC_RUNNABLE = new Set(
+  "app command tool csh tcsh ksh fish pkg mpkg dmg scpt scptd applescript workflow action terminal fileloc inetloc webloc prefpane saver plugin kext osax shortcut mobileconfig definition qlgenerator mdimporter wdgt jxa".split(" "),
+);
+
+export function isRunnable(file: string, os: Os = OS): boolean {
   // Windows drops trailing dots and spaces from a name: "a.exe." is "a.exe".
   const name = path.win32.basename(file).replace(/[. ]+$/, "").toLowerCase();
   const dot = name.lastIndexOf(".");
-  return dot >= 0 && RUNNABLE.has(name.slice(dot + 1));
+  const extension = name.slice(dot + 1);
+  return dot >= 0 && (RUNNABLE.has(extension) || (os === "macos" && MAC_RUNNABLE.has(extension)));
 }

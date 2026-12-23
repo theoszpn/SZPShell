@@ -2,6 +2,8 @@
 // there: a new empty folder.
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { isLocalPath } from "@szpshell/core/os";
+import { OS } from "../os";
 
 const MAX_BRANCHES = 500;
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
@@ -29,7 +31,7 @@ async function small(file: string, max = 1_000_000): Promise<string | null> {
   return readFile(file, "utf8").catch(() => null);
 }
 
-const local = (folder: string) => /^[A-Za-z]:[\\/]/.test(folder);
+const local = (folder: string) => isLocalPath(OS, folder);
 
 /** The repository's common git folder, or null. */
 async function gitFolder(folder: string): Promise<string | null> {

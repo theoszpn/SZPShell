@@ -1,5 +1,6 @@
 // Project detection (SPEC 9): what can be started in a folder, and why we think so.
 // Pure: the caller lists the folder and reads small text files. Nothing is ever run here.
+import type { Os } from "../os";
 import type { Project, ProjectAction, ProjectActionRole } from "../types";
 
 export interface FolderView {
@@ -14,7 +15,7 @@ export interface FolderView {
 /**
  * Detected commands are written for PowerShell, which every Windows has: the interface runs project
  * actions in that shell whatever the default terminal is (in Git Bash `.venv\\Scripts\\python.exe`
- * would lose its backslashes).
+ * would lose its backslashes). Windows only: macOS uses the login shell, see `projectShell` in os.ts.
  */
 export const PROJECT_SHELL = "powershell";
 
@@ -50,7 +51,8 @@ const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$/;
 const SAFE_FILE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,100}$/;
 const quoteIfNeeded = (file: string) => (file.includes(" ") ? `"${file}"` : file);
 
-export function detectProject(view: FolderView): Detected {
+export function detectProject(view: FolderView, os: Os = "windows"): Detected {
+  const mac = os === "macos";
   const types = new Set<string>();
   const actions: ProjectAction[] = [];
   const names = new Map(view.entries.map((e) => [e.name.toLowerCase(), e]));
@@ -74,7 +76,7 @@ export function detectProject(view: FolderView): Detected {
     if ("next" in deps) types.add("next");
     const scripts = typeof pkg.scripts === "object" && pkg.scripts !== null ? (pkg.scripts as Record<string, unknown>) : {};
     // bun is a real program; npm, pnpm and yarn are script launchers with a `.cmd` twin.
-    const tool = packageManager === "bun" ? "bun" : `${packageManager}.cmd`;
+    const tool = packageManager === "bun" || mac ? packageManager : `${packageManager}.cmd`;
     const scriptNames = Object.keys(scripts).filter((s) => SAFE_NAME.test(s) && typeof scripts[s] === "string");
     scriptNames.sort((a, b) => {
       const ia = START_SCRIPTS.indexOf(a);
@@ -99,11 +101,12 @@ export function detectProject(view: FolderView): Detected {
   let pythonEnv: Project["pythonEnv"] = null;
   if (pyproject !== null || requirements !== null || pyFiles.length > 0 || notebooks) {
     types.add("python");
-    const venvDir = [".venv", "venv", "env"].find((d) => view.exists(`${d}/Scripts/python.exe`) || view.exists(`${d}/bin/python`));
+    const venvDir = [".venv", "venv", "env"].find((d) => (!mac && view.exists(`${d}/Scripts/python.exe`)) || view.exists(`${d}/bin/python`));
     const condaFile = ["environment.yml", "environment.yaml"].find((f) => has(f));
     const condaName = condaFile ? /^name:\s*([A-Za-z0-9._-]+)\s*$/m.exec(view.read(condaFile) ?? "")?.[1] ?? null : null;
     pythonEnv = venvDir ? { kind: "venv", path: venvDir } : condaName ? { kind: "conda", path: condaName } : { kind: "none", path: null };
-    const python = venvDir ? (view.exists(`${venvDir}/Scripts/python.exe`) ? `${venvDir}\\Scripts\\python.exe` : `${venvDir}/bin/python`) : condaName ? `conda run -n ${condaName} --no-capture-output python` : "python";
+    // macOS has no `python`, only `python3`, until an environment is active.
+    const python = venvDir ? (!mac && view.exists(`${venvDir}/Scripts/python.exe`) ? `${venvDir}\\Scripts\\python.exe` : `${venvDir}/bin/python`) : condaName ? `conda run -n ${condaName} --no-capture-output python` : mac ? "python3" : "python";
     const envReason = venvDir ? venvDir : condaName ? `conda ${condaName}` : "python";
     const mentions = (lib: string) => new RegExp(`(^|[\\s"'\\[,])${lib}([\\s"'\\]<>=~!,;\\[]|$)`, "im").test(`${requirements ?? ""}\n${pyproject ?? ""}`);
     const fileHas = (file: string, re: RegExp) => pyFiles.includes(file) && re.test(view.read(file) ?? "");
@@ -168,13 +171,19 @@ export function detectProject(view: FolderView): Detected {
   }
 
   // ── Scripts of the project itself ───────────────────────────────────────
-  const scriptFiles = view.entries.filter((e) => !e.dir && /\.(bat|cmd|ps1)$/i.test(e.name) && SAFE_FILE.test(e.name)).slice(0, 12);
+  const scriptName = mac ? /\.(sh|command)$/i : /\.(bat|cmd|ps1)$/i;
+  const scriptFiles = view.entries.filter((e) => !e.dir && scriptName.test(e.name) && SAFE_FILE.test(e.name)).slice(0, 12);
   if (scriptFiles.length > 0) types.add("scripts");
   for (const file of scriptFiles) {
     const role = roleOfScript(file.name.replace(/\.[^.]+$/, "").replace(/^run$/i, "start"));
     // Project actions always run in PowerShell (see PROJECT_SHELL): a quoted path alone would only
     // print its text there, so a name with spaces is called with the call operator.
     const script = `.\\${file.name}`;
+    if (mac) {
+      // Through bash: a checked-out script often has no permission to run by itself.
+      add(file.name, `bash ${quoteIfNeeded(`./${file.name}`)}`, role, "projects.reason.scriptFile", file.name);
+      continue;
+    }
     add(file.name, /\.ps1$/i.test(file.name) ? `powershell -File ${quoteIfNeeded(script)}` : file.name.includes(" ") ? `& "${script}"` : script, role, "projects.reason.scriptFile", file.name);
   }
 

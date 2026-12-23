@@ -4,6 +4,8 @@ import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { isSkippedFolder } from "@szpshell/core/folders/rank.ts";
+import { isLocalPath } from "@szpshell/core/os";
+import { MAC, OS } from "../os";
 
 export interface Root {
   path: string;
@@ -18,8 +20,12 @@ export interface ScanRequest {
   exclude: string[];
 }
 
+const GUARDED = ["Library", "Pictures", "Music", "Movies", "Applications"];
+
 /** Names with the Hidden or System attribute, which Node cannot read. Asked for the roots only. */
 function hiddenNames(folder: string): Promise<Set<string>> {
+  // macOS: what starts with a dot, and the folders it guards with a permission question of their own.
+  if (MAC) return readdir(folder).then((names) => new Set([...names.filter((n) => n.startsWith(".")), ...GUARDED].map((n) => n.toLowerCase())), () => new Set<string>());
   const cmd = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe");
   const ask = (attribute: string) =>
     new Promise<string[]>((resolve) => {
@@ -32,7 +38,7 @@ function hiddenNames(folder: string): Promise<Set<string>> {
 }
 
 /** Local drive folders only. */
-export const onDrive = (folder: string): boolean => /^[A-Za-z]:\\/.test(folder);
+export const onDrive = (folder: string): boolean => isLocalPath(OS, folder);
 
 export async function scanFolders(request: ScanRequest): Promise<string[]> {
   const found = new Map<string, string>();

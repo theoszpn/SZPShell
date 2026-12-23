@@ -4,6 +4,8 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { ShellProfile } from "@szpshell/core/types";
+import { loginShellKind } from "@szpshell/core/os";
+import { MAC } from "../os";
 
 export interface Shell {
   profile: ShellProfile;
@@ -50,7 +52,18 @@ function distributions(wsl: string): Promise<string[]> {
   });
 }
 
+/** macOS's zsh and bash; the user's login shell stands in for its own kind (Homebrew's, say). */
+export function macShells(loginShell: string | undefined, exists: (file: string) => boolean = existsSync): Shell[] {
+  const login = loginShell && path.posix.isAbsolute(loginShell) && /\/(zsh|bash)$/.test(loginShell) && exists(loginShell) ? loginShell : null;
+  const kinds = loginShellKind(login ?? undefined) === "bash" ? (["bash", "zsh"] as const) : (["zsh", "bash"] as const);
+  return kinds.flatMap((kind) => {
+    const executable = login?.endsWith(`/${kind}`) ? login : `/bin/${kind}`;
+    return exists(executable) ? [{ profile: { id: kind, kind, label: kind }, executable }] : [];
+  });
+}
+
 export async function detectShells(): Promise<Shell[]> {
+  if (MAC) return macShells(process.env.SHELL);
   const shells: Shell[] = [];
   const add = (id: string, kind: ShellProfile["kind"], label: string, executable: string | undefined, extra: Partial<Shell> = {}) => {
     if (executable) shells.push({ profile: { id, kind, label }, executable, ...extra });

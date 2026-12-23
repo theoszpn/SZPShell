@@ -1,6 +1,7 @@
 // Real files and real git commits, only in a folder that a test made under .tmp/.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { devNull } from "node:os";
 import path from "node:path";
 
 /** Writing is allowed only below a folder named .tmp: never in a real project. */
@@ -27,14 +28,14 @@ export function commit(folder, subject) {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: "NUL",
+    GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : devNull,
     GIT_TERMINAL_PROMPT: "0",
     GIT_AUTHOR_NAME: "Sam Atelier",
     GIT_AUTHOR_EMAIL: "sam@example.org",
     GIT_COMMITTER_NAME: "Sam Atelier",
     GIT_COMMITTER_EMAIL: "sam@example.org",
   };
-  const git = (...args) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=NUL", "-c", "core.autocrlf=false", ...args], { cwd: folder, env, encoding: "utf8", windowsHide: true });
+  const git = (...args) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : devNull}`, "-c", "core.autocrlf=false", ...args], { cwd: folder, env, encoding: "utf8", windowsHide: true });
   try {
     git("add", "-A");
     git("commit", "--allow-empty", "-m", subject);

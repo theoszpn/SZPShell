@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:web": "node ../scripts/pw.mjs test --project=web",
     "test:desktop": "node ../scripts/pw.mjs test --project=desktop",
-    "test:claude": "node ../scripts/pw.mjs test --project=claude"
+    "test:claude": "node ../scripts/pw.mjs test --project=claude",
+    "test:smoke": "node ../scripts/pw.mjs test --project=mac-smoke"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

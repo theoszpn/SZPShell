@@ -91,7 +91,8 @@ export class BlockTracker {
   /** True when the box text can be handed over exactly. */
   get exactInput(): boolean {
     if (this.integration === "none") return false;
-    return familyOf(this.options.kind) === "powershell" ? this.box : true;
+    // zsh says so itself once its exact-input widget is bound (see szp.zsh).
+    return familyOf(this.options.kind) === "powershell" || this.options.kind === "zsh" ? this.box : true;
   }
 
   /** cmd, or PowerShell without PSReadLine: nothing marks where output starts. */

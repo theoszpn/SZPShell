@@ -6,7 +6,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal, type IMarker } from "@xterm/headless";
 import type * as NodePty from "node-pty";
 import type { SubmitResult, TerminalSnapshot } from "@szpshell/core/api";
-import { PS_INSERT_CHORD, pasteKeys, planSubmit, sanitizePaste } from "@szpshell/core/shell/input";
+import { PS_INSERT_CHORD, ZSH_PASTE_START, pasteKeys, planSubmit, sanitizePaste } from "@szpshell/core/shell/input";
 import { launchPlan } from "@szpshell/core/shell/launch";
 import { parseOsc } from "@szpshell/core/shell/marks";
 import { familyOf } from "@szpshell/core/shell/paths";
@@ -15,6 +15,7 @@ import { BlockTracker } from "@szpshell/core/shell/tracker";
 import type { Block, TerminalInfo, TerminalMode } from "@szpshell/core/types";
 import { gitBranch } from "../gitHead";
 import type { CreateExtra, HostConfig } from "../hostProtocol";
+import { MAC } from "../os";
 import { InputPipe } from "./inputPipe";
 import { InputQueue } from "./inputQueue";
 import { OutputFlow } from "./output";
@@ -147,6 +148,7 @@ export class Session {
           nonce: this.nonce,
           pipeName: this.pipe.name,
           env: process.env,
+          french: config.french === true,
         });
     if (!program && !ssh && plan.integration) Object.assign(plan.env, options.extra?.env);
 
@@ -157,7 +159,7 @@ export class Session {
       scrollback: config.scrollback,
       allowProposedApi: true,
       scrollOnEraseInDisplay: true,
-      windowsPty: { backend: "conpty", buildNumber: build },
+      ...(MAC ? {} : { windowsPty: { backend: "conpty" as const, buildNumber: build } }),
     });
     this.term.loadAddon(this.serializer as unknown as Parameters<Terminal["loadAddon"]>[0]);
 
@@ -168,7 +170,7 @@ export class Session {
         rows,
         cwd: plan.cwd ?? config.home,
         env: plan.env,
-        useConptyDll: true,
+        ...(MAC ? {} : { useConptyDll: true }),
       } as NodePty.IWindowsPtyForkOptions);
     } catch (error) {
       this.pipe.close();
@@ -513,7 +515,16 @@ export class Session {
     const family = familyOf(this.options.shell.profile.kind);
     const refused: SubmitResult = { ok: false, reason: "not-at-prompt" };
     if (t.state !== "prompt" || this.submitting || this.lines.length > 0 || this.pipe.busy || !family) return refused;
-    const plan = planSubmit(text, { family, box: t.exactInput, bracketedPaste: t.bracketedPaste, dirty: t.dirty });
+    const { kind } = this.options.shell.profile;
+    const plan = planSubmit(text, {
+      family,
+      box: t.exactInput,
+      bracketedPaste: t.bracketedPaste,
+      dirty: t.dirty,
+      ...(kind === "zsh" ? { pasteStart: ZSH_PASTE_START } : {}),
+      // macOS ships bash 3.2, whose readline knows no bracketed paste.
+      ...(kind === "bash" ? { quotedInsert: true } : {}),
+    });
     if (!plan || t.integration === "none") return refused;
     const sent = sanitizePaste(text).replace(/\n+$/, "");
     this.submitting = true;

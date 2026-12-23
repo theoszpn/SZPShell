@@ -1,3 +1,5 @@
+import { isLocalPath, type Os } from "../os";
+
 // How `ssh` is started (SPEC 10.2): an argument array in which nothing typed by anyone can become
 // an option, and, when asked, the bash integration sent for that one connection.
 
@@ -19,10 +21,10 @@ export function validSshUser(user: string): boolean {
 }
 
 /** The arguments before the command, or null when a part of the machine is not acceptable. */
-export function sshArgs(target: SshTarget): string[] | null {
+export function sshArgs(target: SshTarget, os: Os = "windows"): string[] | null {
   const { host, user, port, keyFile } = target;
   if (!validSshHost(host) || !validSshUser(user) || !Number.isInteger(port) || port < 1 || port > 65535) return null;
-  if (keyFile !== null && !/^[A-Za-z]:[\\/]/.test(keyFile)) return null;
+  if (keyFile !== null && !isLocalPath(os, keyFile)) return null;
   return ["-p", String(port), ...(keyFile === null ? [] : ["-i", keyFile]), `${user}@${host}`];
 }
 

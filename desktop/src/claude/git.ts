@@ -6,6 +6,8 @@
 import { lstat, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { ClaudeCommit, ClaudeFileChange } from "@szpshell/core/types";
+import { isLocalPath } from "@szpshell/core/os";
+import { MAC, OS } from "../os";
 import { run } from "./run";
 
 /** The hash git gives a tree with nothing in it: the start of a repository without commits. */
@@ -78,11 +80,12 @@ export class Git {
   private async spawn(folder: string, config: string[], args: string[]): Promise<{ code: number; stdout: string } | null> {
     const git = this.executable();
     // A network folder can be slow or hand the Windows login to a server: left alone.
-    if (!git || !/^[A-Za-z]:[\\/]/.test(folder)) return null;
+    if (!git || !isLocalPath(OS, folder)) return null;
     await mkdir(this.emptyFolder, { recursive: true });
     const env: Record<string, string | undefined> = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };
     for (const key of Object.keys(env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|EXTERNAL_DIFF|CONFIG_PARAMETERS)$/i.test(key)) delete env[key];
-    const fixed = ["core.fsmonitor=false", "core.excludesFile=", "core.hooksPath=NUL", "core.quotePath=false", "core.attributesFile=NUL", "log.showSignature=false"];
+    const nowhere = MAC ? "/dev/null" : "NUL";
+    const fixed = ["core.fsmonitor=false", "core.excludesFile=", `core.hooksPath=${nowhere}`, "core.quotePath=false", `core.attributesFile=${nowhere}`, "log.showSignature=false"];
     const safe = ["--no-optional-locks", "-C", folder, ...[...fixed, ...config].flatMap((c) => ["-c", c])];
     return run(git, [...safe, ...args], { cwd: this.emptyFolder, env, timeoutMs: 5000 });
   }

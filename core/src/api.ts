@@ -36,6 +36,9 @@ export type Unsubscribe = () => void;
 export interface AppInfo {
   version: string;
   platform: "desktop" | "browser";
+  os: "windows" | "macos";
+  /** What this system offers. Absent means everything. */
+  capabilities?: { serial: boolean; quickTerminal: boolean };
   systemLanguage: string;
   home: string;
   /** True when SZPFlow 1.2.0 or later is installed (enables "Open in SZPFlow"). */

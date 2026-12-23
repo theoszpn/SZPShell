@@ -6,6 +6,7 @@ import { cleanEnv } from "@szpshell/core/shell/launch";
 import { sshArgs } from "@szpshell/core/shell/ssh";
 import type { SshHost } from "@szpshell/core/types";
 import type { CreateExtra } from "../hostProtocol";
+import { MAC, OS } from "../os";
 
 function program(env: NodeJS.ProcessEnv): { file: string; before: string[] } | null {
   if (env.SZPSHELL_TEST === "1") {
@@ -15,17 +16,17 @@ function program(env: NodeJS.ProcessEnv): { file: string; before: string[] } | n
     const node = (env.PATH ?? env.Path ?? "")
       .split(path.delimiter)
       .filter((folder) => path.isAbsolute(folder))
-      .map((folder) => path.join(folder, "node.exe"))
+      .map((folder) => path.join(folder, MAC ? "node" : "node.exe"))
       .find((file) => existsSync(file));
     return node ? { file: node, before: [fake] } : null;
   }
-  const file = path.join(env.SystemRoot || "C:\\Windows", "System32", "OpenSSH", "ssh.exe");
+  const file = MAC ? "/usr/bin/ssh" : path.join(env.SystemRoot || "C:\\Windows", "System32", "OpenSSH", "ssh.exe");
   return existsSync(file) ? { file, before: [] } : null;
 }
 
 /** Throws with a short reason when the machine or the program is not usable. */
 export function sshLaunch(host: SshHost, env: NodeJS.ProcessEnv = process.env): NonNullable<CreateExtra["ssh"]> {
-  const args = sshArgs(host);
+  const args = sshArgs(host, OS);
   if (!args) throw new Error("invalid-ssh-host");
   const ssh = program(env);
   if (!ssh) throw new Error("ssh-missing");

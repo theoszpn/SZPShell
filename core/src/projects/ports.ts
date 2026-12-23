@@ -55,3 +55,28 @@ export function parseProcessFacts(output: string): ProcessFacts {
   const text = (v: unknown) => (typeof v === "string" && v !== "" ? v.slice(0, 1000) : null);
   return { name: text(value.name), path: text(value.path), startedAt: typeof value.startedAt === "number" && value.startedAt > 0 ? value.startedAt : null, owner: text(value.owner) };
 }
+
+// ── macOS ───────────────────────────────────────────────────────────────────
+
+/** The process numbers in `lsof -F p` output. */
+export function parseLsofPids(output: string): number[] {
+  return [...new Set(output.split("\n").flatMap((line) => (/^p\d{1,10}$/.test(line) ? [Number(line.slice(1))] : [])))];
+}
+
+/** One line of `ps -o uid=,etime=,comm=`. `comm` is the program's whole path on macOS. */
+export function parsePsFacts(output: string, now: number): ProcessFacts & { uid: number | null } {
+  const match = /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s+(.+?)\s*$/m.exec(output);
+  if (!match) return { name: null, path: null, startedAt: null, owner: null, uid: null };
+  const [, uid, days = "0", hours = "0", minutes, seconds, command] = match;
+  const age = ((Number(days) * 24 + Number(hours)) * 60 + Number(minutes)) * 60 + Number(seconds);
+  return { name: command!.slice(command!.lastIndexOf("/") + 1).slice(0, 1000), path: command!.slice(0, 1000), startedAt: now - age * 1000, owner: uid!, uid: Number(uid) };
+}
+
+/** Parts of macOS itself. */
+const MAC_FOLDERS = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/"];
+
+/** True unless the process is plainly a program of this user's, outside macOS's own folders. */
+export function isMacSystemProcess(pid: number, facts: { path: string | null; uid: number | null }, currentUid: number): boolean {
+  if (pid <= 1 || facts.uid === null || facts.uid !== currentUid || facts.path === null) return true;
+  return MAC_FOLDERS.some((folder) => facts.path!.startsWith(folder));
+}

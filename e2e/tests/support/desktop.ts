@@ -11,7 +11,10 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const projectRoot = path.resolve(here, "../../..");
-export const executable = process.env["SZPSHELL_EXE"] || path.join(projectRoot, "desktop/release/win-unpacked/SZPShell.exe");
+export const mac = process.platform === "darwin";
+/** The unpacked app of this system and, on a Mac, of this processor. */
+const unpacked = mac ? `desktop/release/${process.arch === "arm64" ? "mac-arm64" : "mac"}/SZPShell.app/Contents/MacOS/SZPShell` : "desktop/release/win-unpacked/SZPShell.exe";
+export const executable = process.env["SZPSHELL_EXE"] || path.join(projectRoot, unpacked);
 export const fakeClaude = path.join(projectRoot, "e2e/fixtures/fake-claude/fake-claude.mjs");
 
 /** A new folder under .tmp/e2e for one test. */
@@ -51,7 +54,7 @@ export interface App {
   close: () => Promise<void>;
 }
 
-const HOLDS_CLAUDE = ["claude.exe", "claude.cmd", "claude.bat", "claude.ps1"];
+const HOLDS_CLAUDE = mac ? ["claude"] : ["claude.exe", "claude.cmd", "claude.bat", "claude.ps1"];
 
 /** `claude` on the test PATH: the fake, started with the Node that runs the tests. */
 function claudeShim(folder: string): string {
@@ -59,7 +62,7 @@ function claudeShim(folder: string): string {
   mkdirSync(bin, { recursive: true });
   writeFileSync(path.join(bin, "claude.cmd"), `@echo off\r\n"${process.execPath}" "${fakeClaude}" %*\r\n`);
   const slash = (file: string) => file.replaceAll("\\", "/");
-  writeFileSync(path.join(bin, "claude"), `#!/bin/sh\nexec "${slash(process.execPath)}" "${slash(fakeClaude)}" "$@"\n`);
+  writeFileSync(path.join(bin, "claude"), `#!/bin/sh\nexec "${slash(process.execPath)}" "${slash(fakeClaude)}" "$@"\n`, { mode: 0o755 });
   return bin;
 }
 
@@ -69,10 +72,11 @@ function environment(folder: string, userData: string, home: string, extra: Reco
     if (value === undefined || /^(CLAUDE_CODE_|CLAUDECODE$|ELECTRON_|NODE_OPTIONS$|SZP_|SZPSHELL_|FAKE_CLAUDE_)/i.test(key)) continue;
     env[key] = value;
   }
+  if (mac) delete env["ZDOTDIR"];
   const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "Path";
-  const folders = (env[pathKey] ?? "").split(";").filter((entry) => entry && !HOLDS_CLAUDE.some((name) => existsSync(path.join(entry, name))));
+  const folders = (env[pathKey] ?? "").split(path.delimiter).filter((entry) => entry && !HOLDS_CLAUDE.some((name) => existsSync(path.join(entry, name))));
   const bin = claudeShim(folder);
-  env[pathKey] = [bin, ...folders].join(";");
+  env[pathKey] = [bin, ...folders].join(path.delimiter);
   const roaming = path.join(home, "AppData", "Roaming");
   const local = path.join(home, "AppData", "Local");
   for (const needed of [roaming, path.join(local, "Temp")]) mkdirSync(needed, { recursive: true });
@@ -81,7 +85,7 @@ function environment(folder: string, userData: string, home: string, extra: Reco
     SZPSHELL_USER_DATA: userData,
     SZPSHELL_TEST: "1",
     // In test mode the app starts only this program as Claude Code.
-    SZPSHELL_CLAUDE_BIN: path.join(bin, "claude.cmd"),
+    SZPSHELL_CLAUDE_BIN: path.join(bin, mac ? "claude" : "claude.cmd"),
     SZPSHELL_HOME: home,
     USERPROFILE: home,
     HOME: home,
@@ -89,6 +93,8 @@ function environment(folder: string, userData: string, home: string, extra: Reco
     LOCALAPPDATA: local,
     CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
     FAKE_CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+    // macOS: the runner's own shell setup must not point anywhere else.
+    ...(mac ? { SHELL: "/bin/zsh" } : {}),
     ...extra,
   };
 }
@@ -100,6 +106,9 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
   const home = path.join(folder, "home");
   mkdirSync(userData, { recursive: true });
   const app = await electron.launch({ executablePath: executable, env: environment(folder, userData, home, options.env ?? {}) });
+  // SZP_TRACE (set on CI): a Playwright trace of every launch, kept beside the results.
+  const trace = process.env["SZP_TRACE"] ? path.join(projectRoot, "e2e/test-results/traces", `${path.basename(folder)}.zip`) : null;
+  if (trace) await app.context().tracing.start({ screenshots: true, snapshots: true });
   // Taken now: it cannot be asked for once the app is gone.
   const child = app.process();
   const page = await app.firstWindow();
@@ -128,7 +137,11 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
     await page.reload();
   }
   await page.getByTestId(options.welcome ? "welcome" : "start-screen").waitFor();
-  return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, child, page) };
+  const close = async () => {
+    if (trace && child.exitCode === null) await app.context().tracing.stop({ path: trace }).catch(() => undefined);
+    await closeApp(app, child, page);
+  };
+  return { app, page, userData, home, startFolder, problems, close };
 }
 
 /** Closes like the user would, confirming the question about running commands. */
@@ -151,7 +164,10 @@ async function closeApp(app: ElectronApplication, process_: ChildProcess, page: 
   await Promise.race([closed, confirm.click({ timeout: 10_000 }).catch(() => undefined)]);
   if (await closed) return;
   // Still there: end the process tree this test started, by its own id.
-  if (process_.pid !== undefined) spawnSync("taskkill", ["/pid", String(process_.pid), "/T", "/F"], { stdio: "ignore" });
+  if (process_.pid === undefined) return;
+  // On macOS the shells end with the app: their terminals close.
+  if (mac) process_.kill("SIGKILL");
+  else spawnSync("taskkill", ["/pid", String(process_.pid), "/T", "/F"], { stdio: "ignore" });
 }
 
 /** Requests the page tried to make outside its own bundle; the shell refuses and records them. */

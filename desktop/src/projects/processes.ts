@@ -5,8 +5,10 @@ import http from "node:http";
 import https from "node:https";
 import os from "node:os";
 import path from "node:path";
-import { isSystemProcess, parseListeners, parseProcessFacts } from "@szpshell/core/projects/ports.ts";
+import { isMacSystemProcess, isSystemProcess, parseListeners, parseLsofPids, parseProcessFacts, parsePsFacts } from "@szpshell/core/projects/ports.ts";
 import type { PortUser } from "@szpshell/core/types";
+import { MAC } from "../os";
+import { endMacCommands } from "./macProcesses";
 
 const PROBE_MS = 1500;
 
@@ -36,7 +38,17 @@ function facts(pid: number): Promise<string | null> {
   );
 }
 
+async function macPortUser(port: number): Promise<PortUser | null> {
+  // lsof ends with a failure when nothing listens.
+  const found = await output("/usr/sbin/lsof", ["-nP", `-iTCP:${Math.trunc(port)}`, "-sTCP:LISTEN", "-Fp"]);
+  const pid = parseLsofPids(found ?? "")[0];
+  if (pid === undefined) return null;
+  const facts = parsePsFacts((await output("/bin/ps", ["-o", "uid=,etime=,comm=", "-p", String(pid)])) ?? "", Date.now());
+  return { port, pid, name: facts.name, startedAt: facts.startedAt, system: isMacSystemProcess(pid, facts, os.userInfo().uid) };
+}
+
 export async function portUser(port: number): Promise<PortUser | null> {
+  if (MAC) return macPortUser(port);
   // All protocols: -p TCP would leave out the listeners on ::1, where some dev servers are.
   const table = await output(system32("netstat.exe"), ["-ano"]);
   const listener = table === null ? undefined : parseListeners(table, port)[0];
@@ -49,6 +61,14 @@ export async function portUser(port: number): Promise<PortUser | null> {
 
 /** Ends one process (and, with `tree`, what it started), by its number only. */
 async function taskkill(pid: number, tree: boolean): Promise<boolean> {
+  if (MAC) {
+    try {
+      process.kill(Math.trunc(pid), "SIGTERM");
+      return true;
+    } catch {
+      return false;
+    }
+  }
   return (await output(system32("taskkill.exe"), ["/PID", String(Math.trunc(pid)), ...(tree ? ["/T"] : []), "/F"])) !== null;
 }
 
@@ -103,6 +123,7 @@ export function commandProcesses(rows: ProcessRow[], shellPid: number, attached:
 
 /** Ends what SZPShell's terminal is running; the shell stays. */
 export async function endCommandTree(shellPid: number, attached: number[]): Promise<boolean> {
+  if (MAC) return endMacCommands(shellPid);
   const targets = commandProcesses(await processTable(), shellPid, attached).filter((pid) => pid > 4 && pid !== process.pid);
   if (targets.length === 0) return false;
   // Some are gone as soon as their parent is: one success is enough.

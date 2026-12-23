@@ -8,6 +8,7 @@
     "./types": "./src/types.ts",
     "./api": "./src/api.ts",
     "./settings": "./src/settings.ts",
+    "./os": "./src/os.ts",
     "./shell": "./src/shell/index.ts",
     "./shell/*": "./src/shell/*.ts",
     "./*": "./src/*"

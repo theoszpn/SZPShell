@@ -27,6 +27,8 @@ export default defineConfig({
     { name: "web", testMatch: /web\..*\.spec\.ts/, timeout: 45_000, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: origin } },
     // Drives the packaged app: run "npm run pack" first. One at a time.
     { name: "desktop", testMatch: /desktop\..*\.spec\.ts/ },
+    // A handful of tests of the packaged app on macOS: run "npm run pack:mac" first.
+    { name: "mac-smoke", testMatch: /mac\..*\.spec\.ts/ },
     // Real Claude Code, run by hand only, never part of verify.
     { name: "claude", testMatch: /claude\..*\.spec\.ts/ },
   ],

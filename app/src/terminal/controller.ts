@@ -90,7 +90,7 @@ export class TerminalController {
       cursorInactiveStyle: "outline",
       // The host's headless terminal does the same: a cleared screen goes to the scrollback.
       scrollOnEraseInDisplay: true,
-      windowsPty: info?.platform === "desktop" ? { backend: "conpty", buildNumber: info.windowsBuild ?? 22000 } : {},
+      windowsPty: info?.platform === "desktop" && info.os !== "macos" ? { backend: "conpty", buildNumber: info.windowsBuild ?? 22000 } : {},
       // OSC 8 links follow the same rule as plain ones: a click, the target shown first, http only.
       linkHandler: { activate: (_event, uri) => this.openLink(uri), hover: (_event, uri) => this.showTarget(uri), leave: () => this.showTarget(null) },
     });

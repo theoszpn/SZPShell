@@ -3,6 +3,7 @@
 import { readdir, stat, statfs } from "node:fs/promises";
 import path from "node:path";
 import type { NewSessionOptions, NightCheck } from "@szpshell/core/types";
+import { MAC } from "../os";
 import { readJson } from "./past";
 import { run } from "./run";
 
@@ -88,7 +89,7 @@ export async function nightChecks(folder: string, mode: NewSessionOptions["mode"
     check("power", battery === null ? "unknown" : battery ? "problem" : "ok", { plugged: battery === null ? null : !battery }),
     await disk(folder),
     check("awake", awake ? "ok" : "warning", { on: awake }),
-    await windowsUpdate(),
+    ...(MAC ? [] : [await windowsUpdate()]),
     await permissionMode(folder, mode),
     typeof autoContinue === "boolean" ? check("auto-continue", autoContinue ? "ok" : "warning", { value: autoContinue }) : check("auto-continue", "unknown", { value: null }),
     check("git-clean", git.repository === true && git.changes !== null ? (git.changes === 0 ? "ok" : "warning") : git.repository === false ? "warning" : "unknown", git),

@@ -2,6 +2,7 @@
 // output limit. A program that overstays is ended with its children, by its own process id.
 import { spawn } from "node:child_process";
 import path from "node:path";
+import { MAC } from "../os";
 
 export interface RunOptions {
   cwd?: string;
@@ -17,6 +18,15 @@ export interface RunResult {
 }
 
 function endTree(pid: number): void {
+  if (MAC) {
+    // Started in a group of its own (below): the whole group, and nothing else.
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      /* already gone */
+    }
+    return;
+  }
   const taskkill = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe");
   spawn(taskkill, ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => undefined);
 }
@@ -26,7 +36,7 @@ export function run(file: string, args: string[], options: RunOptions): Promise<
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(file, args, { cwd: options.cwd, env: options.env ?? process.env, windowsHide: true, shell: false });
+      child = spawn(file, args, { cwd: options.cwd, env: options.env ?? process.env, windowsHide: true, shell: false, detached: MAC });
     } catch {
       return resolve(null);
     }

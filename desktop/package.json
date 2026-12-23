@@ -12,6 +12,8 @@
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
+    "pack:mac": "npm run build && node scripts/build-icns.mjs && electron-builder --config electron-builder.mac.cjs --mac --dir --publish never",
+    "dist:mac": "npm run build && node scripts/build-icns.mjs && electron-builder --config electron-builder.mac.cjs --mac --publish never",
     "check:host": "npm run build && electron scripts/host-check.cjs",
     "check:claude": "npm run build && electron scripts/claude-check.cjs",
     "check:features": "npm run build && electron scripts/features-check.cjs"

@@ -13,6 +13,7 @@ import { cleanEnv } from "@szpshell/core/shell/launch";
 import type { ClaudeEvent, ClaudeGitFacts, ClaudeLimits, ClaudeSession, ClaudeState, NewSessionOptions, NightCheck, NightSummary, PastSession, Settings, TerminalInfo, Timed } from "@szpshell/core/types";
 import type { Home } from "../home";
 import type { CreateExtra } from "../hostProtocol";
+import { MAC } from "../os";
 import { Storage } from "../storage";
 import { AwakeGuard } from "./awake";
 import { emptyFolderIn, Git } from "./git";
@@ -219,15 +220,16 @@ export class ClaudeBridge {
 
   private async writeSettings(name: string, terminalId: string): Promise<string> {
     const file = path.join(this.folder, `settings-${name}.json`);
-    const shell = findGitBash(process.env) ? "bash" : "powershell";
-    await writeFile(file, JSON.stringify(buildClaudeSettings({ port: this.port, headerFile: this.headerFile, shell, terminal: terminalId }), null, 1));
+    const shell = MAC || findGitBash(process.env) ? "bash" : "powershell";
+    const curl = MAC ? { curl: "/usr/bin/curl" } : {};
+    await writeFile(file, JSON.stringify(buildClaudeSettings({ port: this.port, headerFile: this.headerFile, shell, terminal: terminalId, ...curl }), null, 1));
     return file;
   }
 
   /** What a new shell terminal needs so that `claude` typed in it is connected too. */
   async prepareShell(profileId: string): Promise<CreateExtra> {
     const { claudeBridge } = this.deps.settings();
-    if (!this.port || !claudeBridge.enabled || !claudeBridge.wrapTypedClaude || !["powershell", "pwsh", "gitbash"].includes(profileId)) return {};
+    if (!this.port || !claudeBridge.enabled || !claudeBridge.wrapTypedClaude || !(MAC ? ["zsh", "bash"] : ["powershell", "pwsh", "gitbash"]).includes(profileId)) return {};
     const id = `t-${randomUUID()}`;
     // Known from now on: its first message may arrive before the host's first news of it.
     this.terminals.set(id, { kind: profileId as TerminalInfo["kind"], state: "starting", bracketedPaste: false });
@@ -339,7 +341,7 @@ export class ClaudeBridge {
     // The user's own status line keeps being shown: SZPShell runs it in place of Claude Code.
     const own = (await this.past_.userSettings())?.statusLine as { command?: unknown } | undefined;
     if (typeof own?.command !== "string" || own.command === "") return "";
-    const bash = findGitBash(process.env);
+    const bash = MAC ? "/bin/sh" : findGitBash(process.env);
     const shell = bash ?? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const args = bash ? ["-c", own.command] : ["-NoProfile", "-NonInteractive", "-Command", own.command];
     const folder = this.registry.get(id)?.tracked.session.folder ?? "";

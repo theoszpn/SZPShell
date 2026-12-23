@@ -84,7 +84,7 @@ export interface Block {
 export type Mark =
   | { type: "prompt-start" }
   | { type: "prompt-end" }
-  | { type: "output-start" }
+  | { type: "output-start"; late?: boolean }
   | { type: "command-end"; exitCode: number | null }
   | { type: "cwd"; path: string }
   | { type: "command-text"; text: string }

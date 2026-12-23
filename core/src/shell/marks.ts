@@ -41,7 +41,8 @@ function parsePrompt(body: string, nonce: string): ParsedMark {
   if (parts.length < 2 || parts[parts.length - 1] !== `szp=${nonce}`) return FORGED;
   if (letter === "A") return { kind: "mark", mark: { type: "prompt-start" } };
   if (letter === "B") return { kind: "mark", mark: { type: "prompt-end" } };
-  if (letter === "C") return { kind: "mark", mark: { type: "output-start" } };
+  // "late": bash 3.2 tells of a command it could only see once it had run.
+  if (letter === "C") return { kind: "mark", mark: parts[1] === "late" ? { type: "output-start", late: true } : { type: "output-start" } };
   return { kind: "mark", mark: { type: "command-end", exitCode: exitCode(parts.length > 2 ? (parts[1] ?? "") : "") } };
 }
 

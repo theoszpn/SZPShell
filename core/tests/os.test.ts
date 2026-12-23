@@ -7,6 +7,7 @@ import { isMacSystemProcess, parseLsofPids, parsePsFacts } from "../src/projects
 import { DEFAULT_SETTINGS } from "../src/settings";
 import { changeFolderCommand } from "../src/shell/cd";
 import { planSubmit, ZSH_PASTE_START } from "../src/shell/input";
+import { parseMark } from "../src/shell/marks";
 import { launchPlan, type LaunchRequest } from "../src/shell/launch";
 import { familyOf, toShellPath, toWindowsPath } from "../src/shell/paths";
 import { sshArgs } from "../src/shell/ssh";
@@ -110,6 +111,20 @@ describe("zsh and bash", () => {
     // Unchanged elsewhere: a tab cannot be typed, newlines are Enter.
     expect(planSubmit("a\tb", { ...shell, bracketedPaste: false })).toBeNull();
     expect(planSubmit("a\nb", { ...shell, bracketedPaste: false })).toEqual({ method: "typed", before: "\x05\x15", lines: ["a\rb"] });
+  });
+});
+
+describe("a command bash 3.2 announces once it has run", () => {
+  it("makes its block with the output under the command line, not after it", () => {
+    expect(parseMark("133;C;late;szp=abc", "abc")).toEqual({ kind: "mark", mark: { type: "output-start", late: true } });
+    const tracker = new BlockTracker({ terminalId: "t", kind: "bash" });
+    tracker.apply({ type: "prompt-end" }, 4, 0);
+    tracker.submitted("(exit 7)", 1);
+    tracker.apply({ type: "command-text", text: "(exit 7)" }, 9, 2);
+    tracker.apply({ type: "output-start", late: true }, 9, 2);
+    expect([tracker.lateOutput, tracker.openBlock?.outputLine]).toEqual([true, 5]);
+    tracker.apply({ type: "command-end", exitCode: 7 }, 9, 3);
+    expect(tracker.blocks.map((b) => [b.command, b.state, b.exitCode, b.outputLine, b.endLine])).toEqual([["(exit 7)", "failed", 7, 5, 9]]);
   });
 });
 

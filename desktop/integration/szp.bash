@@ -82,7 +82,11 @@ __szp_precmd() {
     seen=$(__szp_number)
     # A line the DEBUG trap did not see (a lone subshell, for one) still has an exit code: the
     # history says that one was entered.
-    if [ -n "$__szp_armed" ] && [ -n "$seen" ] && ((10#$seen > 10#${__szp_last:-0})); then __szp_ran=1; fi
+    # Its marks come after its output, and say so.
+    if [ -n "$__szp_armed" ] && [ -n "$seen" ] && ((10#$seen > 10#${__szp_last:-0})); then
+      __szp_ran=1
+      __szp_preexec 'late;'
+    fi
     __szp_armed=
     __szp_last=$seen
   fi
@@ -104,6 +108,7 @@ __szp_precmd() {
   return $ec
 }
 
+# $1: "late;" when the command has already run (bash 3.2 only).
 __szp_preexec() {
   local c n
   c=$(HISTTIMEFORMAT= builtin history 1)
@@ -112,14 +117,14 @@ __szp_preexec() {
   n=${c#"${c%%[0-9]*}"}
   n=${n%%[!0-9]*}
   if [ -n "$__szp_last" ] && { [ -z "$n" ] || [ "$n" -le "$__szp_last" ]; }; then
-    printf '\e]133;C;szp=%s\a' "$__szp_nonce"
+    printf '\e]133;C;%sszp=%s\a' "$1" "$__szp_nonce"
     return
   fi
   c=${c#*[0-9]  }
   c=${c//\\/\\\\}
   c=${c//$'\n'/\\n}
   c=${c//[[:cntrl:]]/}
-  printf '\e]7717;%s;E;esc:%s\a\e]133;C;szp=%s\a' "$__szp_nonce" "$c" "$__szp_nonce"
+  printf '\e]7717;%s;E;esc:%s\a\e]133;C;%sszp=%s\a' "$__szp_nonce" "$c" "$1" "$__szp_nonce"
 }
 
 # Some prompt tools rebuild PS1 at every prompt: wrap it again when our marks are gone.

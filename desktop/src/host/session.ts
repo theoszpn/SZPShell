@@ -329,7 +329,8 @@ export class Session {
     change();
     const now = this.tracker.openBlock;
     if (now && now !== open) {
-      this.markers.set(now.id, { line: this.promptMarker, output: this.term.registerMarker(0) ?? null, end: null });
+      const below = this.tracker.lateOutput && this.promptMarker ? this.promptMarker.line + 1 - this.cursorLine() : 0;
+      this.markers.set(now.id, { line: this.promptMarker, output: this.term.registerMarker(Math.min(0, below)) ?? null, end: null });
     }
     if (open && open !== now && open.state !== "running") {
       // A line typed and entered at once had not been echoed yet at Enter: it has now.

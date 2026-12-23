@@ -43,6 +43,8 @@ export class BlockTracker {
   exitCode: number | null = null;
   runningSince: number | null = null;
   bracketedPaste = false;
+  /** The open block was announced after its output: that output began under the command line. */
+  lateOutput = false;
   /** Keys were typed at the current prompt. Kept when the shell only draws that prompt again. */
   dirty = false;
   private box = false;
@@ -128,7 +130,8 @@ export class BlockTracker {
         this.reported = this.sent = null;
         break;
       case "output-start":
-        this.outputStart(line, now);
+        this.lateOutput = mark.late === true;
+        this.outputStart(mark.late ? this.promptLine + 1 : line, now);
         break;
       case "command-end":
         if (this.open) this.close(mark.exitCode, line, now);

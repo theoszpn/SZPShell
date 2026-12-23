@@ -140,7 +140,7 @@ export class BlockKeeper {
     let touched = count !== this.tracker.blocks.length;
     if (open && open !== before) {
       const line = this.promptMarker && this.promptMarker.line >= 0 ? this.promptMarker.line : this.cursorLine();
-      this.held.set(open.id, { line: this.markerAt(line), output: this.markerAt(Math.max(this.cursorLine(), line)), end: null, decorations: [] });
+      this.held.set(open.id, { line: this.markerAt(line), output: this.markerAt(this.tracker.lateOutput ? line : Math.max(this.cursorLine(), line)), end: null, decorations: [] });
       this.paintOne(open);
       touched = true;
     }

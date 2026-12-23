@@ -1,10 +1,11 @@
 // What is known of a project action that was started (SPEC 9), and where it may run. Pure.
+import { joinPath } from "./paths";
 import { PROJECT_SHELL } from "@szpshell/core/projects/detect";
 import type { ProjectAction, TerminalKind, TerminalState } from "@szpshell/core/types";
 
 /** The folder an action runs in: the one its confirmation names. */
 export function actionFolder(projectPath: string, cwd: string): string {
-  return cwd ? `${projectPath.replace(/[\\/]+$/, "")}\\${cwd.replace(/\//g, "\\")}` : projectPath;
+  return cwd ? joinPath(projectPath, cwd) : projectPath;
 }
 
 /** Windows paths name the same folder whatever their case, slashes or trailing separator. */

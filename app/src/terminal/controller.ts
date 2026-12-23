@@ -9,6 +9,8 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type ILinkProvider } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { t } from "../i18n";
+import { fontStack } from "../lib/fonts";
+import { isMac, primaryKey } from "../lib/os";
 import { swallowQueries } from "../lib/queries";
 import { cleanPaste, lineCount, needsPasteConfirm } from "../lib/sanitize";
 import { platform } from "../platform";
@@ -465,7 +467,7 @@ export class TerminalController {
     const active = this.box?.active() ?? false;
     const route = routeKey(
       { key: event.key, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey, altGraph: event.getModifierState("AltGraph") },
-      { boxActive: active, hasSelection: this.term.hasSelection(), isClaude: this.isClaude() },
+      { boxActive: active, hasSelection: this.term.hasSelection(), isClaude: this.isClaude(), mac: isMac() },
     );
     switch (route) {
       case "terminal":
@@ -528,6 +530,12 @@ export class TerminalController {
     this.term.focus();
   }
 
+  /** Empties the screen and the scrollback, keeping the line being typed (Command+K). */
+  clear(): void {
+    this.term.clear();
+    this.changedView();
+  }
+
   copySelection(): void {
     const text = this.term.getSelection();
     if (text) void platform.system.copy(text).catch(() => useUi.getState().fail(t("error.clipboard")));
@@ -535,7 +543,7 @@ export class TerminalController {
 
   private webLink(event: MouseEvent, uri: string): void {
     if (!/^https?:\/\//i.test(uri)) return;
-    if (event.ctrlKey) return this.openLink(uri);
+    if (primaryKey(event)) return this.openLink(uri);
     useUi.getState().showLinkMenu({ x: event.clientX, y: event.clientY, kind: "web", target: uri, terminalId: this.id, line: null, column: null, dir: false });
   }
 
@@ -585,8 +593,4 @@ export class TerminalController {
     this.element.remove();
     this.term.dispose();
   }
-}
-
-function fontStack(family: string): string {
-  return `"${family.replace(/["\\;]/g, "")}", "Cascadia Mono", Consolas, monospace`;
 }

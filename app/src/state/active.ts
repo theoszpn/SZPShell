@@ -1,6 +1,7 @@
 // The terminal the panels act on, and the two things they do with it: put text there, or run it.
 import { findParts } from "@szpshell/core/commands/parts";
-import { familyOf, toShellPath } from "@szpshell/core/shell/paths";
+import { toShellPath } from "@szpshell/core/shell/paths";
+import { isMac, shellFamily } from "../lib/os";
 import type { TerminalInfo } from "@szpshell/core/types";
 import { t } from "../i18n";
 import { sameFolder } from "../lib/projectRun";
@@ -96,9 +97,9 @@ export async function insertPath(path: string): Promise<boolean> {
   const active = await target();
   if (!active) return false;
   const { kind, profileId } = active.info;
-  const family = familyOf(kind);
+  const family = shellFamily(kind);
   const distro = profileId.startsWith("wsl:") ? profileId.slice(4) : undefined;
-  const quoted = family ? quoteArg(toShellPath(path, distro === undefined ? { kind } : { kind, distro }) ?? path, family) : null;
+  const quoted = family ? quoteArg(isMac() ? path : (toShellPath(path, distro === undefined ? { kind } : { kind, distro }) ?? path), family) : null;
   if (quoted !== null) return put(active, quoted);
   useUi.getState().fail(t("paths.cannotInsert"));
   return false;

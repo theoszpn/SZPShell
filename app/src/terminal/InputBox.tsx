@@ -1,6 +1,6 @@
 // The text field of improved mode. It is shown only when the shell is known to wait for a command;
 // whenever that is not certain, keys go straight to the terminal (SPEC 6.3).
-import { familyOf } from "@szpshell/core/shell/paths";
+import { commandFamily, isMac } from "../lib/os";
 import type { ShellFamily, TerminalInfo } from "@szpshell/core/types";
 import { CornerDownLeft, Square, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -96,7 +96,7 @@ function InputBox({ info, terminal, active }: { info: TerminalInfo; terminal: Te
   /** The draft for which Escape put the grey text away. */
   const [dismissed, setDismissed] = useState<string | null>(null);
   const version = useHistoryVersion((s) => s.version);
-  const family: ShellFamily = familyOf(info.kind) ?? "powershell";
+  const family: ShellFamily = commandFamily(info.kind);
   const singleLine = family === "cmd";
   const draft = box.draft;
   const segments = useMemo(() => highlight(draft, family), [draft, family]);
@@ -297,8 +297,12 @@ function InputBox({ info, terminal, active }: { info: TerminalInfo; terminal: Te
     } else if (event.key.toLowerCase() === "c" && event.ctrlKey && !event.shiftKey && !event.altKey && collapsed) {
       event.preventDefault();
       // With nothing selected here: copy what is selected in the terminal, else abandon the line.
-      if (terminal.term.hasSelection()) terminal.copySelection();
+      // On a Mac, Control+C only abandons: copying is Command+C.
+      if (!isMac() && terminal.term.hasSelection()) terminal.copySelection();
       else replace("");
+    } else if (isMac() && event.key.toLowerCase() === "c" && event.metaKey && collapsed && terminal.term.hasSelection()) {
+      event.preventDefault();
+      terminal.copySelection();
     }
   };
 

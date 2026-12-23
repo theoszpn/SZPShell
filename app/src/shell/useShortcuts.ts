@@ -1,6 +1,7 @@
 // The app's keys, caught before the terminals see them. Everything else goes through untouched.
 import { useEffect } from "react";
 import { closeTopOverlay, hasOpenOverlay } from "../components/overlay";
+import { isMac } from "../lib/os";
 import { platform } from "../platform";
 import { attempt } from "../state/attempt";
 import { useClaude } from "../state/claude";
@@ -28,10 +29,10 @@ function activeTerminal() {
 }
 
 /** Actions on the panes apply only while they are on screen. */
-const ON_PANES = new Set<ShortcutId>(["close-pane", "split-right", "split-down", "maximize", "toggle-mode", "next-pane", "previous-pane", "copy", "paste", "find", "previous-block", "next-block", "block-actions"]);
+const ON_PANES = new Set<ShortcutId>(["close-pane", "split-right", "split-down", "maximize", "toggle-mode", "next-pane", "previous-pane", "copy", "paste", "find", "previous-block", "next-block", "block-actions", "clear"]);
 
 /** The pane actions that also make sense in a shell beside a session. */
-const ON_BESIDE = new Set<ShortcutId>(["close-pane", "toggle-mode", "copy", "paste", "find", "previous-block", "next-block", "block-actions"]);
+const ON_BESIDE = new Set<ShortcutId>(["close-pane", "toggle-mode", "copy", "paste", "find", "previous-block", "next-block", "block-actions", "clear"]);
 
 /** Toggles of the Sessions view: nothing to do elsewhere. */
 function toggleSessions(what: "strip" | "details"): void {
@@ -78,8 +79,20 @@ export function runShortcut(id: ShortcutId): void {
     "claude-details": () => toggleSessions("details"),
     palette: () => ui.setPalette(!ui.palette),
     help: () => ui.show("help"),
+    clear: () => terminal?.clear(),
+    settings: () => ui.show("settings"),
   };
   void actions[id]();
+}
+
+/**
+ * On a Mac, Command+C and Command+V are also how a field or a page copies and pastes: the terminal takes
+ * them only when the keys are not meant for one of those.
+ */
+function leftToBrowser(id: ShortcutId, target: Element): boolean {
+  if (!isMac() || (id !== "copy" && id !== "paste")) return false;
+  if (target.matches("input, textarea") && !target.classList.contains("xterm-helper-textarea")) return true;
+  return id === "copy" && Boolean(window.getSelection()?.toString());
 }
 
 export function useShortcuts(): void {
@@ -101,7 +114,7 @@ export function useShortcuts(): void {
       // During the welcome and the tour nothing behind them may be opened or changed.
       if (!useSettings.getState().settings.welcomeSeen || useModals.getState().modal?.type === "tour") return;
       const id = shortcutFor(event, useSettings.getState().settings.shortcuts);
-      if (!id || ui.question || ui.danger) return;
+      if (!id || ui.question || ui.danger || leftToBrowser(id, event.target as Element)) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) runShortcut(id);

@@ -15,7 +15,7 @@ import { platform } from "../../platform";
 import { attempt } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
 import { useModals } from "../../state/modals";
-import { useSettings } from "../../state/settings";
+import { useCapabilities, useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
 import page from "../Page.module.css";
 import { Shortcuts } from "./Shortcuts";
@@ -150,6 +150,7 @@ function Alerts() {
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
   const quick = settings.quickTerminal;
+  const { quickTerminal } = useCapabilities();
   const [recording, setRecording] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const refused = useQuickProblem((s) => s.problem);
@@ -181,24 +182,28 @@ function Alerts() {
       <Row label={t("settings.danger")} hint={t("settings.danger.hint")}>
         <Switch checked={settings.dangerWarnings} onChange={(dangerWarnings) => update({ dangerWarnings })} label={<span className={styles.hidden}>{t("settings.danger")}</span>} />
       </Row>
-      <Row label={t("quick.title")} hint={t("settings.quick.hint")}>
-        <Switch checked={quick.enabled} onChange={(enabled) => void apply({ ...quick, enabled })} label={<span className={styles.hidden}>{t("quick.title")}</span>} />
-      </Row>
-      <Row label={t("settings.quick.chord")} {...(problem ? { hint: problem } : {})}>
-        <button
-          type="button"
-          className={styles.chord}
-          disabled={!quick.enabled}
-          data-testid="quick-chord"
-          data-capture-keys={recording || undefined}
-          aria-label={`${recording ? t("settings.shortcuts.press") : chordText(quick.chord)} ${t("settings.shortcuts.change", { name: t("quick.title") })}`}
-          onClick={() => setRecording(true)}
-          onKeyDown={record}
-          onBlur={() => setRecording(false)}
-        >
-          {recording ? t("settings.shortcuts.press") : chordText(quick.chord)}
-        </button>
-      </Row>
+      {quickTerminal && (
+        <>
+          <Row label={t("quick.title")} hint={t("settings.quick.hint")}>
+            <Switch checked={quick.enabled} onChange={(enabled) => void apply({ ...quick, enabled })} label={<span className={styles.hidden}>{t("quick.title")}</span>} />
+          </Row>
+          <Row label={t("settings.quick.chord")} {...(problem ? { hint: problem } : {})}>
+            <button
+              type="button"
+              className={styles.chord}
+              disabled={!quick.enabled}
+              data-testid="quick-chord"
+              data-capture-keys={recording || undefined}
+              aria-label={`${recording ? t("settings.shortcuts.press") : chordText(quick.chord)} ${t("settings.shortcuts.change", { name: t("quick.title") })}`}
+              onClick={() => setRecording(true)}
+              onKeyDown={record}
+              onBlur={() => setRecording(false)}
+            >
+              {recording ? t("settings.shortcuts.press") : chordText(quick.chord)}
+            </button>
+          </Row>
+        </>
+      )}
     </Card>
   );
 }

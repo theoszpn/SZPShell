@@ -1,5 +1,6 @@
 // A larger box for long prompts, with images. It sends on the button or Ctrl+Enter, never by itself, and
 // keeps what was typed for each session.
+import { primaryKey } from "../../lib/os";
 import { ImagePlus } from "lucide-react";
 import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Button } from "../../components/Button";
@@ -90,7 +91,7 @@ export function Composer({ sessionId, onClose }: { sessionId: string; onClose: (
           onChange={(e) => setDraft(e.target.value)}
           onPaste={paste}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.repeat) {
+            if (e.key === "Enter" && primaryKey(e) && !e.altKey && !e.repeat) {
               e.preventDefault();
               void send();
             }

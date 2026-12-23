@@ -1,5 +1,6 @@
 // A new session, with its exact command in view (SPEC 8.6). For a night, the checklist stands beside the
 // form and the session starts as a night session (SPEC 8.7). Nothing starts but the button.
+import { isMac } from "../../lib/os";
 import type { NewSessionOptions, NightCheck, SavedPrompt } from "@szpshell/core/types";
 import { CircleCheck, CircleHelp, CircleX, Copy, FolderOpen, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ import { allPrompts } from "./prompts";
 import { checkText } from "./night";
 import styles from "./dialogs.module.css";
 
-export const INSTALL_COMMAND = "irm https://claude.ai/install.ps1 | iex";
+export const installCommand = (): string => (isMac() ? "curl -fsSL https://claude.ai/install.sh | bash" : "irm https://claude.ai/install.ps1 | iex");
 const MODELS = ["default", "opus", "sonnet", "haiku", "fable", "other"] as const;
 const EFFORTS = ["default", "low", "medium", "high", "xhigh", "max"] as const;
 const MODES: NewSessionOptions["mode"][] = ["default", "acceptEdits", "plan", "auto"];
@@ -233,7 +234,7 @@ function Checklist({ folder, mode }: { folder: string; mode: NewSessionOptions["
       {checks === "failed" && <p role="alert">{t("claude.night.failed")}</p>}
       {Array.isArray(checks) && (
         <ul>
-          {checks.map((check) => {
+          {checks.filter((check) => !isMac() || check.id !== "windows-update").map((check) => {
             const words = checkText(check);
             const Icon = ICONS[words.state];
             return (
@@ -245,7 +246,7 @@ function Checklist({ folder, mode }: { folder: string; mode: NewSessionOptions["
                     <span className={styles.checkState}>{t(`claude.night.state.${words.state}`)}</span>
                   </p>
                   <p className={styles.muted}>{words.text}</p>
-                  {words.page && (check.id === "awake" || words.state !== "ok") && (
+                  {words.page && !isMac() && (check.id === "awake" || words.state !== "ok") && (
                     <Button size="s" variant="ghost" onClick={() => mustSucceed(platform.system.openWindowsSettings(words.page!), "claude.night.openFailed")}>
                       {t(`claude.night.open.${words.page}`)}
                     </Button>

@@ -2,6 +2,7 @@
 // Every file of locales/{fr,en} is loaded: adding a view's strings never edits this file.
 import type { Lang, Settings } from "@szpshell/core/types";
 import { create } from "zustand";
+import { isMac } from "../lib/os";
 
 type Strings = Record<string, string>;
 const merge = (files: Record<string, Strings>): Strings => Object.assign({}, ...Object.values(files));
@@ -34,7 +35,9 @@ export function t(key: string, params: Record<string, string | number> = {}): st
   const count = params["count"];
   // French also uses the singular for zero.
   const isSingular = typeof count === "number" && (currentLanguage() === "fr" ? count < 2 : count === 1);
-  const template = (isSingular ? strings[`${key}.one`] : undefined) ?? strings[key];
+  // What is said otherwise on a Mac is kept beside it, as "key@macos".
+  const find = (name: string) => (isMac() ? strings[`${name}@macos`] : undefined) ?? strings[name];
+  const template = (isSingular ? find(`${key}.one`) : undefined) ?? find(key);
   if (template === undefined) return `⟦${key}⟧`;
   return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
     const value = params[name];

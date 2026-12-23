@@ -5,6 +5,7 @@ import { Button, IconButton } from "../components/Button";
 import { cx } from "../components/cx";
 import { t } from "../i18n";
 import { when } from "../lib/format";
+import { isMac } from "../lib/os";
 import { useModals } from "../state/modals";
 import { useSettings } from "../state/settings";
 import { useUi, type Panel } from "../state/ui";
@@ -19,14 +20,16 @@ export function TitleStrip() {
   const previous = useWorkspaces((s) => s.previous);
   const hasTerminals = useWorkspaces((s) => s.workspaces.some((w) => w.root));
   const desktop = useSettings((s) => s.info?.platform === "desktop");
+  const sidebarHidden = useSettings((s) => s.settings.sidebarHidden);
   const immersive = useChrome((s) => s.immersive);
   const hidden = useChrome((s) => s.hidden);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   return (
     <header
-      className={cx(styles.strip, desktop && styles.caption, immersive && styles.over, hidden && styles.away)}
+      className={cx(styles.strip, desktop && !isMac() && styles.caption, immersive && styles.over, hidden && styles.away)}
       data-testid="title-strip"
       data-chrome
+      data-edge={sidebarHidden || undefined}
       data-hidden={hidden}
     >
       <WorkspaceTabs />

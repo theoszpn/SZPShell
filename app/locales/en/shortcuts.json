@@ -38,5 +38,7 @@
   "key.ArrowLeft": "Left",
   "key.ArrowRight": "Right",
   "shortcut.claude-strip": "Show or hide the session cards",
-  "shortcut.claude-details": "Show or hide the session details"
+  "shortcut.claude-details": "Show or hide the session details",
+  "shortcut.clear": "Clear the terminal",
+  "shortcut.settings": "Open Settings"
 }

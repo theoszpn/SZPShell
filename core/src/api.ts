@@ -44,6 +44,8 @@ export interface AppInfo {
   gitBash: boolean;
   /** Windows build number (for xterm's windowsPty option), null outside Windows. */
   windowsBuild: number | null;
+  os: "windows" | "macos";
+  capabilities: { serial: boolean; quickTerminal: boolean };
   /** Set by tests (SZPSHELL_TEST=1, or ?test in the browser): the interface exposes read-only helpers on window.__szpTest. */
   testMode: boolean;
 }

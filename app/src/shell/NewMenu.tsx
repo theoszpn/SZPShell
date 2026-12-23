@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Menu, MenuItem, MenuNote, MenuTitle } from "../components/Menu";
 import { t } from "../i18n";
 import { platform } from "../platform";
-import { useSettings } from "../state/settings";
+import { useCapabilities, useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { useWorkspaces } from "../state/workspaces";
 import { KIND_ICONS } from "../terminal/PaneHeader";
@@ -16,6 +16,7 @@ import styles from "./NewMenu.module.css";
 export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const [profiles, setProfiles] = useState<ShellProfile[] | "loading" | "failed">("loading");
   const [claude, setClaude] = useState(false);
+  const { serial } = useCapabilities();
   const saved = useWorkspaces((s) => s.saved);
   const preferred = useSettings((s) => s.settings.defaultProfileId);
   const { open, openSaved, removeSaved, newWorkspace } = useWorkspaces.getState();
@@ -64,9 +65,11 @@ export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClo
       <MenuItem icon={<Network />} testId="new-ssh" onSelect={choose(() => useModals.getState().open({ type: "ssh" }))}>
         {t("new.ssh")}
       </MenuItem>
-      <MenuItem icon={<Usb />} testId="new-serial" onSelect={choose(() => useModals.getState().open({ type: "serial" }))}>
-        {t("new.serial")}
-      </MenuItem>
+      {serial && (
+        <MenuItem icon={<Usb />} testId="new-serial" onSelect={choose(() => useModals.getState().open({ type: "serial" }))}>
+          {t("new.serial")}
+        </MenuItem>
+      )}
       <MenuItem icon={<SquarePlus />} testId="new-workspace" onSelect={choose(newWorkspace)}>
         {t("new.newWorkspace")}
       </MenuItem>

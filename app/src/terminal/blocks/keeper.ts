@@ -2,7 +2,7 @@
 // and xterm markers remember which buffer lines each block owns.
 import { explainError } from "@szpshell/core/shell/errors";
 import { parseOsc } from "@szpshell/core/shell/marks";
-import { familyOf } from "@szpshell/core/shell/paths";
+import { shellFamily } from "../../lib/os";
 import { BlockTracker, type TrackerOptions } from "@szpshell/core/shell/tracker";
 import type { Block, ErrorExplanation, Mark, TerminalInfo } from "@szpshell/core/types";
 import type { IDecoration, IMarker, Terminal } from "@xterm/xterm";
@@ -229,7 +229,7 @@ export class BlockKeeper {
   }
 
   private explain(block: Block): void {
-    const shell = familyOf(this.options.kind);
+    const shell = shellFamily(this.options.kind);
     if (block.state !== "failed" || !shell) return;
     const output = this.outputText(block.id).split("\n").slice(-ERROR_LINES).join("\n");
     const found = explainError({ output, command: block.command, exitCode: block.exitCode, shell });

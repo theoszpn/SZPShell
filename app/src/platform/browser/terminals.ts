@@ -9,7 +9,7 @@ import type { SshHost } from "@szpshell/core/types";
 import { FakeShell, type ShellHost } from "./fakeShell";
 import type { Program } from "./program";
 
-const PROFILES: ShellProfile[] = [
+const WINDOWS_PROFILES: ShellProfile[] = [
   { id: "powershell", kind: "powershell", label: "Windows PowerShell" },
   { id: "cmd", kind: "cmd", label: "cmd" },
   { id: "gitbash", kind: "gitbash", label: "Git Bash" },
@@ -57,7 +57,7 @@ export interface BrowserTerminals extends TerminalsApi {
   endRunning(id: string): boolean;
 }
 
-export function createTerminals(): BrowserTerminals {
+export function createTerminals(PROFILES: ShellProfile[] = WINDOWS_PROFILES): BrowserTerminals {
   const entries = new Map<string, Entry>();
   const data = listeners<[string, string]>();
   const info = listeners<[TerminalInfo]>();

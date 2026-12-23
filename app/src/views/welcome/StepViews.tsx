@@ -1,4 +1,5 @@
 // What each step asks. Every choice is saved and applied at once, so that its effect is seen.
+import { fontStack } from "../../lib/fonts";
 import type { ShellProfile } from "@szpshell/core/types";
 import type { ReactNode } from "react";
 import { Segmented, Switch } from "../../components/Choice";
@@ -106,7 +107,7 @@ export function TerminalStep({ profiles }: { profiles: Profiles }) {
         <span>{t("settings.fontSize")}</span>
         <Segmented label={t("settings.fontSize")} value={String(terminalFontSize)} onChange={(v) => update({ terminalFontSize: Number(v) })} options={SIZES.map((value) => ({ value: value as string, label: value }))} />
       </div>
-      <div className={styles.sample} data-term={surface} data-testid="welcome-sample" style={{ fontSize: terminalFontSize, fontFamily: `"${terminalFont.replace(/"/g, "")}", var(--font-mono)` }}>
+      <div className={styles.sample} data-term={surface} data-testid="welcome-sample" style={{ fontSize: terminalFontSize, fontFamily: fontStack(terminalFont) }}>
         <span className={styles.prompt}>{t("welcome.sample.prompt")}</span> {t("welcome.sample.command")}
         <br />
         <span className={styles.sampleOk}>{t("welcome.sample.output")}</span>

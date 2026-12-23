@@ -3,11 +3,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { cx } from "../components/cx";
 import { Menu, MenuItem } from "../components/Menu";
 import { t } from "../i18n";
+import { isMac } from "../lib/os";
 import { segments, type Segment } from "../lib/paths";
+import { useSettings } from "../state/settings";
 import styles from "./PathCrumbs.module.css";
 
 export function PathCrumbs({ path, onGo }: { path: string; onGo: (path: string) => void }) {
-  const parts = segments(path);
+  const home = useSettings((s) => s.info?.home);
+  const parts = segments(path, isMac() ? home : undefined);
   const ref = useRef<HTMLDivElement>(null);
   const [folded, setFolded] = useState(0);
   const [width, setWidth] = useState(0);

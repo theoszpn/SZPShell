@@ -129,6 +129,15 @@
 }
 
 /* With the strip away, the window's own buttons lie over the top right: what is there makes room. */
+/* With the top away, the Mac window buttons lie over the first header. */
+.sessions[data-lights="rail"] .cells > :first-child .head {
+  padding-left: calc(var(--traffic-lights) - var(--rail-width));
+}
+
+.sessions[data-lights="edge"] .cells > :first-child .head {
+  padding-left: var(--traffic-lights);
+}
+
 .sessions[data-caption] .panel {
   padding-top: var(--strip-height);
 }

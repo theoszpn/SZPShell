@@ -2,6 +2,7 @@ import type { AppInfo } from "@szpshell/core/api";
 import type { Settings } from "@szpshell/core/types";
 import { create } from "zustand";
 import { resolveLanguage, setLanguage, t } from "../i18n";
+import { setOs } from "../lib/os";
 import { platform } from "../platform";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { useUi } from "./ui";
@@ -24,6 +25,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
   async load() {
     // Settings that cannot be read leave the defaults: the app must still start.
     const [settings, info] = await Promise.all([platform.state.settings().catch(() => DEFAULT_SETTINGS), platform.system.info().catch(() => null)]);
+    setOs(info?.os ?? "windows");
     set({ settings, info });
     setLanguage(resolveLanguage(settings.language, info?.systemLanguage ?? navigator.language));
     applyTheme();
@@ -45,6 +47,12 @@ function applyTheme(): void {
   document.documentElement.dataset["theme"] = resolved;
   platform.system.setTitleBarTheme(resolved === "dark");
 }
+
+const EVERYTHING: AppInfo["capabilities"] = { serial: true, quickTerminal: true };
+
+/** What this computer can do. An entry point for what it cannot is not shown. */
+export const currentCapabilities = (): AppInfo["capabilities"] => useSettings.getState().info?.capabilities ?? EVERYTHING;
+export const useCapabilities = (): AppInfo["capabilities"] => useSettings((s) => s.info?.capabilities ?? EVERYTHING);
 
 /** Which terminal surface is on screen (SPEC 11). */
 export function useSurface(): "light" | "dark" {

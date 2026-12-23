@@ -77,3 +77,18 @@ One line each: what, and why. Newest at the bottom.
 - The installer no longer offers a folder choice: the uninstaller deletes the install folder recursively, and a chosen folder whose name contains "SZPShell" gets no dedicated subfolder.
 - Data of the first builds (%APPDATA%\@szpshell\desktop) is copied once into the new folder, filling in only what is missing; the old folder is never changed.
 - A terminal belongs to one Claude session record: after /clear or /resume the new record takes it and the old one lets go.
+
+## macOS beta (1.1.0-beta.1)
+- One seam decides everything that differs by system (`core/src/os.ts`); `AppInfo.os` and `capabilities` tell the interface what exists. Why: no `process.platform` checks scattered through the code, and Windows behaviour stays where it was.
+- On macOS the terminals are zsh and bash. Left out of the beta: serial ports, the global quick-terminal shortcut, PowerShell. Why: none can be checked without a real Mac, and none is needed to try the app.
+- zsh is integrated through a `ZDOTDIR` of our own that reads the user's files in the usual order, then sets `ZDOTDIR` back. Why: nothing is ever written in the user's home, and child shells see the user's own setup.
+- macOS ships bash 3.2, which has no `PS0`: commands are announced from a DEBUG trap, and a command the trap missed (a lone subshell) is announced after the fact with `133;C;late`, its output placed under the command line.
+- The path used to find `claude` and project tools is read once from a login shell. Why: an app started from Finder gets a bare path.
+- Hooks call `/usr/bin/curl` on macOS. Why: it is always there, whatever the user installed.
+- Closing a terminal ends its process group. Why: a child started by the shell would otherwise outlive it.
+- The window uses the system's traffic lights (`hiddenInset`) with 78 px kept free for them; shortcuts use Cmd and are worded in `locales/*/macos.json`.
+- Clearing a terminal (Cmd+K) forgets the finished blocks in the host and keeps the running one.
+- The macOS command pack is separate, hidden on Windows and over SSH. Error explanations carry optional macOS wording; the Windows wording is unchanged.
+- Packages are signed ad hoc and not notarised: there is no Apple developer account. macOS asks the user to allow the app once (`docs/macos-beta.md`).
+- Both packages (Apple Silicon and Intel) are built on GitHub's Intel runner. Why: Apple Silicon runners were not always available; either one builds both.
+- The macOS code is checked only on GitHub's runners, by a short smoke set on the packaged app for each processor. Why: no Mac is at hand; the full Windows suites still run for Windows.

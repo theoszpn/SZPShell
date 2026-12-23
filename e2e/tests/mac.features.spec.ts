@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import path from "node:path";
 import { mac, shot, type App } from "./support/desktop";
 import { activeId, appState, blocks, box, cwd, openShell, run, submit, terminalIds, terminalState, terminalText, test, text } from "./support/drive";
@@ -284,4 +285,77 @@ test("split with Command+D, a second workspace, and a reload brings all of it ba
   await expect.poll(() => terminalText(page, left)).toMatch(/^left-marker$/m);
   await expect.poll(() => terminalText(page, right)).toMatch(/^right-marker$/m);
   await shot(page, "mac-workspaces");
+});
+
+test.describe("a Claude session's terminal in the Sessions view", () => {
+  test.use({ launch: { env: { FAKE_CLAUDE_SCENARIO: "simple", FAKE_CLAUDE_SPEED: "4" } } });
+
+  test("Command+V pastes, Command+C copies what is selected, Command+F finds", async ({ szp: { app, page } }) => {
+    await openClaude(page);
+    await page.getByTestId("new-session-button").click();
+    await page.getByTestId("first-prompt").fill("do the work");
+    await page.getByTestId("start-session").click();
+    await expect.poll(async () => (await sessions(page))[0]?.state.value, { timeout: 60_000 }).toBe("done");
+    await openClaude(page, "sessions");
+    const id = (await sessions(page))[0]!.terminalId!;
+    const cell = page.getByTestId("session-cell");
+    await expect.poll(() => terminalText(page, id)).toContain("hello.txt");
+
+    await app.evaluate(({ clipboard }) => clipboard.writeText("texte collé été"));
+    await cell.locator(".xterm-helper-textarea").focus();
+    await page.keyboard.press("Meta+v");
+    await expect.poll(() => terminalText(page, id)).toContain("texte collé été");
+    // Once, not twice: the app and the Edit menu must not both paste.
+    expect((await terminalText(page, id)).split("texte collé été")).toHaveLength(2);
+
+    // Select everything on screen with the mouse, as a user would.
+    await app.evaluate(({ clipboard }) => clipboard.writeText("nothing was copied"));
+    const area = (await cell.locator(".xterm-screen").boundingBox())!;
+    await page.mouse.move(area.x + 1, area.y + 1);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width - 2, area.y + area.height - 2, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press("Meta+c");
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain("texte collé été");
+
+    await page.keyboard.press("Meta+f");
+    const field = page.getByTestId("find-field");
+    await expect(field).toBeFocused();
+    await field.fill("hello.txt");
+    await expect(page.getByRole("search")).not.toContainText("No match");
+    await shot(page, "mac-claude-keys");
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await expect(cell).toBeVisible();
+  });
+});
+
+/** True while something accepts connections on this port of this computer. */
+const listening = (port: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const socket = connect({ port, host: "localhost" });
+    const answer = (yes: boolean) => {
+      socket.destroy();
+      resolve(yes);
+    };
+    socket.once("connect", () => answer(true));
+    socket.once("error", () => answer(false));
+  });
+
+test("closing a pane ends the server started in it, and frees its port", async ({ szp: { page, startFolder } }) => {
+  // Ends by itself after two minutes whatever happens.
+  writeFileSync(
+    path.join(startFolder, "serveur.js"),
+    'const s = require("node:http").createServer();\ns.listen(0, () => console.log("port=" + s.address().port + " pid=" + process.pid));\nsetTimeout(() => process.exit(0), 120000);\n',
+  );
+  await openShell(page, "zsh");
+  await submit(page, "node serveur.js");
+  await expect.poll(() => text(page), { timeout: 20_000 }).toMatch(/^port=\d+ pid=\d+/m);
+  const [, port, pid] = /^port=(\d+) pid=(\d+)/m.exec(await text(page))!;
+  expect(await listening(Number(port))).toBe(true);
+  await page.keyboard.press("Meta+w");
+  await page.getByTestId("dialog-confirm").click();
+  await expect(page.getByTestId("pane")).toHaveCount(0);
+  await expect.poll(() => listening(Number(port)), { message: "the port is free" }).toBe(false);
+  await expect.poll(() => alive(Number(pid)), { message: "the server has ended" }).toBe(false);
 });

@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import path from "node:path";
-import { mac, shot, type App } from "./support/desktop";
+import { mac, projectRoot, shot, type App } from "./support/desktop";
 import { activeId, appState, blocks, box, cwd, openShell, run, submit, terminalIds, terminalState, terminalText, test, text } from "./support/drive";
 import { openClaude, sessions } from "./support/claude";
 
@@ -21,6 +21,20 @@ const alive = (pid: number): boolean => {
     return false;
   }
 };
+
+/** Collects every byte that reaches the window from now on, to tell afterwards what a shell really sent. */
+const record = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __raw: string; szpshell: { terminals: { onData(listener: (id: string, data: string) => void): void } } };
+    w.__raw = "";
+    w.szpshell.terminals.onData((id, data) => void (w.__raw += `\n[${id}]${data}`));
+  });
+
+async function keepRecord(page: Page, name: string, blocksSeen: unknown): Promise<void> {
+  const data = await page.evaluate(() => (window as unknown as { __raw: string }).__raw);
+  mkdirSync(path.join(projectRoot, "e2e/shots"), { recursive: true });
+  writeFileSync(path.join(projectRoot, "e2e/shots", `${name}.json`), JSON.stringify({ blocks: blocksSeen, data }, null, 1));
+}
 
 /** A folder with a package.json and its files, added with the button; the system's folder window is stood in for. */
 async function addProject(szp: App, name: string, scripts: Record<string, string>, files: Record<string, string> = {}): Promise<string> {
@@ -52,6 +66,7 @@ test.describe("projects", () => {
       { "loop.js": 'console.log("loop-pid=" + process.pid);\nsetInterval(() => {}, 1000);\nsetTimeout(() => process.exit(0), 120000);\n' },
     );
     expect(await terminalIds(page), "nothing runs before a click").toEqual([]);
+    await record(page);
     await page.getByTestId("project-start").click();
     await expect(page.getByTestId("confirm-command")).toContainText("npm run dev");
     await expect(page.getByTestId("confirm-command")).not.toContainText("npm.cmd");
@@ -60,6 +75,8 @@ test.describe("projects", () => {
     const [first] = await terminalIds(page);
     await expect.poll(() => terminalText(page, first!), { timeout: 30_000 }).toMatch(/^said-by-npm$/m);
     await expect.poll(async () => (await terminalText(page, first!)).normalize()).toContain(`\n${folder.normalize()}`);
+    await expect.poll(async () => (await blocks(page, first)).at(-1)?.state).not.toBe("running");
+    await keepRecord(page, "project-stream", await blocks(page, first));
     await expect.poll(async () => (await blocks(page, first)).map((b) => [b.command, b.state])).toEqual([["npm run dev", "ok"]]);
     expect((await appState(page)).terminals[first!]).toMatchObject({ kind: "zsh" });
 

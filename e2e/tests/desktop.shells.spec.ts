@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { blocks, box, cwd, finished, focusTerminal, longestStall, openShell, run, submit, terminalScreen, terminalState, test, text, watchStalls } from "./support/drive";
+import { projectRoot } from "./support/desktop";
 import { AZERTY, SHELLS } from "./support/shells";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -235,6 +236,28 @@ test.describe("PowerShell with other settings", () => {
       expect([bad.state, bad.exitCode]).toEqual(["failed", 7]);
       await run(page, "$a = 1\n$a + 41");
       await expect.poll(() => text(page)).toMatch(/^42\s*$/m);
+    });
+  });
+
+  test.describe("SZPShell started with PowerShell 7's module folders", () => {
+    // What a start from PowerShell 7 hands down: its own PSReadLine comes first, and the Restricted
+    // policy refuses that one. Invented here, so that no PowerShell 7 is needed.
+    const modules = path.join(projectRoot, ".tmp", "e2e", "ps7", "PowerShell", "7", "Modules");
+    test.beforeAll(() => {
+      const module = path.join(modules, "PSReadLine", "99.0.0");
+      mkdirSync(module, { recursive: true });
+      writeFileSync(path.join(module, "PSReadLine.psd1"), "@{ RootModule = 'PSReadLine.psm1'; ModuleVersion = '99.0.0'; FunctionsToExport = @('PSConsoleHostReadLine') }\n");
+      writeFileSync(path.join(module, "PSReadLine.psm1"), "function PSConsoleHostReadLine { }\n");
+    });
+    test.use({ launch: { env: { PSExecutionPolicyPreference: "Restricted", PSModulePath: `${modules};${process.env["PSModulePath"] ?? ""}` } } });
+
+    test("Windows PowerShell does not get them: PSReadLine loads and the box is there", async ({ szp: { page } }) => {
+      await openShell(page, "powershell");
+      // PowerShell says so at its start when its line editor does not load.
+      expect(await text(page)).not.toMatch(/PSReadline/i);
+      await run(page, "$env:PSModulePath -split ';'");
+      await expect.poll(() => text(page)).toMatch(/WindowsPowerShell\\Modules\s*$/m);
+      expect(await text(page)).not.toContain(modules);
     });
   });
 

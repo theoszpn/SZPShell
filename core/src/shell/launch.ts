@@ -45,6 +45,24 @@ export function cmdPrompt(nonce: string, own: string): string {
   return `$e]133;D;;szp=${nonce}$e\\$e]7717;${nonce};W;$P$e\\$e]133;A;szp=${nonce}$e\\${own}$e]133;B;szp=${nonce}$e\\`;
 }
 
+/** PowerShell 7's module folders: its own, the shared one, the user's, and the Store package's. */
+const PWSH_MODULES = /\\(powershell(\\\d+(-preview)?)?|windowsapps\\microsoft\.powershell[^\\]*)\\modules\\?$/i;
+
+/**
+ * Started from PowerShell 7, SZPShell inherits its module folders, and Windows PowerShell would take
+ * PowerShell 7's PSReadLine first: the default Restricted policy refuses it, and the box is lost.
+ * PowerShell 7 removes them itself when it starts powershell.exe, but not through a program between.
+ */
+function dropPwshModules(env: Record<string, string>): void {
+  for (const key of Object.keys(env)) {
+    if (key.toUpperCase() !== "PSMODULEPATH") continue;
+    const kept = env[key]!.split(";").filter((folder) => folder && !PWSH_MODULES.test(folder));
+    // Without the variable, Windows PowerShell builds its standard one.
+    if (kept.length > 0) env[key] = kept.join(";");
+    else delete env[key];
+  }
+}
+
 function joinWindows(folder: string, name: string): string {
   return `${folder.replace(/[\\/]+$/, "")}\\${name}`;
 }
@@ -93,6 +111,7 @@ export function launchPlan(request: LaunchRequest): LaunchPlan {
   if (profile.kind === "zsh" || profile.kind === "bash") return macPlan(request, plan);
 
   if (family === "powershell") {
+    if (profile.kind === "powershell") dropPwshModules(env);
     plan.args = ["-NoLogo"];
     if (plan.integration) {
       plan.args.push("-NoExit", "-Command", PS_BOOT);

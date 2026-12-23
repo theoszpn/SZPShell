@@ -2,7 +2,7 @@
 import { expect, test as base } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { launchApp, type App, type LaunchOptions } from "./desktop";
-import { activeId, appState, blocks, box, terminalState, type Block } from "./web";
+import { activeId, appState, blocks, box, terminalState, text, type Block } from "./web";
 
 export * from "./web";
 
@@ -31,8 +31,14 @@ export async function openShell(page: Page, profileId: string): Promise<string> 
   await page.getByTestId("new-menu").click();
   await page.getByTestId(`new-profile-${profileId}`).click();
   await expect(page.getByTestId("pane")).toHaveCount(before + 1);
-  await expect.poll(() => terminalState(page), { message: `${profileId} reaches its prompt`, timeout: 45_000 }).toBe("prompt");
-  await expect(box(page)).toBeVisible();
+  try {
+    await expect.poll(() => terminalState(page), { message: `${profileId} reaches its prompt`, timeout: 45_000 }).toBe("prompt");
+    await expect(box(page)).toBeVisible();
+  } catch (error) {
+    // A shell that fails only on another machine says why on its screen: put that in the log.
+    const state = (await appState(page)).terminals[await activeId(page)];
+    throw new Error(`${(error as Error).message}\n--- terminal ---\n${JSON.stringify(state)}\n${await text(page)}`, { cause: error });
+  }
   return activeId(page);
 }
 

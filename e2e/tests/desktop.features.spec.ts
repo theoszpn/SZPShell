@@ -148,6 +148,8 @@ test.describe("projects", () => {
     await expect
       .poll(async () => {
         await page.getByTestId("discover-projects").first().click();
+        // The answer takes a moment: the list, or the line saying that there is none.
+        await expect(page.getByTestId("discover-list").locator("li, p").first()).toBeVisible();
         const count = await page.getByTestId("discover-list").locator("li").count();
         if (count === 0) await page.keyboard.press("Escape");
         return count;
@@ -157,6 +159,26 @@ test.describe("projects", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("project-card")).toHaveCount(1);
   }
+
+  test("a list of found projects closed before it arrived stays closed", async ({ szp: { app, page } }) => {
+    // The answer is held back until after Escape, as a slow disk would.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("szp:projects.discover");
+      ipcMain.handle("szp:projects.discover", () => new Promise((resolve) => Object.assign(globalThis, { answer: () => resolve([]) })));
+    });
+    await page.getByTestId("rail-projects").click();
+    await page.getByTestId("discover-projects").first().click();
+    await expect(page.getByTestId("discover-list")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("discover-list")).toHaveCount(0);
+    await app.evaluate(() => (globalThis as unknown as { answer(): void }).answer());
+    // Answers come back in order: once this one is here and drawn, the held one was handled.
+    await page.evaluate(async () => {
+      await (window as unknown as { szpshell: { state: { settings(): Promise<unknown> } } }).szpshell.state.settings();
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    });
+    await expect(page.getByTestId("discover-list")).toHaveCount(0);
+  });
 
   test("nothing runs before the click; running, then an address; Stop", async ({ szp }) => {
     const { page } = szp;

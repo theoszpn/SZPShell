@@ -1,6 +1,6 @@
 // Projects (SPEC 9): start an app without remembering its command. Nothing runs before a click.
 import { FolderPlus, FolderSearch, FolderTree, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorState, Skeleton } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
@@ -26,9 +26,17 @@ export function ProjectsView() {
     if (!folder) return;
     if (!(await useProjects.getState().add(folder))) useUi.getState().fail(t("projects.addFailed"));
   };
+  // The answer of a list closed, or asked again, before it came is ignored: it must not reopen it.
+  const asked = useRef(0);
   const discover = () => {
+    const request = ++asked.current;
+    const show = (value: Found | "failed") => request === asked.current && setFound(value);
     setFound("loading");
-    void platform.projects.discover().then(setFound, () => setFound("failed"));
+    void platform.projects.discover().then(show, () => show("failed"));
+  };
+  const closeFound = () => {
+    asked.current++;
+    setFound(null);
   };
   const accept = async (path: string) => {
     if (!(await useProjects.getState().add(path))) return useUi.getState().fail(t("projects.addFailed"));
@@ -67,7 +75,7 @@ export function ProjectsView() {
         </div>
       )}
       {found !== null && (
-        <Modal title={t("projects.discover")} onClose={() => setFound(null)} testId="discover-list">
+        <Modal title={t("projects.discover")} onClose={closeFound} testId="discover-list">
           {found === "loading" && <Skeleton lines={3} />}
           {found === "failed" && <p role="alert">{t("projects.failed")}</p>}
           {Array.isArray(found) && found.length === 0 && <p>{t("projects.discover.none")}</p>}

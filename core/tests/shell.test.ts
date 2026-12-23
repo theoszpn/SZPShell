@@ -28,6 +28,21 @@ describe("launch", () => {
     expect(plan.env).toEqual({ Path: "C:\\x", SZP_INTEGRATION: "C:\\Program Files\\S\\integration\\szp.ps1", SZP_NONCE: "n0", SZP_PIPE: "szp-p" });
     expect(launchPlan(base("pwsh", { integration: false })).args).toEqual(["-NoLogo"]);
   });
+  it("does not hand PowerShell 7's module folders to Windows PowerShell", () => {
+    const own = ["C:\\Users\\ada\\Documents\\WindowsPowerShell\\Modules", "C:\\Program Files\\WindowsPowerShell\\Modules", "C:\\outils\\mes modules"];
+    const pwsh = [
+      "C:\\Users\\ada\\Documents\\PowerShell\\Modules",
+      "C:\\Program Files\\PowerShell\\Modules",
+      "c:\\program files\\powershell\\7\\Modules\\",
+      "C:\\Program Files\\PowerShell\\7-preview\\Modules",
+      "C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.4.0.0_x64__8wekyb3d8bbwe\\Modules",
+    ];
+    const env = { PSModulePath: [...pwsh, ...own].join(";") };
+    expect(launchPlan(base("powershell", { env })).env.PSModulePath).toBe(own.join(";"));
+    expect(launchPlan(base("powershell", { integration: false, env })).env.PSModulePath).toBe(own.join(";"));
+    expect(launchPlan(base("pwsh", { env })).env.PSModulePath).toBe(env.PSModulePath);
+    expect(launchPlan(base("powershell", { env: { PSModulePath: pwsh.join(";") } })).env).not.toHaveProperty("PSModulePath");
+  });
   it("keeps test runs out of the PowerShell history", () => {
     expect(launchPlan(base("powershell", { env: { SZPSHELL_TEST: "1" } })).env.SZP_NO_HISTORY).toBe("1");
   });

@@ -9,6 +9,7 @@ import { Menu, MenuItem, MenuNote } from "../components/Menu";
 import { t } from "../i18n";
 import { platform } from "../platform";
 import { useUi } from "../state/ui";
+import { isRefusal } from "./blocks/foldPlan";
 import { saveCommand } from "./blocks/saveCommand";
 import type { TerminalController } from "./controller";
 import { existing, type Found } from "./links/provider";
@@ -22,7 +23,8 @@ export function BlockToolbar({ terminal, info, block }: { terminal: TerminalCont
   const [links, setLinks] = useState<{ anchor: HTMLElement; found: Found[] | null } | null>(null);
   const keeper = terminal.blocks!;
   const folded = keeper.isFolded(block.id);
-  const refusal = terminal.foldRefusal(block.id);
+  const plan = terminal.foldPlan(block.id);
+  const refusal = isRefusal(plan) ? plan : null;
   const canFold = folded || keeper.hasOutputToFold(block);
   const runnable = terminal.box?.active() ?? false;
   const done = () => {
@@ -68,11 +70,12 @@ export function BlockToolbar({ terminal, info, block }: { terminal: TerminalCont
       {canFold && (
         <IconButton
           size="s"
-          label={refusal ? t(`blocks.foldNo.${refusal}`) : t(folded ? "blocks.unfold" : "blocks.fold")}
+          label={refusal ? t(`blocks.foldNo.${refusal}`) : t(plan === "side" ? "blocks.showFolded" : folded ? "blocks.unfold" : "blocks.fold")}
           aria-disabled={refusal !== null}
           className={cx(refusal !== null && styles.off)}
           data-testid="block-fold"
-          onClick={() => void terminal.toggleFold(block.id).then(done)}
+          // The side view keeps the keyboard it has just taken.
+          onClick={() => void terminal.toggleFold(block.id).then((where) => (where === "side" ? terminal.select(null) : done()))}
         >
           {folded ? <UnfoldVertical /> : <FoldVertical />}
         </IconButton>

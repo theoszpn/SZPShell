@@ -191,9 +191,16 @@ export class BlockKeeper {
       if (!held) continue;
       const line = held.line && held.line.line >= 0 ? held.line.line : 0;
       const marked = held.output && held.output.line >= 0 ? held.output.line : line + 1;
-      out.push({ ...block, line, outputLine: Math.max(marked, line + 1), endLine: held.end && held.end.line >= 0 ? held.end.line : null });
+      out.push({ ...block, line, outputLine: Math.max(marked, this.afterCommand(line)), endLine: held.end && held.end.line >= 0 ? held.end.line : null });
     }
     return out;
+  }
+
+  /** The first line after the command line, however many rows it wraps onto. */
+  private afterCommand(line: number): number {
+    let next = line + 1;
+    while (this.term.buffer.normal.getLine(next)?.isWrapped) next++;
+    return next;
   }
 
   block(id: string): Block | null {
@@ -245,6 +252,29 @@ export class BlockKeeper {
   inScrollback(id: string): boolean {
     const block = this.block(id);
     return block?.endLine != null && block.endLine <= this.term.buffer.normal.baseY;
+  }
+
+  /**
+   * True when unfolding here loses nothing: the rebuild writes no row below the cursor, and the lines
+   * put back must not push the block's own first lines out of a full scrollback.
+   */
+  unfoldsSafely(id: string): boolean {
+    const block = this.block(id);
+    const fold = this.folds.get(id);
+    if (!block || !fold) return false;
+    const buffer = this.term.buffer.normal;
+    const cursor = this.cursorLine();
+    for (let i = cursor + 1; i < buffer.length; i++) if (buffer.getLine(i)?.translateToString(true)) return false;
+    // The pane may be narrower than when the block was folded: long lines then take more rows.
+    const wrapped = fold.plain.split("\n").reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / this.term.cols)), 0);
+    const total = cursor + 1 + Math.max(fold.count, wrapped) + (this.term.rows - 1 - buffer.cursorY);
+    return total - (this.term.options.scrollback ?? 1000) - this.term.rows <= block.line;
+  }
+
+  /** The folded block whose "lines folded" line is this buffer line. */
+  foldedAt(line: number): string | null {
+    if (!this.folds.size) return null;
+    return this.blocks().find((b) => b.outputLine === line && this.folds.has(b.id))?.id ?? null;
   }
 
   async fold(id: string, serialize: SerializeLines): Promise<void> {

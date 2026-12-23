@@ -92,4 +92,31 @@ describe("blocks of a terminal", () => {
     expect(t.keeper.blocks().map((b) => [b.line, b.endLine])).toEqual([[before.line, before.endLine]]);
     expect(t.keeper.outputText(before.id)).toBe("a\nb\nc");
   });
+
+  it("knows where a folded line is, and when unfolding would lose lines", async () => {
+    const t = make();
+    await t.write(prompt + command("one", lines, 0) + command("two", lines.slice(0, 10), 0));
+    const [first] = t.keeper.blocks();
+    await t.keeper.fold(first!.id, t.serialize);
+    expect(t.keeper.foldedAt(first!.outputLine)).toBe(first!.id);
+    expect(t.keeper.foldedAt(first!.line)).toBeNull();
+    expect(t.keeper.unfoldsSafely(first!.id)).toBe(true);
+    // The scrollback is now too small for all the lines: the block's own would be pushed out.
+    t.term.options.scrollback = 20;
+    expect(t.keeper.unfoldsSafely(first!.id)).toBe(false);
+    t.term.options.scrollback = 1000;
+    // Something drawn under the cursor would not survive the rebuild.
+    await t.write("\r\nbelow\x1b[A");
+    expect(t.keeper.unfoldsSafely(first!.id)).toBe(false);
+  });
+
+  it("does not take the second row of a long command line for output", async () => {
+    const t = make();
+    const long = "x".repeat(80);
+    await t.write(prompt);
+    t.keeper.submitted(long);
+    await t.write(`${long}\r\na\r\nb\r\n${mark("D;0")}${prompt}`);
+    const [block] = t.keeper.blocks();
+    expect(t.keeper.outputText(block!.id)).toBe("a\nb");
+  });
 });

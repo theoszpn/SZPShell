@@ -6,6 +6,7 @@
   "blocks.state.unknown": "Result unknown",
   "blocks.state.code": "{{state}} (exit code {{code}})",
   "blocks.exit": "exit {{code}}",
+  "blocks.showFolded": "Show the folded output beside the terminal",
   "blocks.folded": "… {{count}} lines folded",
   "blocks.actions": "Actions on this command",
   "blocks.copyCommand": "Copy command",

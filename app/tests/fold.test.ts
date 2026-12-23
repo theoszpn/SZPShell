@@ -85,4 +85,24 @@ describe("folding a buffer", () => {
     expect(t.text()).toEqual(["", "", "", "PS> one", "folded", "PS> "]);
     expect(t.cursor()[1]).toBe(5);
   });
+
+  // Unfolding while the folded block is on screen (cmd has no clear key): everything from the block's
+  // end down, and the cursor, must stay on the same rows, which are the ones ConPTY knows.
+  it.each([
+    ["a screen not yet full", 30, 1],
+    ["a full screen with little scrollback", 6, 3],
+  ])("unfolds on screen without moving the prompt: %s", async (_name, rows, shortLines) => {
+    const after = ["PS> two", ...Array.from({ length: shortLines }, (_, i) => `out ${i}`), "PS> "];
+    const t = await make(rows, ["PS> one", "... folded", ...after]);
+    const screen = () => Array.from({ length: rows }, (_, i) => t.term.buffer.normal.getLine(t.term.buffer.normal.baseY + i)?.translateToString(true) ?? "");
+    const before = screen();
+    const [, row, column] = t.cursor();
+    const removed = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\r\n");
+    await replaceLines(t.term, t.serialize, 1, 2, removed);
+    expect(t.text()).toEqual(["PS> one", ...removed.split("\r\n"), ...after]);
+    expect([t.cursor()[1], t.cursor()[2]]).toEqual([row, column]);
+    // Rows from the block's end down.
+    const end = before.indexOf("PS> two");
+    expect(screen().slice(end)).toEqual(before.slice(end));
+  });
 });

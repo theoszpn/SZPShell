@@ -6,6 +6,7 @@
   "blocks.state.unknown": "Résultat inconnu",
   "blocks.state.code": "{{state}} (code {{code}})",
   "blocks.exit": "code {{code}}",
+  "blocks.showFolded": "Afficher la sortie repliée à côté du terminal",
   "blocks.folded": "… {{count}} lignes repliées",
   "blocks.actions": "Actions sur cette commande",
   "blocks.copyCommand": "Copier la commande",

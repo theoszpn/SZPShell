@@ -68,6 +68,8 @@ interface ProjectsState {
 }
 
 const STOP_WAIT = 3000;
+/** How long after Stop a second Ctrl+C is sent when the command is still running. */
+const SECOND_INTERRUPT = 700;
 const POLL = 700;
 const PROBE_EVERY = 1400;
 const ADDRESS_WAIT = 60_000;
@@ -326,6 +328,13 @@ export const useProjects = create<ProjectsState>((set, get) => {
       if (!run) return;
       dispatch(key, { type: "stop" });
       existingController(run.terminalId)?.interrupt();
+      // npm.cmd and the other .cmd launchers answer Ctrl+C with "Terminate batch job (Y/N)?" in the
+      // system's language. A second Ctrl+C ends that question in any language; for a program that
+      // already stopped, the run is no longer live and nothing is sent.
+      setTimeout(() => {
+        const now = get().runs[key];
+        if (now && isLive(now) && now.terminalId === run.terminalId) existingController(run.terminalId)?.interrupt();
+      }, SECOND_INTERRUPT);
       setTimeout(() => dispatch(key, { type: "stop-timeout" }), STOP_WAIT);
       timer ??= setInterval(poll, POLL);
     },

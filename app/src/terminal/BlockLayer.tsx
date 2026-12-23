@@ -177,5 +177,5 @@ function Meta({ block }: { block: Block }) {
 /** What can change what the toolbar offers without moving anything. */
 function offersSign(id: string, terminal: TerminalController, layout: Layout): string {
   const block = layout.shown?.block;
-  return block ? `${id}:${terminal.box?.active() ?? false}:${terminal.foldRefusal(block.id)}:${terminal.blocks?.isFolded(block.id)}` : "";
+  return block ? `${id}:${terminal.box?.active() ?? false}:${terminal.foldPlan(block.id)}` : "";
 }

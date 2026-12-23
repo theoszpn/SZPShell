@@ -6,7 +6,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ILinkProvider } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { t } from "../i18n";
 import { swallowQueries } from "../lib/queries";
@@ -19,6 +19,8 @@ import { stampLines, timeOfDay } from "../lib/stamps";
 import { noteTyping, useTerminals } from "../state/terminals";
 import { mustSucceed } from "../state/attempt";
 import { useUi } from "../state/ui";
+import { foldPlan, isRefusal, type FoldPlan } from "./blocks/foldPlan";
+import { attachWhenReady } from "./attach";
 import { BlockKeeper } from "./blocks/keeper";
 import { claudeHasKeyboard, routeKey } from "./keys";
 import { linkProvider } from "./links/provider";
@@ -66,6 +68,7 @@ export class TerminalController {
   private keeper: BlockKeeper | null = null;
   private lastData = 0;
   private folding = false;
+  private disposed = false;
   private readonly views = new Set<() => void>();
   private viewFrame = 0;
   /** Block chosen with the keyboard. */
@@ -97,6 +100,7 @@ export class TerminalController {
     this.term.unicode.activeVersion = "11";
     this.term.loadAddon(new WebLinksAddon((event, uri) => this.webLink(event, uri), { hover: (_event, uri) => this.showTarget(uri), leave: () => this.showTarget(null) }));
     this.term.registerLinkProvider(linkProvider(this));
+    this.term.registerLinkProvider(this.foldedLines);
     for (const code of ["133", "7717"] as const) {
       this.term.parser.registerOscHandler(Number(code), (body) => {
         // The parser stands exactly where the prompt ends: what comes after it is what is on the line.
@@ -122,8 +126,12 @@ export class TerminalController {
   }
 
   private async attach(): Promise<void> {
-    const snapshot = await platform.terminals.attach(this.id);
-    if (!snapshot) return;
+    const snapshot = await attachWhenReady(
+      () => platform.terminals.attach(this.id),
+      () => this.disposed,
+    );
+    // Never answered: what still arrives must not stay queued, unseen.
+    if (!snapshot) return this.thaw();
     const info = snapshot.info;
     useTerminals.getState().put(info);
     if (info.cols > 0 && info.rows > 0) this.term.resize(info.cols, info.rows);
@@ -354,28 +362,45 @@ export class TerminalController {
 
   private serializeLines = (start: number, end: number): string => this.serialize.serialize({ range: { start, end } });
 
-  /** Why folding is not possible right now, or null. */
-  foldRefusal(id: string): "not-at-prompt" | "cmd" | null {
+  /** What the fold button of this block does right now. */
+  foldPlan(id: string): FoldPlan {
     const info = useTerminals.getState().infos[this.id];
-    if (info?.state !== "prompt" || this.term.buffer.active.type !== "normal") return "not-at-prompt";
-    if (this.keeper?.inScrollback(id)) return null;
-    return info.kind === "cmd" ? "cmd" : null;
+    const keeper = this.keeper;
+    const folded = keeper?.isFolded(id) ?? false;
+    return foldPlan({
+      folded,
+      atPrompt: info?.state === "prompt" && this.term.buffer.active.type === "normal",
+      inScrollback: keeper?.inScrollback(id) ?? false,
+      unfoldSafe: folded && keeper!.unfoldsSafely(id),
+      cmd: info?.kind === "cmd",
+    });
   }
 
-  async toggleFold(id: string): Promise<void> {
+  /** Folds or unfolds. "side" when the folded output was opened beside the terminal instead. */
+  async toggleFold(id: string): Promise<"side" | "here"> {
     const keeper = this.keeper;
-    if (!keeper || this.folding) return;
-    const refusal = this.foldRefusal(id);
-    if (refusal) return useUi.getState().fail(t(`blocks.foldNo.${refusal}`));
+    if (!keeper || this.folding) return "here";
+    const plan = this.foldPlan(id);
+    if (isRefusal(plan)) {
+      useUi.getState().fail(t(`blocks.foldNo.${plan}`));
+      return "here";
+    }
+    if (plan === "side") {
+      useUi.getState().showOutput({ command: keeper.block(id)?.command ?? "", text: keeper.outputText(id) });
+      return "side";
+    }
     this.folding = true;
     try {
       // ConPTY knows the visible screen only: the shell's own clear key scrolls the block away first.
-      const cleared = !keeper.inScrollback(id);
-      if (cleared && !(await this.clearScreen(id))) return useUi.getState().fail(t("blocks.foldNo.failed"));
+      const cleared = plan === "clear-then-fold";
+      if (cleared && !(await this.clearScreen(id))) {
+        useUi.getState().fail(t("blocks.foldNo.failed"));
+        return "here";
+      }
       this.queue = [];
       try {
         if (cleared) await keeper.dropStalePrompt(this.serializeLines);
-        if (keeper.isFolded(id)) await keeper.unfold(id, this.serializeLines);
+        if (plan === "unfold") await keeper.unfold(id, this.serializeLines);
         else await keeper.fold(id, this.serializeLines);
       } finally {
         // Whatever happened, the terminal's output must flow again.
@@ -383,11 +408,35 @@ export class TerminalController {
       }
       const block = keeper.block(id);
       if (block) this.term.scrollToLine(Math.max(0, block.line));
+      return "here";
     } finally {
       this.folding = false;
       this.changedView();
     }
   }
+
+  /** The "lines folded" line is clicked like the button. */
+  private readonly foldedLines: ILinkProvider = {
+    provideLinks: (row, done) => {
+      const normal = this.term.buffer.active.type === "normal";
+      const id = normal ? this.keeper?.foldedAt(row - 1) : null;
+      if (!id) return done(undefined);
+      const text = this.term.buffer.normal.getLine(row - 1)!.translateToString(true);
+      done([
+        {
+          text,
+          range: { start: { x: 1, y: row }, end: { x: text.length, y: row } },
+          activate: (event) => {
+            if (event.button === 0) void this.toggleFold(id);
+          },
+          hover: () => {
+            this.element.title = t(this.foldPlan(id) === "unfold" ? "blocks.unfold" : "blocks.showFolded");
+          },
+          leave: () => this.showTarget(null),
+        },
+      ]);
+    },
+  };
 
   private clearScreen(id: string): Promise<boolean> {
     platform.terminals.write(this.id, "\x0c");
@@ -528,6 +577,7 @@ export class TerminalController {
   }
 
   dispose(): void {
+    this.disposed = true;
     cancelAnimationFrame(this.frame);
     cancelAnimationFrame(this.viewFrame);
     this.views.clear();

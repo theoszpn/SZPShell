@@ -26,7 +26,7 @@ export function stateWord(state: ClaudeState): string {
 /** `short` keeps the word only; otherwise a waiting session also says when its limit resets. */
 export function StateBadge({ session, short, stale }: { session: ClaudeSession; short?: boolean; stale?: boolean }) {
   const state = session.state.value;
-  const silent = isSilent(state);
+  const silent = isSilent(session);
   const Icon = silent ? CircleHelp : STATE_ICONS[state];
   const reason = state === "needs-you" && session.waitingReason && session.waitingReason !== "input" ? t(`claude.reason.${session.waitingReason}`) : null;
   return (

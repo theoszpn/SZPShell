@@ -1,6 +1,6 @@
 import type { ClaudeSession, ClaudeState, PendingRequest } from "@szpshell/core/types";
 import { describe, expect, it } from "vitest";
-import { bridge } from "../src/views/claude/model/bridge";
+import { isSilent } from "../src/views/claude/model/bridge";
 import { prettyDetail } from "../src/lib/detail";
 import { canCompose, sendBlock } from "../src/views/claude/model/send";
 
@@ -14,9 +14,12 @@ describe("sending a prompt", () => {
     expect(sendBlock(session("done", [{ id: "r" } as PendingRequest]))).toBe("claude.composer.asking");
     expect(sendBlock(session("done", [], null))).toBe("claude.composer.ended");
     expect(sendBlock(session("starting"))).toBe("claude.head.starting");
-    bridge.on = false;
-    expect(sendBlock(session("starting"))).toBe("claude.head.bridgeOff");
-    bridge.on = true;
+    const unheard = { ...session("starting"), source: "limited" as const };
+    expect(sendBlock(unheard)).toBe("claude.head.bridgeOff");
+    expect(isSilent(unheard)).toBe(true);
+    expect(isSilent(session("starting"))).toBe(false);
+    // Known to be limited, but heard from: it says its state.
+    expect(isSilent({ ...session("done"), source: "limited" })).toBe(false);
   });
 });
 

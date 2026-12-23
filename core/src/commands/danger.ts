@@ -188,6 +188,12 @@ export function findDangers(line: string, depth = 0): DangerFinding[] {
       } else if (/^(bash|sh|zsh|powershell|pwsh|wsl)$/.test(name)) {
         const at = args.findIndex((a) => /^(-c|-command|-encodedcommand|--)$/i.test(a.text));
         if (at >= 0 && args[at + 1]) inner.push(args.slice(at + 1).map((w) => w.text).join(" "));
+        // `wsl rm -rf x`, `wsl -d Ubuntu -e rm -rf x`: what follows wsl's own options runs in Linux.
+        else if (name === "wsl") {
+          let k = 0;
+          while (k < args.length && !args[k]!.quoted && /^-/.test(args[k]!.text)) k += /^(-d|--distribution|-u|--user|--cd)$/.test(args[k]!.text) ? 2 : 1;
+          if (k < args.length) inner.push(args.slice(k).map((w) => (w.quoted ? `"${w.text}"` : w.text)).join(" "));
+        }
       }
     }
     for (const text of inner) for (const found of findDangers(text, depth + 1)) if (!out.some((o) => o.rule === found.rule)) out.push(found);

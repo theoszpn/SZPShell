@@ -69,7 +69,7 @@ describe("project detection", () => {
   });
 
   it("finds compose, make targets, PlatformIO, Arduino and script files", () => {
-    const d = detectProject(view({ "docker-compose.yml": "services: {}", Makefile: "run:\n\tgo run .\ntest:\n\tgo test\n.PHONY: run\nVAR := 1\n", "platformio.ini": "[env:esp32dev]", "blink.ino": "void setup(){}", "start.bat": "@echo off", "deploy tool.ps1": "" }));
+    const d = detectProject(view({ "docker-compose.yml": "services: {}", Makefile: "run:\n\tgo run .\ntest:\n\tgo test\n.PHONY: run\nVAR := 1\n", "platformio.ini": "[env:esp32dev]", "blink.ino": "void setup(){}", "start.bat": "@echo off", "deploy tool.ps1": "", "start server.bat": "" }));
     expect(d.types).toEqual(["docker", "make", "platformio", "arduino", "scripts"]);
     expect(commands(d)).toEqual([
       "start: docker compose up",
@@ -83,6 +83,7 @@ describe("project detection", () => {
       "other: arduino-cli upload -p <port> --fqbn <board> .",
       "start: .\\start.bat",
       "other: powershell -File \".\\deploy tool.ps1\"",
+      "other: & \".\\start server.bat\"",
     ]);
   });
 

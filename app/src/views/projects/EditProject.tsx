@@ -70,6 +70,7 @@ export function EditProject({ project, onSave, onClose }: { project: Project; on
         <Field label={t("projects.name")} htmlFor="project-name">
           <TextField id="project-name" value={name} onChange={setName} data-autofocus />
         </Field>
+        <p className={styles.quiet}>{t("projects.edit.shell")}</p>
         {actions.map((action, index) => (
           <fieldset key={action.id} className={styles.action} data-testid="edit-action">
             <legend>{reasonText(action)}</legend>

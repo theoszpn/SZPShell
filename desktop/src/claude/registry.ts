@@ -222,6 +222,22 @@ export class Registry {
     this.changed(record);
   }
 
+  /** The session's program never started: the card says so, and can be removed like any ended one. */
+  fail(id: string, error: string): void {
+    const record = this.records.get(id);
+    if (!record) return;
+    const now = this.now();
+    const session: ClaudeSession = { ...record.tracked.session, state: { value: "ended", updatedAt: now }, endedAt: now, terminalId: null, lastError: error.slice(0, 300) };
+    record.tracked = { ...record.tracked, session };
+    this.changed(record);
+  }
+
+  /** Puts back the record that a start which failed had replaced. */
+  restore(record: SessionRecord): void {
+    this.records.set(record.tracked.session.id, record);
+    this.changed(record);
+  }
+
   forget(id: string): void {
     if (this.records.delete(id)) this.save();
   }

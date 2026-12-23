@@ -4,8 +4,6 @@ import type { ClaudeEvent, ClaudeLimits, ClaudeSession, Timed } from "@szpshell/
 import { create } from "zustand";
 import { platform } from "../platform";
 import { wantsAwake } from "../views/claude/model/awake";
-import { bridge } from "../views/claude/model/bridge";
-import { useSettings } from "./settings";
 
 export type ClaudeMode = "grid" | "focus" | "dashboard" | "timeline";
 
@@ -145,8 +143,6 @@ let connected = false;
 export function connectClaude(): void {
   if (connected) return;
   connected = true;
-  bridge.on = useSettings.getState().settings.claudeBridge.enabled;
-  useSettings.subscribe((state) => (bridge.on = state.settings.claudeBridge.enabled));
   let awake = false;
   useClaude.subscribe((state, before) => {
     if (state.sessions === before.sessions) return;

@@ -1,6 +1,6 @@
 // The projects and what was started from them (SPEC 9). Running means a terminal of its own, in a
 // workspace named after the project, where the command is written like any other.
-import { findBusyPort, findLocalAddress, mergeChosen } from "@szpshell/core/projects/detect";
+import { findBusyPort, findLocalAddress, mergeChosen, PROJECT_SHELL } from "@szpshell/core/projects/detect";
 import type { PortUser, Project, ProjectAction, ProjectGroup } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
@@ -9,8 +9,7 @@ import { panesOf } from "../lib/tree";
 import { platform } from "../platform";
 import { goTo } from "../terminal/goTo";
 import { existingController } from "../terminal/registry";
-import { submitTo, whenReady, type Active } from "./active";
-import { useSettings } from "./settings";
+import { insertText, submitTo, whenReady, type Active } from "./active";
 import { useTerminals } from "./terminals";
 import { useUi } from "./ui";
 import { useWorkspaces } from "./workspaces";
@@ -64,6 +63,8 @@ interface ProjectsState {
   endTree: (key: string) => Promise<void>;
   restart: (projectId: string, actionId: string) => Promise<void>;
   endHolder: (key: string) => Promise<void>;
+  /** Writes a variant of an action's command at a PowerShell prompt in its folder, without running it. */
+  offer: (projectId: string, actionId: string, command: string) => Promise<void>;
 }
 
 const STOP_WAIT = 3000;
@@ -148,7 +149,7 @@ export const useProjects = create<ProjectsState>((set, get) => {
       () => false,
     );
 
-  /** The pane of this action while it waits at its prompt, else a new one beside the others. */
+  /** The PowerShell pane of this action while it waits at its prompt, else a new one beside the others. */
   const paneFor = async (key: string, project: Project, action: ProjectAction, folder: string): Promise<string> => {
     const workspaces = useWorkspaces.getState();
     const known = panes.get(key);
@@ -162,9 +163,8 @@ export const useProjects = create<ProjectsState>((set, get) => {
     const existing = workspaces.workspaces.find((w) => w.name === project.name);
     if (existing) workspaces.select(existing.id);
     else workspaces.newWorkspace();
-    const profile = useSettings.getState().settings.defaultProfileId;
     const last = existing ? panesOf(existing.root).at(-1)?.id : undefined;
-    const pane = await useWorkspaces.getState().open({ profileId: profile, cwd: folder, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
+    const pane = await useWorkspaces.getState().open({ profileId: PROJECT_SHELL, cwd: folder, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
     if (!existing) useWorkspaces.getState().rename(useWorkspaces.getState().activeId!, project.name);
     return pane;
   };
@@ -180,12 +180,15 @@ export const useProjects = create<ProjectsState>((set, get) => {
     return null;
   };
 
-  const launch = async (project: Project, action: ProjectAction): Promise<boolean> => {
-    const key = runKey(project.id, action.id);
-    if (isLive(get().runs[key])) return true;
+  /** A pane of this action standing at its prompt in the folder, or null once the reason is said. */
+  const readyPane = async (key: string, project: Project, action: ProjectAction): Promise<Active | null> => {
     const folder = actionFolder(project.path, action.cwd);
     get().dismissProblem(key);
-    if (!(await exists(folder))) return problem(key, "missing", folder);
+    const nothing = (kind: RunProblem["kind"]) => {
+      problem(key, kind, folder);
+      return null;
+    };
+    if (!(await exists(folder))) return nothing("missing");
     let paneId = await paneFor(key, project, action, folder);
     // The desktop refused the folder: the empty pane goes, the card says why.
     const refused = async () => {
@@ -197,17 +200,25 @@ export const useProjects = create<ProjectsState>((set, get) => {
     let ready = await whenReady(paneId);
     if (!ready) {
       if (!(await refused())) useUi.getState().fail(t("projects.noTerminal"));
-      return false;
+      return null;
     }
     // Elsewhere (the user moved, or his profile does): go there first, as a click on a folder does.
     if (!sameFolder(ready.info.cwd, folder)) {
       paneId = await goTo(ready.info.id, paneId, folder);
       ready = await arrived(paneId, folder);
-      if (!ready) return (await refused()) ? false : problem(key, "unreached", folder);
+      if (!ready) return (await refused()) ? null : nothing("unreached");
     }
     panes.set(key, paneId);
+    return ready;
+  };
+
+  const launch = async (project: Project, action: ProjectAction): Promise<boolean> => {
+    const key = runKey(project.id, action.id);
+    if (isLive(get().runs[key])) return true;
+    const ready = await readyPane(key, project, action);
+    if (!ready) return false;
     firstBlock.set(key, existingController(ready.info.id)?.blocks?.blocks().at(-1)?.id ?? null);
-    if (!(await submitTo(ready.info, action.command, folder))) return false;
+    if (!(await submitTo(ready.info, action.command, actionFolder(project.path, action.cwd)))) return false;
     probed.delete(key);
     set((s) => {
       const { [key]: _gone, ...holders } = s.holders;
@@ -334,6 +345,11 @@ export const useProjects = create<ProjectsState>((set, get) => {
         }
       }
       await get().start(projectId, actionId);
+    },
+    async offer(projectId, actionId, command) {
+      const found = actionById(projectId, actionId);
+      // The run's own terminal while it waits there: never whatever happens to be active.
+      if (found && (await readyPane(runKey(projectId, actionId), found.project, found.action))) await insertText(command);
     },
     async endHolder(key) {
       const user = get().holders[key];

@@ -51,3 +51,6 @@ One line each: what, and why. Newest at the bottom.
 - **Everything written to a terminal goes through one ordered queue** (keys, pastes, box submits, Ctrl+C). Why: keys held after a resize could overtake a submit.
 - **A session that ended and starts again with the same id lives again; a compaction never changes its state or its requests.** Why: final review; a resumed session stayed "Ended" and its permission requests were not shown.
 - **The bridge itself keeps the computer awake for the night sessions it hosts** (starting, working, needs you, waiting for a limit; 2 minutes of grace). Why: it must not depend on the window asking.
+- **Project actions always run in PowerShell, whatever the default terminal.** Why: reviewer finding; detected commands (`.venv\Scripts\python.exe`, `.\start.bat`) are written for it and lose their backslashes in Git Bash. "Terminal here" keeps the default terminal.
+- **A Claude session whose program fails to start is shown as ended with its error, and a failed resume leaves the old record as it was.** Why: it left a "Starting" card for ever.
+- **A session started while the bridge was off reads "No information", never "Starting".**

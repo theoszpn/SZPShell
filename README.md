@@ -51,7 +51,7 @@ SZPShell never changes the PowerShell execution policy, your profile, the regist
 - Subagent tokens and model show "Not available": Claude Code's supported sources do not give them.
 - A question asked by Claude Code is shown on its card but answered in the terminal.
 - Sessions started outside SZPShell appear with less information.
-- Git Bash under Windows can lose the first key typed into a running program just after a window resize; at a prompt SZPShell compensates.
+- Git Bash under Windows can lose the first key typed into a running program just after a window resize; at an untouched prompt SZPShell compensates.
 - SSH and serial were tested with a stand-in `ssh` program and a simulated port, not on real boards.
 - PowerShell 7 uses the same integration as Windows PowerShell 5.1 but was not installed on the build machine.
 

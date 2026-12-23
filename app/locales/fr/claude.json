@@ -168,7 +168,7 @@
   "claude.remove.body": "La session quitte cette liste et ses événements enregistrés sont supprimés. L’historique de Claude Code est conservé.",
   "claude.remove.failed": "Cette session n’a pas pu être retirée.",
   "claude.state.noInfo": "Aucune information",
-  "claude.head.bridgeOff": "Aucune information : le lien avec Claude Code est coupé",
+  "claude.head.bridgeOff": "Aucune information : le lien avec Claude Code était coupé à son lancement",
   "claude.state.starting": "Démarrage",
   "claude.head.starting": "Claude Code n’a pas encore répondu : regardez son terminal",
   "claude.openFor": "Ouverte",

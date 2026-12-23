@@ -15,6 +15,7 @@ import { mustSucceed } from "../../state/attempt";
 import { openFolder } from "./actions";
 import { actionText } from "./model/events";
 import { ago, elapsed, sessionDuration, STALE_AFTER } from "./model/age";
+import { isSilent } from "./model/bridge";
 import { clockTime, headline, isStale } from "./model/words";
 import styles from "./claude.module.css";
 
@@ -81,7 +82,7 @@ export function Details({ session, children }: { session: ClaudeSession; childre
   return (
     <div className={styles.details} data-testid="session-details">
       {children}
-      {session.source === "limited" && <p className={styles.limited}>{t("claude.limited")}</p>}
+      {session.source === "limited" && !isSilent(session) && <p className={styles.limited}>{t("claude.limited")}</p>}
 
       <Section title={t("claude.details.now")} testId="details-now">
         {session.pending.length > 0 ? (

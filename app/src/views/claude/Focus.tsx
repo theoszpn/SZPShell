@@ -5,6 +5,7 @@ import { useClaude } from "../../state/claude";
 import { Details } from "./Details";
 import { MiniCard } from "./MiniCard";
 import { byAttention } from "./model/order";
+import { isSilent } from "./model/bridge";
 import { headline, sessionName } from "./model/words";
 import { Requests } from "./Request";
 import { SessionActions } from "./SessionActions";
@@ -29,7 +30,7 @@ export function Focus({ sessions }: { sessions: ClaudeSession[] }) {
           </div>
         ) : (
           <div className={styles.noTerminal}>
-            <p>{t(session.source === "limited" ? "claude.limited" : "claude.terminal.gone")}</p>
+            <p>{t(isSilent(session) ? "claude.head.bridgeOff" : session.source === "limited" ? "claude.limited" : "claude.terminal.gone")}</p>
           </div>
         )}
         {others.length > 0 && (

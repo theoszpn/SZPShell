@@ -16,6 +16,7 @@ import { byAttention } from "./model/order";
 import { cluster, clockRange, KINDS, kindOf, packLanes, pauses, rangeFacts, ticks, type Kind } from "./model/timeline";
 import { clockTime, sessionName } from "./model/words";
 import { StateBadge } from "./StateBadge";
+import { isSilent } from "./model/bridge";
 import styles from "./timeline.module.css";
 
 /** Widths in pixels used to lay marks out. */
@@ -239,7 +240,9 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
           <Select label={t("claude.timeline.choose")} value={session.id} onChange={(id) => useClaude.getState().select(id)} options={sessions.map((s) => ({ value: s.id, label: sessionName(s) }))} />
         </span>
         <StateBadge session={session} />
-        <span className={styles.muted}>{t("claude.timeline.length", { from: clockTime(start), to: clockTime(end), time: elapsed(sessionDuration(session, now)) })}</span>
+        <span className={styles.muted}>
+          {isSilent(session) ? t("claude.head.bridgeOff") : t("claude.timeline.length", { from: clockTime(start), to: clockTime(end), time: elapsed(sessionDuration(session, now)) })}
+        </span>
         <span className={styles.gap} />
         <span className={styles.zoom}>
           <IconButton size="s" label={t("claude.timeline.zoomOut")} data-testid="zoom-out" disabled={zoom <= 1} onClick={() => zoomTo(zoom / 2)}>
@@ -307,7 +310,7 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
           </div>
         </div>
       )}
-      {events !== undefined && list.length === 0 && <p className={styles.muted}>{t(session.source === "limited" ? "claude.limited" : "claude.timeline.empty")}</p>}
+      {events !== undefined && list.length === 0 && <p className={styles.muted}>{t(session.source === "limited" && !isSilent(session) ? "claude.limited" : "claude.timeline.empty")}</p>}
 
       <div className={styles.below}>
         <section className={styles.panel} data-testid="timeline-detail">

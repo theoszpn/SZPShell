@@ -17,6 +17,7 @@ import { allCommands, useCommands } from "../../state/commands";
 import { useProjects } from "../../state/projects";
 import { useUi } from "../../state/ui";
 import { showTerminal, hasTerminal } from "../claude/actions";
+import { isSilent } from "../claude/model/bridge";
 import { sessionName } from "../claude/model/words";
 import { goToFolder } from "../folders/go";
 import { actionItems } from "./actions";
@@ -63,7 +64,7 @@ function Open() {
     };
     for (const action of actionItems()) add(action.item, action.run);
     for (const session of Object.values(sessions)) {
-      add({ id: `session-${session.id}`, group: "session", title: sessionName(session), detail: t(`claude.state.${session.state.value}`), words: `claude ${session.folder}` }, () =>
+      add({ id: `session-${session.id}`, group: "session", title: sessionName(session), detail: isSilent(session) ? t("claude.head.bridgeOff") : t(`claude.state.${session.state.value}`), words: `claude ${session.folder}` }, () =>
         hasTerminal(session) ? showTerminal(session.id) : (useUi.getState().show("claude"), useClaude.getState().openDialog({ type: "details", sessionId: session.id })),
       );
     }

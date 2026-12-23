@@ -5,7 +5,7 @@ import { Button, IconButton } from "../../components/Button";
 import { Menu, MenuItem, MenuNote, MenuTitle } from "../../components/Menu";
 import { Card, Tag } from "../../components/Surface";
 import { t } from "../../i18n";
-import { isLive } from "../../lib/projectRun";
+import { actionFolder, isLive } from "../../lib/projectRun";
 import { middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
 import { mustSucceed } from "../../state/attempt";
@@ -38,6 +38,7 @@ export function ProjectCard({ project, first }: { project: Project; first: boole
   const shown = actionsOf(project).filter((a) => !a.hidden);
   const main = mainAction(project);
   const others = shown.filter((a) => a !== main);
+  const folder = actionFolder(project.path, main?.cwd ?? "");
   const running = shown.filter((a) => runs[runKey(project.id, a.id)]);
   const mainRunning = main !== null && isLive(runs[runKey(project.id, main.id)]);
 
@@ -108,6 +109,11 @@ export function ProjectCard({ project, first }: { project: Project; first: boole
             </IconButton>
           )}
         </div>
+      )}
+      {shown.length > 0 && (
+        <p className={styles.quiet} title={folder} data-testid="project-shell">
+          {t("projects.confirm.where", { folder: middlePath(folder, 40) })}
+        </p>
       )}
 
       {shown.map((action) => {

@@ -1,4 +1,5 @@
 // The pure logic behind suggestions, the palette, recipes, project runs, notifications and ports.
+import type { TerminalState } from "@szpshell/core/types";
 import { describe, expect, it } from "vitest";
 import { claudeNotice, commandNotice, looksLikeQuestion } from "../src/lib/notifyRules";
 import { searchPalette, type PaletteItem } from "../src/lib/palette";
@@ -48,12 +49,17 @@ describe("where a project action runs", () => {
     expect(actionFolder("C:\\Projets\\meteo", "app/web")).toBe("C:\\Projets\\meteo\\app\\web");
     expect(actionFolder("C:\\", "app")).toBe("C:\\app");
   });
+  const paneChoiceIn = (terminal: { state: TerminalState; cwd: string | null }) => paneChoice({ kind: "powershell", ...terminal }, folder);
+  it("never reuses a pane of another shell, even in the right folder", () => {
+    for (const kind of ["gitbash", "cmd", "pwsh", "wsl", "ssh"] as const) expect(paneChoice({ kind, state: "prompt", cwd: folder }, folder), kind).toBe("new");
+    expect(paneChoice({ kind: "powershell", state: "prompt", cwd: folder }, folder)).toBe("reuse");
+  });
   it("reuses a pane only at its prompt in that very folder", () => {
-    expect(paneChoice({ state: "prompt", cwd: "c:/projets/METEO/" }, folder)).toBe("reuse");
-    expect(paneChoice({ state: "prompt", cwd: "C:\\Projets" }, folder)).toBe("move");
-    expect(paneChoice({ state: "prompt", cwd: "C:\\Projets\\meteo\\src" }, folder)).toBe("move");
-    expect(paneChoice({ state: "prompt", cwd: null }, folder)).toBe("move");
-    for (const state of ["running", "starting", "fullscreen", "exited"] as const) expect(paneChoice({ state, cwd: folder }, folder), state).toBe("new");
+    expect(paneChoiceIn({ state: "prompt", cwd: "c:/projets/METEO/" })).toBe("reuse");
+    expect(paneChoiceIn({ state: "prompt", cwd: "C:\\Projets" })).toBe("move");
+    expect(paneChoiceIn({ state: "prompt", cwd: "C:\\Projets\\meteo\\src" })).toBe("move");
+    expect(paneChoiceIn({ state: "prompt", cwd: null })).toBe("move");
+    for (const state of ["running", "starting", "fullscreen", "exited"] as const) expect(paneChoiceIn({ state, cwd: folder }), state).toBe("new");
     expect(paneChoice(undefined, folder)).toBe("new");
     expect(sameFolder("C:\\", "c:\\")).toBe(true);
   });

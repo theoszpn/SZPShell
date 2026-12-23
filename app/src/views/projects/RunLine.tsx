@@ -10,7 +10,6 @@ import { isLive } from "../../lib/projectRun";
 import { useNow } from "../../lib/useNow";
 import { clockTime } from "../claude/model/words";
 import { platform } from "../../platform";
-import { insertText } from "../../state/active";
 import { mustSucceed } from "../../state/attempt";
 import { runKey, useProjects } from "../../state/projects";
 import { useTerminals } from "../../state/terminals";
@@ -34,17 +33,13 @@ export function RunLine({ project, action }: { project: Project; action: Project
   const holder = useProjects((s) => s.holders[key]);
   const live = isLive(run);
   const now = useNow(live);
-  const { stop, endTree, restart, endHolder } = useProjects.getState();
+  const { stop, endTree, restart, endHolder, offer } = useProjects.getState();
   const Icon = live ? LoaderCircle : run.failed || run.busyPort !== null ? CircleX : CircleCheck;
   const state = live ? run.phase : run.failed ? "failed" : "ended";
   const other = run.busyPort === null ? null : withPort(action.command, project.types, run.busyPort + 1);
 
   const open = () => mustSucceed(platform.files.openLink(run.url!), "link.failed");
-  const insertOther = () => {
-    // Into the terminal of this run, which stands in the action's folder; another one may not.
-    showTerminal(run.terminalId);
-    void insertText(other!);
-  };
+  const insertOther = () => void offer(project.id, action.id, other!);
 
   return (
     <div className={styles.run} data-testid="run-line" data-action={action.label} data-state={state}>

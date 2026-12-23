@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { useClaude } from "../../state/claude";
 import { useUi } from "../../state/ui";
 import { hasTerminal, showInGrid } from "./actions";
+import { isSilent } from "./model/bridge";
 import { headline, sessionName } from "./model/words";
 import { StateBadge } from "./StateBadge";
 import styles from "./claude.module.css";
@@ -25,7 +26,7 @@ export function MiniCard({ session }: { session: ClaudeSession }) {
         <StateBadge session={session} short />
       </span>
       <span className={styles.miniText}>{headline(session)}</span>
-      {session.source === "limited" && <span className={styles.quiet}>{t("claude.outside")}</span>}
+      {session.source === "limited" && !isSilent(session) && <span className={styles.quiet}>{t("claude.outside")}</span>}
     </button>
   );
 }

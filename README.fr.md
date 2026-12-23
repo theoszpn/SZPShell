@@ -51,7 +51,7 @@ SZPShell ne modifie jamais la stratégie d'exécution de PowerShell, votre profi
 - Les jetons et le modèle des sous-agents affichent « Non disponible » : les sources prises en charge par Claude Code ne les donnent pas.
 - Une question posée par Claude Code est affichée sur sa carte, mais on y répond dans le terminal.
 - Les sessions lancées hors de SZPShell apparaissent avec moins d'informations.
-- Git Bash sous Windows peut perdre la première touche tapée dans un programme en cours juste après un redimensionnement ; à l'invite, SZPShell compense.
+- Git Bash sous Windows peut perdre la première touche tapée dans un programme en cours juste après un redimensionnement ; à une invite encore vide, SZPShell compense.
 - SSH et le port série ont été testés avec un programme `ssh` de remplacement et un port simulé, pas sur de vraies cartes.
 - PowerShell 7 utilise la même intégration que Windows PowerShell 5.1, mais n'était pas installé sur la machine de construction.
 

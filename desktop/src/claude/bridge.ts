@@ -19,7 +19,7 @@ import { emptyFolderIn, Git } from "./git";
 import { nightChecks, reportFiles } from "./night";
 import { PastSessions } from "./past";
 import { findClaude, findGit, findGitBash } from "./programs";
-import { Registry } from "./registry";
+import { Registry, type SessionRecord } from "./registry";
 import { run } from "./run";
 import { BridgeServer, type Message } from "./server";
 import { EventStore, isSessionId } from "./store";
@@ -271,6 +271,14 @@ export class ClaudeBridge {
     if (copy >= 0) args.splice(copy + 1, 0, "--session-id", sessionId);
     const start = await this.git_.start(options.folder);
 
+    // What a failed start has to put back.
+    const before = {
+      record: this.registry.get(sessionId),
+      outside: this.outside.get(sessionId),
+      leaving: this.leaving.has(sessionId),
+      begun: this.begun.has(sessionId),
+      worked: this.awake.hasWorked,
+    };
     this.terminals.set(terminalId, { kind: "claude", state: "starting", bracketedPaste: false });
     this.outside.delete(sessionId);
     // A resumed session: nothing left over from its earlier life may end or unlock this one.
@@ -290,13 +298,37 @@ export class ClaudeBridge {
         { id: terminalId, claudeSessionId: sessionId, program: { file: program.file, args: [...program.args, ...args], env: cleanEnv(process.env) } },
       );
     } catch (error) {
-      this.terminals.delete(terminalId);
-      this.registry.forget(sessionId);
+      this.startFailed(sessionId, terminalId, before, error);
       throw error;
     }
     const remembered = Object.entries({ ...this.deps.settings().claudeDefaults, [options.folder]: { model: options.model, effort: options.effort, mode: options.mode } }).slice(-500);
     await this.deps.saveSettings({ claudeDefaults: Object.fromEntries(remembered) }).catch((error: unknown) => console.error(error));
     return info;
+  }
+
+  /**
+   * The window already shows the card and has no message for taking one away: an earlier card is put
+   * back as it was, a new one is shown as ended.
+   */
+  private startFailed(
+    sessionId: string,
+    terminalId: string,
+    before: { record: SessionRecord | null; outside: ClaudeSession | undefined; leaving: boolean; begun: boolean; worked: boolean },
+    error: unknown,
+  ): void {
+    this.terminals.delete(terminalId);
+    this.shown.delete(terminalId);
+    if (before.begun) this.begun.add(sessionId);
+    if (before.outside) this.outside.set(sessionId, before.outside);
+    if (before.record) {
+      this.registry.restore(before.record);
+      // Its program had ended and was about to be recorded so.
+      if (before.leaving) this.registry.gone(sessionId, false);
+    } else if (before.outside) {
+      this.registry.forget(sessionId);
+      this.deps.emit.session(before.outside);
+    } else this.registry.fail(sessionId, error instanceof Error ? error.message : String(error));
+    if (!this.closing) this.awake.retract(this.nightSessions() > 0, before.worked);
   }
 
   // ── Status line ───────────────────────────────────────────────────────────

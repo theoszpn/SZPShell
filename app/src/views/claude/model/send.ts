@@ -16,7 +16,7 @@ export function canCompose(session: ClaudeSession, exited: boolean): boolean {
 /** The key of the sentence that explains why nothing can be sent, or null when it can. */
 export function sendBlock(session: ClaudeSession): string | null {
   if (session.terminalId === null || session.endedAt !== null || session.state.value === "ended") return "claude.composer.ended";
-  if (session.state.value === "starting") return isSilent(session.state.value) ? "claude.head.bridgeOff" : "claude.head.starting";
+  if (session.state.value === "starting") return isSilent(session) ? "claude.head.bridgeOff" : "claude.head.starting";
   // A subagent's request counts too: a typed line could answer it.
   if (session.pending.length > 0 || session.state.value === "needs-you") return "claude.composer.asking";
   return session.state.value === "done" ? null : "claude.composer.busy";

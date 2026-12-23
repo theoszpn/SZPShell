@@ -11,6 +11,13 @@ export interface FolderView {
   exists(relative: string): boolean;
 }
 
+/**
+ * Detected commands are written for PowerShell, which every Windows has: the interface runs project
+ * actions in that shell whatever the default terminal is (in Git Bash `.venv\\Scripts\\python.exe`
+ * would lose its backslashes).
+ */
+export const PROJECT_SHELL = "powershell";
+
 export type Detected = Pick<Project, "types" | "packageManager" | "pythonEnv" | "detected" | "mainActionId">;
 
 const START_SCRIPTS = ["dev", "start", "serve", "develop", "preview"];
@@ -161,7 +168,10 @@ export function detectProject(view: FolderView): Detected {
   if (scriptFiles.length > 0) types.add("scripts");
   for (const file of scriptFiles) {
     const role = roleOfScript(file.name.replace(/\.[^.]+$/, "").replace(/^run$/i, "start"));
-    add(file.name, /\.ps1$/i.test(file.name) ? `powershell -File ${quoteIfNeeded(`.\\${file.name}`)}` : quoteIfNeeded(`.\\${file.name}`), role, "projects.reason.scriptFile", file.name);
+    // Project actions always run in PowerShell (see PROJECT_SHELL): a quoted path alone would only
+    // print its text there, so a name with spaces is called with the call operator.
+    const script = `.\\${file.name}`;
+    add(file.name, /\.ps1$/i.test(file.name) ? `powershell -File ${quoteIfNeeded(script)}` : file.name.includes(" ") ? `& "${script}"` : script, role, "projects.reason.scriptFile", file.name);
   }
 
   const main = actions.find((a) => a.role === "start") ?? null;

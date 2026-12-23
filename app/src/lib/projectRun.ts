@@ -1,5 +1,6 @@
 // What is known of a project action that was started (SPEC 9), and where it may run. Pure.
-import type { ProjectAction, TerminalState } from "@szpshell/core/types";
+import { PROJECT_SHELL } from "@szpshell/core/projects/detect";
+import type { ProjectAction, TerminalKind, TerminalState } from "@szpshell/core/types";
 
 /** The folder an action runs in: the one its confirmation names. */
 export function actionFolder(projectPath: string, cwd: string): string {
@@ -18,10 +19,10 @@ export const sameFolder = (a: string | null, b: string): boolean => a !== null &
 
 /**
  * What to do with the pane an action used before: run there, change its folder first, or leave it alone
- * and open another (it is busy or gone).
+ * and open another (it is busy, gone, or not the shell project commands are written for).
  */
-export function paneChoice(terminal: { state: TerminalState; cwd: string | null } | undefined, folder: string): "reuse" | "move" | "new" {
-  if (terminal?.state !== "prompt") return "new";
+export function paneChoice(terminal: { kind: TerminalKind; state: TerminalState; cwd: string | null } | undefined, folder: string): "reuse" | "move" | "new" {
+  if (terminal?.kind !== PROJECT_SHELL || terminal.state !== "prompt") return "new";
   return sameFolder(terminal.cwd, folder) ? "reuse" : "move";
 }
 

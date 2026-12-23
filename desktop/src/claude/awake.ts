@@ -52,6 +52,19 @@ export class AwakeGuard {
     this.apply();
   }
 
+  /** Whether night work has been seen since the last release, to be given back to `retract`. */
+  get hasWorked(): boolean {
+    return this.worked;
+  }
+
+  /** A session that counted as work never started: unlike work that ends, it earns no grace period. */
+  retract(working: boolean, workedBefore: boolean): void {
+    if (working || workedBefore) return this.update(working);
+    this.working = this.worked = false;
+    this.cancel();
+    this.apply();
+  }
+
   dispose(): void {
     this.asked = this.working = this.worked = false;
     this.cancel();

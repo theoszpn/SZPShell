@@ -26,6 +26,16 @@ export interface LaunchOptions {
   userData?: string;
   /** Extra variables, such as FAKE_CLAUDE_SCENARIO. Terminals inherit them. */
   env?: Record<string, string>;
+  /** A first start: the welcome is left on screen. Otherwise it counts as seen. */
+  welcome?: boolean;
+  /**
+   * The Sessions view and the title strip exactly as a new user has them (the top hides by itself,
+   * the hint under Commands shows). Otherwise both are put away, as for the web specs.
+   * desktop.sessions.spec.ts covers the real behaviour.
+   */
+  defaults?: boolean;
+  /** Nothing is stored before the test: what an earlier launch of the same data left is what shows. */
+  asStored?: boolean;
 }
 
 export interface App {
@@ -103,10 +113,21 @@ export async function launchApp(options: LaunchOptions = {}): Promise<App> {
   const startFolder = path.join(home, "projet été");
   mkdirSync(startFolder, { recursive: true });
   await page.waitForFunction(() => "szpshell" in window);
-  await page.evaluate((folder) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: folder, language: "en" }), startFolder);
-  // The window read the settings before they were saved: read them again.
-  await page.reload();
-  await page.getByTestId("start-screen").waitFor();
+  if (!options.asStored) {
+    const settings = { startFolder, language: "en", ...(options.welcome ? {} : { welcomeSeen: true }) };
+    await page.evaluate(
+      async ({ settings, plain }) => {
+        await (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings(settings);
+        if (!plain) return;
+        if (localStorage.getItem("szpshell.claude-view") === null) localStorage.setItem("szpshell.claude-view", '{"autoHide":false}');
+        localStorage.setItem("szpshell.commands-hint", "seen");
+      },
+      { settings, plain: !(options.defaults ?? options.welcome) },
+    );
+    // The window read the settings before they were saved: read them again.
+    await page.reload();
+  }
+  await page.getByTestId(options.welcome ? "welcome" : "start-screen").waitFor();
   return { app, page, userData, home, startFolder, problems, close: () => closeApp(app, child, page) };
 }
 

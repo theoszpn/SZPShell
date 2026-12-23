@@ -21,6 +21,23 @@
   container-type: inline-size;
 }
 
+/* Over the terminals, under the title strip: showing and hiding it never resizes them. */
+.head.over {
+  position: absolute;
+  top: var(--strip-height);
+  right: 0;
+  left: 0;
+  z-index: var(--z-sheet);
+  background: var(--color-window);
+  box-shadow: var(--shadow-popover);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.head.away {
+  transform: translateY(calc(-100% - var(--strip-height)));
+  box-shadow: none;
+}
+
 .bar {
   display: flex;
   flex: none;
@@ -36,6 +53,14 @@
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
+}
+
+.toggles {
+  display: inline-flex;
+  gap: var(--space-0);
+  margin-right: var(--space-2);
+  padding-right: var(--space-2);
+  border-right: var(--hairline) solid var(--color-border);
 }
 
 .attention {
@@ -100,8 +125,7 @@
   color: var(--ink-warning);
 }
 
-.warn svg,
-.lineFact svg {
+.warn svg {
   width: var(--icon-s);
   height: var(--icon-s);
   margin-right: var(--space-0);
@@ -258,222 +282,7 @@
   color: var(--color-text-secondary);
 }
 
-.cell {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border: var(--hairline) solid var(--color-border);
-  border-radius: var(--radius-m);
-  background: var(--color-surface);
-}
-
-.chosen {
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--color-window));
-}
-
-.cell.asking,
-.card.asking,
-.mini.asking {
-  border-color: var(--color-warning);
-  box-shadow: 0 0 0 var(--hairline) var(--color-warning);
-}
-
-/* ---------- Grid ---------- */
-.gridView {
-  display: flex;
-  flex: 1;
-  gap: var(--pane-gap);
-  min-height: 0;
-  padding: var(--pane-gap);
-}
-
-.grid {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: var(--pane-gap);
-  min-width: 0;
-  min-height: 0;
-}
-
-.grid[data-count="1"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.line {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--claude-line);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-top: var(--hairline) solid var(--color-border);
-  background: var(--color-surface);
-  font-size: var(--text-caption);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.line:hover {
-  background: var(--color-surface-raised);
-}
-
-.line:focus-visible {
-  box-shadow: inset var(--focus-ring);
-}
-
-.lineName {
-  overflow: hidden;
-  max-width: 24%;
-  text-overflow: ellipsis;
-}
-
-.lineText {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lineFact {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.side {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--pane-gap);
-  width: var(--side-column);
-  overflow: auto;
-}
-
-.sideOnly {
-  flex: 1;
-  width: auto;
-}
-
-/* ---------- Cards of the other sessions ---------- */
-.mini {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: var(--hairline) solid var(--color-border);
-  border-radius: var(--radius-l);
-  background: var(--color-surface);
-  text-align: left;
-}
-
-.mini:hover {
-  background: var(--color-surface-raised);
-}
-
-.miniHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.miniHead strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.miniText {
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  font-size: var(--text-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ---------- Focus ---------- */
-.focus {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.focusMain {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--pane-gap);
-  min-width: 0;
-  padding: var(--pane-gap);
-}
-
-.noTerminal {
-  flex: 1;
-}
-
-.strip {
-  display: flex;
-  flex: none;
-  gap: var(--pane-gap);
-  overflow-x: auto;
-}
-
-.strip .mini {
-  flex: 1 1 0;
-  min-width: var(--mini-min);
-  max-width: var(--mini-card);
-}
-
-.strip .miniHead {
-  flex-wrap: wrap;
-}
-
-.panel {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: var(--details-width);
-  min-height: 0;
-  border-left: var(--hairline) solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.panelHead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-bottom: var(--hairline) solid var(--color-border);
-}
-
-.panelTitle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.panelTitle h2 {
-  overflow: hidden;
-  font-size: var(--text-heading);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.panelBody {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 var(--space-4) var(--space-4);
-}
-
+/* The actions of a session. */
 .actions {
   display: flex;
   flex: 1;
@@ -499,20 +308,20 @@
   flex-direction: column;
 }
 
-.details > .request {
-  margin-top: var(--space-3);
+.details {
+  gap: var(--space-2);
+  padding-top: var(--space-2);
 }
 
+/* Each part is one step above the panel, so that the eye finds its way. */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: var(--hairline) solid var(--color-border);
-}
-
-.section:last-child {
-  border-bottom: 0;
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
 }
 
 .section h3 {
@@ -520,8 +329,23 @@
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--hairline) solid var(--color-border);
   color: var(--color-text-secondary);
   font-size: var(--text-caption);
+}
+
+.sectionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+}
+
+.sectionTitle svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--accent-ink);
 }
 
 .limited {
@@ -784,7 +608,28 @@
   list-style: none;
 }
 
+/* The state colour, repeated on the edge of a card: the word and icon say it already. */
+.card[data-tone][data-tone="needs-you"] {
+  --tone: var(--color-warning);
+}
+
+.card[data-tone][data-tone="working"] {
+  --tone: var(--accent);
+}
+
+.card[data-tone][data-tone="done"] {
+  --tone: var(--color-success);
+}
+
+.card[data-tone][data-tone="error"] {
+  --tone: var(--color-danger);
+}
+
 .card {
+  --tone: var(--color-border-strong);
+
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -792,8 +637,67 @@
   padding: var(--space-4);
   border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-l);
+  border-top: var(--state-bar) solid var(--tone);
   background: var(--color-surface);
   container-type: inline-size;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.card:hover {
+  background: color-mix(in srgb, var(--color-surface), var(--color-fill-hover));
+}
+
+.card.asking {
+  border-color: var(--color-warning);
+  border-top-color: var(--color-warning);
+  box-shadow: 0 0 0 var(--hairline) var(--color-warning);
+}
+
+/* The chosen session, everywhere cards appear: accent edge and a light tint. */
+.card.chosen {
+  border-color: var(--accent);
+  border-top-color: var(--accent);
+  box-shadow: 0 0 0 var(--hairline) var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--tint-amount), var(--color-surface));
+}
+
+.cardOpen {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardOpen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+}
+
+.cardOpen:focus-visible {
+  box-shadow: none;
+}
+
+.cardOpen:focus-visible::after {
+  box-shadow: inset var(--focus-ring);
+}
+
+/* Above the card-wide button: these keep their own clicks. */
+.card button:not(.cardOpen),
+.card .request {
+  position: relative;
+  z-index: var(--z-content);
+}
+
+/* Opaque, so that the tint of a chosen card does not lower the contrast of what is asked. */
+.card .request {
+  background: color-mix(in srgb, var(--color-warning) var(--tint-amount), var(--color-surface));
 }
 
 .cardHead {
@@ -819,8 +723,10 @@
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   margin: 0;
-  padding-top: var(--space-2);
-  border-top: var(--hairline) solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  /* A step below the card, opaque: old values stay readable on a chosen card. */
+  background: var(--color-window);
 }
 
 .stats dt {
@@ -878,26 +784,3 @@
   font-family: var(--font-mono);
 }
 
-/* A narrow window: the other sessions go under the terminals, the panel narrows. */
-@media (max-width: 70em) {
-  .gridView {
-    flex-direction: column;
-  }
-
-  .side {
-    flex-direction: row;
-    width: auto;
-  }
-
-  .side .mini {
-    width: var(--mini-card);
-  }
-
-  .lineModel {
-    display: none;
-  }
-
-  .panel {
-    width: var(--panel-width);
-  }
-}

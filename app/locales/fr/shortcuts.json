@@ -36,5 +36,7 @@
   "key.ArrowUp": "Flèche haut",
   "key.ArrowDown": "Flèche bas",
   "key.ArrowLeft": "Flèche gauche",
-  "key.ArrowRight": "Flèche droite"
+  "key.ArrowRight": "Flèche droite",
+  "shortcut.claude-strip": "Afficher ou masquer les cartes des sessions",
+  "shortcut.claude-details": "Afficher ou masquer les détails de la session"
 }

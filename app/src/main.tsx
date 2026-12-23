@@ -5,6 +5,7 @@ import "./design/base.css";
 import { App } from "./shell/App";
 import { CrashBoundary } from "./shell/CrashBoundary";
 import { connectClaude } from "./state/claude";
+import { connectCompanions } from "./state/companion";
 import { useSettings } from "./state/settings";
 import { connectDesktop, applyQuickTerminal } from "./state/desktop";
 import { connectNotificationClicks, connectNotifications } from "./state/notify";
@@ -15,7 +16,7 @@ import { exposeTestHelpers } from "./testHelpers";
 
 connectTerminals();
 connectClaude();
-
+connectCompanions();
 connectNotifications();
 connectNotificationClicks(showTerminal);
 connectDesktop();

@@ -9,6 +9,8 @@ import { platform } from "../platform";
 import { guard } from "../terminal/box/guard";
 import { remember } from "../terminal/box/historyStore";
 import { existingController } from "../terminal/registry";
+import { useClaude } from "./claude";
+import { besidePane, sessionOfPane } from "./companion";
 import { useTerminals } from "./terminals";
 import { useUi } from "./ui";
 import { activeWorkspace, useWorkspaces } from "./workspaces";
@@ -18,18 +20,44 @@ export interface Active {
   info: TerminalInfo;
 }
 
+/** On the Sessions view, the shell beside the chosen session is the terminal in front of the user. */
+function beside(view: string, mode: string, selected: string | null, map: Record<string, { terminalId: string }>): { paneId: string; terminalId: string } | null {
+  const entry = view === "claude" && mode === "sessions" && selected ? map[selected] : undefined;
+  return entry ? { paneId: besidePane(selected!), terminalId: entry.terminalId } : null;
+}
+
 export function activeTerminal(): Active | null {
+  const claude = useClaude.getState();
+  const near = beside(useUi.getState().view, claude.mode, claude.selected, claude.beside);
   const state = useWorkspaces.getState();
-  const paneId = activeWorkspace(state)?.activePaneId;
-  const info = paneId ? useTerminals.getState().infos[state.terminalOf[paneId] ?? ""] : undefined;
+  const paneId = near?.paneId ?? activeWorkspace(state)?.activePaneId;
+  const terminalId = near?.terminalId ?? state.terminalOf[paneId ?? ""];
+  const info = terminalId ? useTerminals.getState().infos[terminalId] : undefined;
   return paneId && info ? { paneId, info } : null;
 }
 
 export function useActiveTerminal(): Active | null {
-  const paneId = useWorkspaces((s) => activeWorkspace(s)?.activePaneId ?? null);
-  const terminalId = useWorkspaces((s) => (paneId ? s.terminalOf[paneId] : undefined));
+  const view = useUi((s) => s.view);
+  const mode = useClaude((s) => s.mode);
+  const selected = useClaude((s) => s.selected);
+  const map = useClaude((s) => s.beside);
+  const near = beside(view, mode, selected, map);
+  const activePane = useWorkspaces((s) => activeWorkspace(s)?.activePaneId ?? null);
+  const paneTerminal = useWorkspaces((s) => (activePane ? s.terminalOf[activePane] : undefined));
+  const paneId = near?.paneId ?? activePane;
+  const terminalId = near?.terminalId ?? paneTerminal;
   const info = useTerminals((s) => (terminalId ? s.infos[terminalId] : undefined));
   return paneId && info ? { paneId, info } : null;
+}
+
+/** Brings the Terminals page up, unless the terminal acted on is the one beside a session. */
+export function showTerminals(active: Active | null): void {
+  if (!active || !sessionOfPane(active.paneId)) useUi.getState().show("terminals");
+}
+
+function terminalOfPane(paneId: string): string | undefined {
+  const session = sessionOfPane(paneId);
+  return session ? useClaude.getState().beside[session]?.terminalId : useWorkspaces.getState().terminalOf[paneId];
 }
 
 /** Waits until the pane's shell is at its prompt with its box shown (or plain). Null if it never is. */
@@ -37,7 +65,7 @@ export function whenReady(paneId: string, timeout = 15_000): Promise<Active | nu
   const since = Date.now();
   return new Promise((resolve) => {
     const check = () => {
-      const terminalId = useWorkspaces.getState().terminalOf[paneId];
+      const terminalId = terminalOfPane(paneId);
       const info = terminalId ? useTerminals.getState().infos[terminalId] : undefined;
       if (info?.state === "prompt" && (info.mode === "plain" || existingController(info.id)?.box)) return resolve({ paneId, info });
       if (info?.state === "exited" || useWorkspaces.getState().failed[paneId] || Date.now() - since > timeout) return resolve(null);
@@ -50,9 +78,10 @@ export function whenReady(paneId: string, timeout = 15_000): Promise<Active | nu
 /** The active terminal if it can take text now, else a new one. */
 async function target(): Promise<Active | null> {
   const active = activeTerminal();
-  useUi.getState().show("terminals");
   // An ended terminal (a failed SSH connection) takes no text: a new one does.
-  if (active && active.info.state !== "exited") return active;
+  const usable = active && active.info.state !== "exited" ? active : null;
+  showTerminals(usable);
+  if (usable) return usable;
   return whenReady(await useWorkspaces.getState().open());
 }
 

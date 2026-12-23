@@ -53,6 +53,11 @@ export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClo
             </MenuItem>
           );
         })}
+      {claude && (
+        <MenuItem icon={<Sparkles />} testId="new-claude" onSelect={choose(openClaude)}>
+          {t("new.claude")}
+        </MenuItem>
+      )}
       <MenuItem icon={<FolderOpen />} testId="new-in-folder" onSelect={choose(inFolder)}>
         {t("new.folder")}
       </MenuItem>
@@ -62,11 +67,6 @@ export function NewMenu({ anchor, onClose }: { anchor: HTMLElement | null; onClo
       <MenuItem icon={<Usb />} testId="new-serial" onSelect={choose(() => useModals.getState().open({ type: "serial" }))}>
         {t("new.serial")}
       </MenuItem>
-      {claude && (
-        <MenuItem icon={<Sparkles />} testId="new-claude" onSelect={choose(openClaude)}>
-          {t("new.claude")}
-        </MenuItem>
-      )}
       <MenuItem icon={<SquarePlus />} testId="new-workspace" onSelect={choose(newWorkspace)}>
         {t("new.newWorkspace")}
       </MenuItem>

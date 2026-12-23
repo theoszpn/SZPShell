@@ -230,6 +230,7 @@ const SETTING_CHECKS: { [K in Exclude<keyof Settings, "schema">]: (value: unknow
       };
     }),
   tourSeen: (v) => bool(v, "tour"),
+  welcomeSeen: (v) => bool(v, "welcome"),
 };
 
 /** The current settings with every well-formed field of `patch`; a bad field keeps its value. */

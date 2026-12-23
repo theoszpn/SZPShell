@@ -86,7 +86,7 @@ test("Run of a normal command runs it, and counts the use", async ({ page }) => 
   await find(page, "bonjour", "Bonjour");
   await page.getByTestId("command-run").click();
   await expect.poll(async () => (await blocks(page)).at(-1)?.command).toBe("echo bonjour d'été");
-  await page.getByTestId("rail-commands").click();
+  await page.getByTestId("strip-commands").click();
   await find(page, "bonjour", "Bonjour");
   await expect(page.getByTestId("command-detail")).toContainText("Used 1 time");
 });
@@ -97,7 +97,7 @@ test("own commands: pin, edit, delete, kept after a reload", async ({ page }) =>
   await find(page, "mon essai", "Mon essai");
   await page.getByTestId("command-pin").click();
   await page.reload();
-  await page.getByTestId("rail-commands").click();
+  await page.getByTestId("strip-commands").click();
   await expect(page.getByTestId("panel-commands")).toContainText("Pinned");
   await item(page, "Mon essai").click();
   await page.getByTestId("command-edit").click();

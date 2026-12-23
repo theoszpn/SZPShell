@@ -1,9 +1,9 @@
 /* SZPShell design tokens: SZPMath's system (through SZPFlow), plus the terminal surfaces and palettes.
    The only file where raw colours, sizes and durations may appear (lint-tokens enforces it).
-   Themes: [data-theme="light" | "dark"] on <html>. Terminal surface: [data-term="dark" | "light"]. */
+   Themes: [data-theme="light" | "dark"] on <html>, and on a part that shows the other one. Terminal surface: [data-term="dark" | "light"]. */
 
-:root {
-  /* ---------- Type ---------- */
+:root,
+[data-theme="light"] {
   --font-ui: Arial, "Helvetica Neue", Helvetica, sans-serif;
   --font-title: Arial, "Helvetica Neue", Helvetica, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -100,6 +100,16 @@
   --mini-min: 132px;
   --side-column: 248px;
   --meter-width: 48px;
+  /* The coloured edge of a card or panel that repeats the session's state. */
+  --state-bar: 3px;
+  /* The band at the top edge that brings the hidden top back. */
+  --hot-zone: 4px;
+  /* ---------- Welcome and tour ---------- */
+  --welcome-width: 640px;
+  /* How far above the middle of the window the welcome's content starts. */
+  --welcome-rise: 300px;
+  --preview-height: 104px;
+  --coach-width: 340px;
   --modal-width: 640px;
   --modal-wide: 960px;
   --list-column: 340px;
@@ -121,6 +131,8 @@
   --dur-spin: 700ms;
   --dur-shimmer: 1400ms;
   --dur-travel: 1200ms;
+  /* How long the revealed top stays after the pointer has left it (read by shell/chrome.ts). */
+  --dur-linger: 600ms;
 
   /* ---------- Layers ---------- */
   --z-content: 1;

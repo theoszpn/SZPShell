@@ -1,11 +1,16 @@
-// The one strip that is also the title bar: workspaces, + and Resume.
-import { ChevronDown, Plus, RotateCcw } from "lucide-react";
+// The one strip that is also the title bar: workspaces, + and Resume, then Commands and Folders.
+import { ChevronDown, Command, FolderOpen, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Button, IconButton } from "../components/Button";
+import { cx } from "../components/cx";
 import { t } from "../i18n";
 import { when } from "../lib/format";
+import { useModals } from "../state/modals";
 import { useSettings } from "../state/settings";
+import { useUi, type Panel } from "../state/ui";
 import { useWorkspaces } from "../state/workspaces";
+import { useChrome } from "./chrome";
+import { CommandsHint, hintSeen, rememberHint } from "./CommandsHint";
 import { NewMenu } from "./NewMenu";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import styles from "./TitleStrip.module.css";
@@ -14,9 +19,16 @@ export function TitleStrip() {
   const previous = useWorkspaces((s) => s.previous);
   const hasTerminals = useWorkspaces((s) => s.workspaces.some((w) => w.root));
   const desktop = useSettings((s) => s.info?.platform === "desktop");
+  const immersive = useChrome((s) => s.immersive);
+  const hidden = useChrome((s) => s.hidden);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   return (
-    <header className={desktop ? `${styles.strip} ${styles.caption}` : styles.strip} data-testid="title-strip">
+    <header
+      className={cx(styles.strip, desktop && styles.caption, immersive && styles.over, hidden && styles.away)}
+      data-testid="title-strip"
+      data-chrome
+      data-hidden={hidden}
+    >
       <WorkspaceTabs />
       <span className={styles.add}>
         <IconButton size="s" label={t("strip.new")} data-testid="new-terminal" onClick={() => void useWorkspaces.getState().open()}>
@@ -32,7 +44,48 @@ export function TitleStrip() {
           {t("strip.resume")}
         </Button>
       )}
+      <PanelButtons />
       <NewMenu anchor={menu} onClose={() => setMenu(null)} />
     </header>
+  );
+}
+
+/** Both put something into the current terminal. */
+function PanelButtons() {
+  const panel = useUi((s) => s.panel);
+  // Said where commands are used, and nowhere it would cover another page's controls.
+  const onTerminals = useUi((s) => s.view === "terminals");
+  // Not over the welcome or the tour, which say the same.
+  const busy = useModals((s) => s.modal !== null);
+  const welcomed = useSettings((s) => s.settings.welcomeSeen);
+  const [hint, setHint] = useState(() => !hintSeen());
+  const dismiss = () => {
+    rememberHint();
+    setHint(false);
+  };
+  const button = (id: Panel, icon: React.ReactNode) => (
+    <Button
+      size="s"
+      variant="ghost"
+      icon={icon}
+      className={cx(styles.panelButton, panel === id && styles.on)}
+      aria-pressed={panel === id}
+      data-testid={`strip-${id}`}
+      onClick={() => {
+        if (id === "commands") dismiss();
+        useUi.getState().togglePanel(id);
+      }}
+    >
+      {t(`strip.${id}`)}
+    </Button>
+  );
+  return (
+    <span className={styles.panels}>
+      <span className={styles.commands}>
+        {button("commands", <Command />)}
+        {hint && onTerminals && welcomed && !busy && <CommandsHint onClose={dismiss} />}
+      </span>
+      {button("folders", <FolderOpen />)}
+    </span>
   );
 }

@@ -545,6 +545,8 @@ export interface Settings {
   /** Remembered New session choices per folder. */
   claudeDefaults: Record<string, { model: string | null; effort: string | null; mode: NewSessionOptions["mode"] }>;
   tourSeen: boolean;
+  /** The first-start welcome (language, theme, shell) was finished or skipped. */
+  welcomeSeen: boolean;
 }
 
 export interface FolderHit {

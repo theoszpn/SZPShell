@@ -13,7 +13,7 @@ Open the browser build with `?test` to get `window.__szpTest` (in Electron: `SZP
 | `boxText(id)` | the text in the input box |
 | `foldedBlocks(id)` | ids of the folded blocks |
 | `claudeSessions()` | copy of the Claude Code sessions (core `ClaudeSession`) |
-| `claudeView()` | `{ loaded, installed, mode, selected, slots, dialog, limits, drafts }` |
+| `claudeView()` | `{ loaded, installed, mode, selected, slots, dialog, limits, drafts, strip, details, autoHide, beside }`; `mode` is `sessions`, `dashboard` or `timeline`; `beside` maps a session id to `{ terminalId, ratio }` |
 | `notifications()` | every notification raised: `{ title, body, target }` |
 | `quickTerminal()` | does what the global shortcut does |
 | `projects()` | `{ list, runs }` |
@@ -31,10 +31,12 @@ The terminal is painted on a canvas: assert on its text with `terminalText`, nev
 | `new-profile-<profileId>` | one shell in the menu (`new-profile-cmd`, `new-profile-wsl:Ubuntu`) |
 | `new-in-folder`, `new-claude`, `new-workspace`, `open-saved` | other menu rows (`new-claude` only when Claude Code is found) |
 | `strip-resume` | Resume in the strip |
+| `strip-commands`, `strip-folders` | open and close the side panels (`aria-pressed`) |
+| `commands-hint` | one-time hint under Commands, Terminals page only; gone for good after its X or a click on Commands (`localStorage` `szpshell.commands-hint`) |
 | `workspace-tab`, `workspace-options`, `workspace-name` | tab, its arrow, the rename field |
 | `workspace-rename`, `workspace-save`, `workspace-close` | tab menu |
-| `rail`, `rail-terminals`, `rail-claude`, `rail-projects`, `rail-commands`, `rail-folders`, `rail-help`, `rail-settings` | sidebar |
-| `panel-commands`, `panel-folders`, `panel-close` | side panels |
+| `rail`, `rail-terminals`, `rail-claude`, `rail-projects`, `rail-help`, `rail-settings` | sidebar |
+| `panel-commands`, `panel-folders`, `panel-close` | side panels, at the right of the window |
 | `view-claude`, `view-projects`, `view-settings`, `view-help` | full views |
 | `start-screen`, `start-new`, `start-resume`, `resume-summary` | start screen |
 | `split-area`, `separator`, `drop-preview` | layout |
@@ -67,13 +69,20 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 
 | Id | What |
 |---|---|
-| `claude-mode-grid`, `-focus`, `-dashboard`, `-timeline` | segments of the view switch |
+| `claude-head` (`data-hidden`) | the bar of the view; hidden (slid away) on Sessions while auto-hide is on. `title-strip` carries `data-hidden` too |
+| `claude-mode-sessions`, `-dashboard`, `-timeline` | segments of the view switch |
+| `toggle-session-strip`, `toggle-session-details`, `toggle-autohide` | in the bar, Sessions view only (`aria-pressed`); the first is disabled with one session |
 | `claude-limits`, `claude-attention`, `rail-asking` | plan limits; "N need you" in the bar and on the rail |
 | `new-session-button`, `open-past`, `open-library`, `open-night` | bar actions |
 | `claude-empty`, `claude-missing` | no session; Claude Code not installed |
-| `claude-grid`, `grid-cell`, `grid-line`, `mini-card` (`data-session`) | grid and side cards |
-| `claude-focus`, `session-details`, `details-now`, `details-subagents`, `details-progress`, `details-model`, `details-files`, `subagent` | focus and details |
-| `claude-dashboard`, `session-card`, `card-terminal`, `open-details` | dashboard |
+| `claude-sessions`, `session-cells` (`data-count`), `session-cell` (`data-session`, `aria-current` on the chosen), `cell-header` | the Sessions view, 1 to 4 cells |
+| `session-terminal-beside` | in the chosen cell's header, when the session has a terminal and no shell beside it |
+| `cell-unpin` | in a cell's header, with two cells or more |
+| `session-strip`, `mini-card` (`data-session`, `aria-current`) | every session, those that need you first; a click shows it in the chosen cell |
+| `mini-pin` (`data-session`) | beside a card: shows the session in a new cell, or takes it off; disabled when four are shown; absent for the only cell |
+| `companion-pane` (`data-terminal-id`, `data-pane-id="beside:<session>"`), `companion-header`, `close-companion` | the shell beside a session; inside it the usual `terminal-screen`, `input-box`, `toggle-mode`. It is not a `pane` |
+| `session-details`, `details-now`, `details-subagents`, `details-progress`, `details-model`, `details-files`, `subagent` | details panel (and the Details sheet) |
+| `claude-dashboard`, `session-card` (`data-session`, `data-tone`, `aria-current`), `card-open`, `open-details` | dashboard; `card-open` covers the card and opens Sessions |
 | `claude-timeline`, `timeline-agent` (`data-lane`), `timeline-mark` (`data-kind`), `filter-<kind>`, `zoom-in`, `zoom-out`, `timeline-detail`, `timeline-range`, `range-from`, `range-to`, `range-summary` | timeline |
 | `request` (`data-kind`), `request-detail`, `allow`, `deny`, `deny-message`, `open-terminal` | what a session asks |
 | `open-composer`, `stop-session`, `open-summary`, `rename-session`, `end-session` | session actions |
@@ -84,6 +93,24 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 | `resume-of` | in New session, the past session being resumed or copied |
 | `night-summary`, `copy-markdown`, `open-report` | morning summary |
 | `delete-claude-events`, `help-claude-states`, `quit-night` | Settings, Help, second question on quit |
+
+Shortcuts on Sessions: `Ctrl+Shift+S` cards, `Ctrl+Shift+G` details. The top comes back when the pointer
+reaches the top edge (a 4 px band) or keyboard focus is in it, and leaves 600 ms after the pointer does.
+
+Changed with the Sessions view (for whoever updates the specs):
+- Removed: `rail-commands`, `rail-folders`, `claude-mode-grid`, `claude-mode-focus`, `claude-grid`, `grid-line`,
+  `claude-focus`, `card-terminal`.
+- Renamed: `grid-cell` to `session-cell`.
+- New: `strip-commands`, `strip-folders`, `commands-hint`, `claude-head`, `claude-mode-sessions`,
+  `claude-sessions`, `session-cells`, `cell-header`, `cell-unpin`, `session-strip`, `mini-pin`,
+  `session-terminal-beside`, `companion-pane`, `companion-header`, `close-companion`, `toggle-session-strip`,
+  `toggle-session-details`, `toggle-autohide`, `card-open`.
+- `mini-card` now lists every session, the chosen one included.
+- Auto-hide is on by default: to use `claude-mode-*` or the bar's buttons on Sessions, hover the top edge
+  first, or turn it off with `toggle-autohide`.
+- `claude-attention` and a session started from the app open the Sessions view (was Focus or Grid).
+- The New session dialog and the other Claude dialogs open over any page (`new-claude` no longer leaves
+  Terminals).
 
 ## Folders, Commands, suggestions, palette
 
@@ -117,9 +144,27 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 | `ssh-dialog`, `ssh-item`, `ssh-add`, `ssh-connect`, `ssh-guide`, `ssh-form`, `ssh-name`, `ssh-host`, `ssh-user`, `ssh-port`, `ssh-save`, `connection-help` | SSH |
 | `serial-dialog`, `serial-port`, `serial-connect`, `serial-bar`, `serial-status` (`data-state`), `serial-line`, `serial-send`, `serial-stamps`, `serial-clear`, `serial-save`, `serial-release` | serial |
 | `quick-terminal`, `quick-hide`, `quick-end`, `quick-chord`, `add-root` | quick terminal and Settings |
-| `start-tour`, `tour`, `tour-next` | tour |
+| `start-tour` | opens the tour: start screen (until seen once) and Help |
+| `tour` (`data-step`: `box`, `blocks`, `commands`, `folders`, `projects`, `claude`, `workspaces`), `tour-next`, `tour-back`, `tour-close` | seven steps; `tour-next` on the last one ends it. It shows the Terminals page while open, then goes back |
+| `tour-spotlight` | the lit control; absent when the step's element is not on screen (centred card) |
+| `settings-tour`, `welcome-again` | Settings: play the tour, show the welcome again |
 | `toggle-notifications` | in the pane's "more" menu |
 | `remove-session` | ended Claude Code session |
+
+## Welcome (first start)
+
+Shown over the whole window while `settings.welcomeSeen` is false; the window behind is `inert` and app
+shortcuts do nothing. **Fresh settings show it**: a spec that does not test it must seed
+`welcomeSeen: true` (web: in `szpshell.settings` before load; desktop: with `saveSettings` before the reload).
+
+| Id | What |
+|---|---|
+| `welcome` | the screen |
+| `welcome-step-language`, `-theme`, `-terminal`, `-claude` | the current step (`claude` only when Claude Code is found) |
+| `welcome-next`, `welcome-back`, `welcome-skip`, `welcome-finish` | actions; `welcome-finish` replaces `welcome-next` on the last step and opens the tour. Enter goes on, Esc skips |
+| `welcome-language-en`, `-fr`; `welcome-theme-system`, `-light`, `-dark`; `welcome-profile-<id>` | radio tiles |
+| `welcome-follows`, `welcome-bridge`, `welcome-notifications` | rows with a switch |
+| `welcome-sample` | the sample terminal line |
 
 ## Simulated computer for these (browser only)
 

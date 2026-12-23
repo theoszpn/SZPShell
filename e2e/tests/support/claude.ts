@@ -1,4 +1,4 @@
-// The Claude Code view of the browser build: reading its helpers and getting to its four views.
+// The Claude Code view of the browser build: reading its helpers and getting to its three views.
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -19,7 +19,7 @@ export const sessions = (page: Page): Promise<Session[]> => page.evaluate(() => 
 /** Sessions have their name, else their folder's name. */
 export const named = async (page: Page, name: string): Promise<Session | undefined> => (await sessions(page)).find((s) => (s.name ?? s.folder.split("\\").pop()) === name);
 
-export async function openClaude(page: Page, mode?: "grid" | "focus" | "dashboard" | "timeline"): Promise<void> {
+export async function openClaude(page: Page, mode?: "sessions" | "dashboard" | "timeline"): Promise<void> {
   if (!(await page.getByTestId("view-claude").isVisible())) await page.getByTestId("rail-claude").click();
   await expect(page.getByTestId("view-claude")).toBeVisible();
   if (!mode) return;

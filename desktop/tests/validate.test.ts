@@ -55,6 +55,12 @@ describe("settings", () => {
     });
     expect(merged).toEqual({ ...check.DEFAULT_SETTINGS, theme: "dark", shortcuts: { palette: "Ctrl+Shift+P" } });
   });
+  it("accepts only a boolean for welcomeSeen", () => {
+    expect(check.DEFAULT_SETTINGS.welcomeSeen).toBe(false);
+    const seen = check.mergeSettings(check.DEFAULT_SETTINGS, { welcomeSeen: true });
+    expect(seen.welcomeSeen).toBe(true);
+    for (const bad of ["false", 0, null, {}]) expect(check.mergeSettings(seen, { welcomeSeen: bad }).welcomeSeen).toBe(true);
+  });
   it("cannot be used to change prototypes", () => {
     const merged = check.mergeSettings(check.DEFAULT_SETTINGS, JSON.parse('{"shortcuts":{"__proto__":"x"}}'));
     expect(Object.getPrototypeOf(merged.shortcuts)).toBe(Object.prototype);

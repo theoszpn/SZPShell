@@ -3,11 +3,21 @@ import { useEffect } from "react";
 import { closeTopOverlay, hasOpenOverlay } from "../components/overlay";
 import { platform } from "../platform";
 import { attempt } from "../state/attempt";
+import { useClaude } from "../state/claude";
+import { closeBeside, sessionOfPane } from "../state/companion";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { activeWorkspace, useWorkspaces } from "../state/workspaces";
 import { shortcutFor, type ShortcutId } from "../shortcuts";
 import { existingController } from "../terminal/registry";
+
+/** The shell beside a session, when the keyboard is in it. */
+function besideFocused() {
+  const pane = document.activeElement?.closest<HTMLElement>("[data-pane-id]");
+  const session = sessionOfPane(pane?.dataset["paneId"]);
+  const id = pane?.dataset["terminalId"];
+  return session && id ? { session, pane: pane.dataset["paneId"]!, id, terminal: existingController(id) } : null;
+}
 
 function activeTerminal() {
   const state = useWorkspaces.getState();
@@ -19,15 +29,25 @@ function activeTerminal() {
 /** Actions on the panes apply only while they are on screen. */
 const ON_PANES = new Set<ShortcutId>(["close-pane", "split-right", "split-down", "maximize", "toggle-mode", "next-pane", "previous-pane", "copy", "paste", "find", "previous-block", "next-block", "block-actions"]);
 
+/** The pane actions that also make sense in a shell beside a session. */
+const ON_BESIDE = new Set<ShortcutId>(["close-pane", "toggle-mode", "copy", "paste", "find", "previous-block", "next-block", "block-actions"]);
+
+/** Toggles of the Sessions view: nothing to do elsewhere. */
+function toggleSessions(what: "strip" | "details"): void {
+  const claude = useClaude.getState();
+  if (useUi.getState().view === "claude" && claude.mode === "sessions") claude.toggle(what);
+}
+
 export function runShortcut(id: ShortcutId): void {
   const ui = useUi.getState();
   const workspaces = useWorkspaces.getState();
-  const { pane, id: terminalId, terminal } = activeTerminal();
-  if (ON_PANES.has(id) && (ui.view !== "terminals" || !pane)) return;
+  const near = besideFocused();
+  const { pane, id: terminalId, terminal } = near ?? activeTerminal();
+  if (ON_PANES.has(id) && (near ? !ON_BESIDE.has(id) : ui.view !== "terminals" || !pane)) return;
   const actions: Record<ShortcutId, () => unknown> = {
     "new-terminal": () => workspaces.open(),
     "new-workspace": () => workspaces.newWorkspace(),
-    "close-pane": () => workspaces.closePane(pane!),
+    "close-pane": () => (near ? closeBeside(near.session) : workspaces.closePane(pane!)),
     "split-right": () => workspaces.open({ beside: pane!, side: "right" }),
     "split-down": () => workspaces.open({ beside: pane!, side: "bottom" }),
     maximize: () => workspaces.toggleMaximize(pane!),
@@ -53,6 +73,8 @@ export function runShortcut(id: ShortcutId): void {
     "view-projects": () => ui.show("projects"),
     "panel-commands": () => ui.togglePanel("commands"),
     "panel-folders": () => ui.togglePanel("folders"),
+    "claude-strip": () => toggleSessions("strip"),
+    "claude-details": () => toggleSessions("details"),
     palette: () => ui.setPalette(!ui.palette),
     help: () => ui.show("help"),
   };
@@ -75,6 +97,8 @@ export function useShortcuts(): void {
         event.stopPropagation();
         return;
       }
+      // During the welcome nothing behind it may be opened.
+      if (!useSettings.getState().settings.welcomeSeen) return;
       const id = shortcutFor(event, useSettings.getState().settings.shortcuts);
       if (!id || ui.question || ui.danger) return;
       event.preventDefault();

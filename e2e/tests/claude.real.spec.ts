@@ -33,7 +33,9 @@ test.beforeAll(async () => {
   app = await electron.launch({ executablePath: executable, env: { ...env, SZPSHELL_USER_DATA: userData } });
   page = await app.firstWindow();
   await page.waitForFunction(() => "szpshell" in window);
-  await page.evaluate((start) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: start, language: "en", notifications: false }), folder);
+  await page.evaluate((start) => (window as unknown as { szpshell: { state: { saveSettings(p: object): Promise<unknown> } } }).szpshell.state.saveSettings({ startFolder: start, language: "en", notifications: false, welcomeSeen: true }), folder);
+  // The bar of the Claude page stays on screen: this check is about Claude Code, not about the window.
+  await page.evaluate(() => localStorage.setItem("szpshell.claude-view", '{"autoHide":false}'));
   await page.reload();
   await page.getByTestId("start-screen").waitFor();
 });
@@ -79,11 +81,11 @@ test("one very short session: events arrive, the status line works, a permission
   await expect.poll(async () => (await mine()).length, { timeout: 30_000 }).toBe(1);
   const id = (await mine())[0]!.id;
   // A folder never seen asks to be trusted, in the terminal, before anything else.
-  await page.getByTestId("claude-mode-focus").click();
+  await page.getByTestId("claude-mode-sessions").click();
   const screen = async () => page.evaluate(async (i) => (await (window as unknown as { szpshell: { terminals: { attach(i: string): Promise<{ screen: string } | null> } } }).szpshell.terminals.attach(i))?.screen ?? "", (await mine())[0]!.terminalId!);
   await expect.poll(async () => /trust/i.test(await screen()) || (await events(id)).some((e) => e.type === "prompt"), { timeout: 60_000 }).toBe(true);
   if (!(await events(id)).some((e) => e.type === "prompt")) {
-    await page.locator("[data-testid=claude-focus] .xterm-helper-textarea").focus();
+    await page.locator("[data-testid=claude-sessions] .xterm-helper-textarea").focus();
     await page.keyboard.press("Enter");
   }
   await page.getByTestId("claude-mode-dashboard").click();

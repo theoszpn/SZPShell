@@ -68,4 +68,15 @@ describe("state", () => {
     expect((await again.load()).theme).toBe("light");
     expect(again.settings.scrollback).toBe(10_000);
   });
+
+  it("stores welcomeSeen, and loads a file written before it existed as not seen", async () => {
+    const { folder, storage } = fresh("welcome");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "settings.json"), JSON.stringify({ schema: 1, data: { theme: "dark", tourSeen: true } }));
+    const state = new State(storage);
+    expect(await state.load()).toMatchObject({ theme: "dark", tourSeen: true, welcomeSeen: false });
+    await state.saveSettings({ welcomeSeen: true });
+    await storage.settled();
+    expect((await new State(storage).load()).welcomeSeen).toBe(true);
+  });
 });

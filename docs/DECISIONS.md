@@ -62,3 +62,12 @@ One line each: what, and why. Newest at the bottom.
 - **A project's Stop sends Ctrl+C, and a second one 0.7 s later if the command still runs.** Why: `npm.cmd` answers the first with "Terminate batch job (Y/N)?" in the system's language; a second Ctrl+C ends that question in any language (checked on real PowerShell).
 - **The window asks again for a few seconds when a terminal it has just heard of cannot be attached yet.** Why: a Claude session's terminal could stay empty on a fresh start, a timing race between the announcement and the registration of its id.
 - **The resume test checks that no program was started with `--resume` and that no session is live before the button is pressed,** instead of "the facts file is absent". Why: the ended stand-in program sometimes writes its last facts after the test removed the file (1 run in 6), which failed a full run without anything having started.
+
+## After 1.0.0 testing by the owner (interface)
+- Claude Code page has three views (Sessions, Dashboard, Timeline): Grid and Focus were the same idea twice; Sessions shows one session large and up to four pinned. Overrides SPEC 8.4.
+- The rail holds pages only; Commands and Folders are labelled buttons in the title strip, because they act on the current terminal. Their panel opens on the right, under them.
+- In Sessions the top (strip and Claude bar) hides itself and overlays when revealed, so a reveal never resizes a terminal. Only there, by the owner's choice.
+- "Terminal beside" belongs to its session and is not listed in Terminals; it is not restored after a restart.
+- Installer: assisted wizard with SZPShell artwork, per-user forced, no licence page. Preferences are asked in the app on first start (`welcomeSeen`), then a walkthrough, because the installer can only draw classic Windows controls and may not be run during the build.
+- "Start with Windows" is left out: it needs a registry write that cannot be tested under the project rules.
+- e2e expectations that named the old views, rail buttons or the shortcut count (24 to 26) are rewritten for the new design, not loosened.

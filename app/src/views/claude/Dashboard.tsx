@@ -6,6 +6,7 @@ import { cx } from "../../components/cx";
 import { t } from "../../i18n";
 import { middlePath } from "../../lib/paths";
 import { useNow } from "../../lib/useNow";
+import { useClaude } from "../../state/claude";
 import { showTerminal } from "./actions";
 import { ContextValue } from "./Details";
 import { ago, elapsed, sessionDuration } from "./model/age";
@@ -17,28 +18,34 @@ import { StateBadge } from "./StateBadge";
 import styles from "./claude.module.css";
 
 export function Dashboard({ sessions }: { sessions: ClaudeSession[] }) {
+  const selected = useClaude((s) => s.selected);
   return (
     <div className={styles.scroll}>
       <ul className={styles.cards} data-testid="claude-dashboard">
         {[...sessions].sort(byAttention).map((session) => (
-          <Card key={session.id} session={session} />
+          <Card key={session.id} session={session} current={session.id === selected} />
         ))}
       </ul>
     </div>
   );
 }
 
-function Card({ session }: { session: ClaudeSession }) {
+function Card({ session, current }: { session: ClaudeSession; current: boolean }) {
   const now = useNow(true);
   const stale = isStale(session, now);
   const running = runningSubagents(session);
   const tasks = session.tasks?.value ?? [];
   const about = [session.model?.value, session.effort?.value, session.mode ? t(`claude.mode.${session.mode.value}`) : null].filter(Boolean).join(" · ");
   return (
-    <li className={cx(styles.card, session.state.value === "needs-you" && styles.asking)} data-testid="session-card" data-session={session.id}>
+    <li className={cx(styles.card, session.state.value === "needs-you" && styles.asking, current && styles.chosen)} data-testid="session-card" data-session={session.id} data-tone={session.state.value} aria-current={current || undefined}>
       <header className={styles.cardHead}>
         <StateBadge session={session} />
-        <h2 title={sessionName(session)}>{sessionName(session)}</h2>
+        <h2 title={sessionName(session)}>
+          {/* Covers the card: a click anywhere but on another control opens the session. */}
+          <button type="button" className={styles.cardOpen} data-testid="card-open" aria-label={t("claude.card.open", { name: sessionName(session) })} onClick={() => showTerminal(session.id)}>
+            {sessionName(session)}
+          </button>
+        </h2>
       </header>
       <p className={styles.quiet} title={session.folder}>
         {middlePath(session.folder, 48)}
@@ -112,11 +119,6 @@ function Card({ session }: { session: ClaudeSession }) {
         </>
       )}
       <footer className={styles.cardFoot}>
-        {session.terminalId && session.state.value !== "starting" && (
-          <Button size="s" variant="ghost" icon={<SquareTerminal />} data-testid="card-terminal" onClick={() => showTerminal(session.id)}>
-            {t("claude.action.terminal")}
-          </Button>
-        )}
         <DetailsButton session={session} />
         <SessionActions session={session} />
       </footer>

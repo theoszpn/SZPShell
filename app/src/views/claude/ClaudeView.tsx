@@ -1,7 +1,7 @@
 // The control room of Claude Code (SPEC 8): one bar with the four views, the plan limits and who needs
 // the user; below it, the chosen view.
 import type { ClaudeSession } from "@szpshell/core/types";
-import { Bot, Copy, Hand, History, Library as LibraryIcon, Moon, Plus } from "lucide-react";
+import { Bot, Copy, Hand, History, Library as LibraryIcon, Moon, PanelBottom, PanelRight, Pin, PinOff, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { Button, IconButton } from "../../components/Button";
 import { Segmented } from "../../components/Choice";
@@ -10,20 +10,20 @@ import { Callout } from "../../components/Text";
 import { t } from "../../i18n";
 import { useClaude, type ClaudeMode } from "../../state/claude";
 import { useSettings } from "../../state/settings";
+import { useChrome } from "../../shell/chrome";
+import { cx } from "../../components/cx";
 import { useUi } from "../../state/ui";
 import { copyText, hasTerminal, showTerminal } from "./actions";
 import { Dashboard } from "./Dashboard";
-import { ClaudeDialogs } from "./Dialogs";
-import { Focus } from "./Focus";
-import { Grid } from "./Grid";
 import { Limits } from "./Limits";
 import { byAttention } from "./model/order";
 import { INSTALL_COMMAND } from "./NewSession";
+import { Sessions } from "./Sessions";
 import { Timeline } from "./Timeline";
 import styles from "./claude.module.css";
 
-const MODES: ClaudeMode[] = ["grid", "focus", "dashboard", "timeline"];
-const VIEWS = { grid: Grid, focus: Focus, dashboard: Dashboard, timeline: Timeline };
+const MODES: ClaudeMode[] = ["sessions", "dashboard", "timeline"];
+const VIEWS = { sessions: Sessions, dashboard: Dashboard, timeline: Timeline };
 
 export function ClaudeView() {
   const loaded = useClaude((s) => s.loaded);
@@ -32,6 +32,8 @@ export function ClaudeView() {
   const mode = useClaude((s) => s.mode);
   const open = useClaude((s) => s.openDialog);
   const bridge = useSettings((s) => s.settings.claudeBridge.enabled);
+  const immersive = useChrome((s) => s.immersive);
+  const hidden = useChrome((s) => s.hidden);
   const sessions = Object.values(map);
   const asking = sessions.filter((s) => s.state.value === "needs-you").sort(byAttention);
 
@@ -89,8 +91,8 @@ export function ClaudeView() {
   return (
     <div className={styles.view} data-testid="view-claude">
       <h1 className={styles.hidden}>{t("claude.title")}</h1>
-      <div className={styles.head}>
-      <header className={styles.bar}>
+      <div className={cx(styles.head, immersive && styles.over, hidden && styles.away)} data-testid="claude-head" data-chrome data-hidden={hidden}>
+        <header className={styles.bar}>
         <Segmented label={t("claude.views")} value={mode} onChange={(next) => useClaude.getState().setMode(next)} options={MODES.map((value) => ({ value, label: <span data-testid={`claude-mode-${value}`}>{t(`claude.view.${value}`)}</span> }))} />
         {asking.length > 0 && (
           <button type="button" className={styles.attention} data-testid="claude-attention" onClick={() => go(asking[0]!)}>
@@ -100,6 +102,7 @@ export function ClaudeView() {
         )}
         <Limits />
         <span className={styles.tools}>
+          {mode === "sessions" && sessions.length > 0 && <ViewToggles count={sessions.length} />}
           <IconButton label={t("claude.action.past")} data-testid="open-past" disabled={!installed} onClick={() => open({ type: "past" })}>
             <History />
           </IconButton>
@@ -113,7 +116,7 @@ export function ClaudeView() {
             {t("claude.action.new")}
           </Button>
         </span>
-      </header>
+        </header>
       </div>
       {!bridge && (
         <div className={styles.banner}>
@@ -126,7 +129,27 @@ export function ClaudeView() {
         </div>
       )}
       <div className={styles.body}>{body}</div>
-      <ClaudeDialogs />
     </div>
+  );
+}
+
+/** What the Sessions view shows around its terminals, and whether the top hides. All remembered. */
+function ViewToggles({ count }: { count: number }) {
+  const strip = useClaude((s) => s.strip);
+  const details = useClaude((s) => s.details);
+  const autoHide = useClaude((s) => s.autoHide);
+  const toggle = useClaude((s) => s.toggle);
+  return (
+    <span className={styles.toggles}>
+      <IconButton label={t("claude.toggle.strip")} data-testid="toggle-session-strip" active={strip} disabled={count < 2} onClick={() => toggle("strip")}>
+        <PanelBottom />
+      </IconButton>
+      <IconButton label={t("claude.toggle.details")} data-testid="toggle-session-details" active={details} onClick={() => toggle("details")}>
+        <PanelRight />
+      </IconButton>
+      <IconButton label={t("claude.toggle.autoHide")} data-testid="toggle-autohide" active={autoHide} onClick={() => toggle("autoHide")}>
+        {autoHide ? <PinOff /> : <Pin />}
+      </IconButton>
+    </span>
   );
 }

@@ -1,5 +1,6 @@
 // Going to a folder: typed into the terminal when it waits at its prompt, else in a new one (SPEC 7.4).
 import { changeFolderCommand } from "@szpshell/core/shell/cd";
+import { sessionOfPane } from "../state/companion";
 import { useTerminals } from "../state/terminals";
 import { useWorkspaces } from "../state/workspaces";
 import { controller } from "./registry";
@@ -13,5 +14,6 @@ export async function goTo(terminalId: string, paneId: string, path: string): Pr
     // Through the terminal's own submit, as the box does: its blocks must know (cmd has no command marks).
     if (command && (await controller(terminalId).submit(command))) return paneId;
   }
-  return useWorkspaces.getState().open({ beside: paneId, cwd: path });
+  // The shell beside a session has no pane to split: the new one opens in the current workspace.
+  return useWorkspaces.getState().open(sessionOfPane(paneId) ? { cwd: path } : { beside: paneId, cwd: path });
 }

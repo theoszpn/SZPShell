@@ -4,8 +4,18 @@ import type { ClaudeEvent, ClaudeLimits, ClaudeSession, Timed } from "@szpshell/
 import { create } from "zustand";
 import { platform } from "../platform";
 import { wantsAwake } from "../views/claude/model/awake";
+import { chooseCell, pinCell, unpinCell } from "../views/claude/model/cells";
 
-export type ClaudeMode = "grid" | "focus" | "dashboard" | "timeline";
+export type ClaudeMode = "sessions" | "dashboard" | "timeline";
+
+/** What the Sessions view shows around the terminals; remembered with the view. */
+export type ClaudeToggle = "strip" | "details" | "autoHide";
+
+/** The shell opened beside a session; `ratio` is the share of the cell the session keeps. */
+export interface Beside {
+  terminalId: string;
+  ratio: number;
+}
 
 export interface NewRequest {
   night: boolean;
@@ -37,12 +47,25 @@ interface ClaudeState {
   events: Record<string, ClaudeEvent[]>;
   mode: ClaudeMode;
   selected: string | null;
-  /** The sessions whose terminals the grid shows, in their places. */
+  /** The sessions on screen in the Sessions view, in their places (1 to 4). */
   slots: string[];
+  /** The bottom strip of sessions. */
+  strip: boolean;
+  /** The details panel at the right. */
+  details: boolean;
+  /** The title strip and the bar slide away in the Sessions view. */
+  autoHide: boolean;
+  /** By session id. In memory only: a restart does not bring these shells back. */
+  beside: Record<string, Beside>;
   drafts: Record<string, string>;
   dialog: ClaudeDialog;
   setMode: (mode: ClaudeMode) => void;
+  /** Chooses a session: one not on screen takes the place of the chosen cell. */
   select: (id: string) => void;
+  /** Shows a session beside the others, when there is room. */
+  pin: (id: string) => void;
+  unpin: (id: string) => void;
+  toggle: (what: ClaudeToggle) => void;
   setSlots: (slots: string[]) => void;
   setDraft: (id: string, text: string) => void;
   openDialog: (dialog: ClaudeDialog) => void;
@@ -55,18 +78,44 @@ interface ClaudeState {
 
 const KEPT = "szpshell.claude-view";
 
-function kept(): { mode: ClaudeMode; drafts: Record<string, string> } {
+interface Kept {
+  mode: ClaudeMode;
+  drafts: Record<string, string>;
+  strip: boolean;
+  details: boolean;
+  autoHide: boolean;
+}
+
+const DEFAULTS: Kept = { mode: "sessions", drafts: {}, strip: true, details: true, autoHide: true };
+
+/** Reads what was remembered. "grid" and "focus", the two views before Sessions, become "sessions". */
+export function parseKept(text: string | null): Kept {
   try {
-    const stored = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as { mode?: ClaudeMode; drafts?: Record<string, string> };
-    return { mode: stored.mode ?? "grid", drafts: stored.drafts ?? {} };
+    const stored = JSON.parse(text ?? "{}") as Partial<Record<keyof Kept, unknown>>;
+    const flag = (value: unknown, otherwise: boolean) => (typeof value === "boolean" ? value : otherwise);
+    return {
+      mode: stored.mode === "dashboard" || stored.mode === "timeline" ? stored.mode : "sessions",
+      drafts: (stored.drafts as Kept["drafts"] | undefined) ?? {},
+      strip: flag(stored.strip, DEFAULTS.strip),
+      details: flag(stored.details, DEFAULTS.details),
+      autoHide: flag(stored.autoHide, DEFAULTS.autoHide),
+    };
   } catch {
-    return { mode: "grid", drafts: {} };
+    return DEFAULTS;
   }
 }
 
-const keep = (mode: ClaudeMode, drafts: Record<string, string>) => {
+function kept(): Kept {
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ mode, drafts }));
+    return parseKept(localStorage.getItem(KEPT));
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+const keep = ({ mode, drafts, strip, details, autoHide }: Kept) => {
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ mode, drafts, strip, details, autoHide }));
   } catch {
     // A full or refused store only loses the convenience.
   }
@@ -79,21 +128,28 @@ export const useClaude = create<ClaudeState>((set, get) => ({
   sessions: {},
   limits: null,
   events: {},
-  ...(typeof localStorage === "undefined" ? { mode: "grid" as const, drafts: {} } : kept()),
+  ...kept(),
   selected: null,
   slots: [],
+  beside: {},
   dialog: null,
   setMode(mode) {
     set({ mode });
-    keep(mode, get().drafts);
+    keep(get());
   },
-  select: (selected) => set({ selected }),
+  select: (id) => set((s) => ({ slots: chooseCell(s.slots, s.selected, id), selected: id })),
+  pin: (id) => set((s) => ({ slots: pinCell(s.slots, id) })),
+  unpin: (id) => set((s) => unpinCell(s.slots, s.selected, id)),
+  toggle(what) {
+    set((s) => ({ [what]: !s[what] }) as Pick<ClaudeState, ClaudeToggle>);
+    keep(get());
+  },
   setSlots: (slots) => set({ slots }),
   setDraft(id, text) {
     const drafts = { ...get().drafts, [id]: text };
     if (!text) delete drafts[id];
     set({ drafts });
-    keep(get().mode, drafts);
+    keep(get());
   },
   openDialog: (dialog) => set({ dialog }),
   async loadEvents(id) {

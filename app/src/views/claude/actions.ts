@@ -9,7 +9,7 @@ import { useClaude } from "../../state/claude";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
 import { activeWorkspace, useWorkspaces } from "../../state/workspaces";
-import { bringIntoGrid } from "./model/order";
+import { CELLS } from "./model/cells";
 import { sessionName } from "./model/words";
 
 export const hasTerminal = (session: ClaudeSession): boolean => session.terminalId !== null && useTerminals.getState().infos[session.terminalId] !== undefined;
@@ -18,15 +18,16 @@ export const hasTerminal = (session: ClaudeSession): boolean => session.terminal
 export function showTerminal(id: string): void {
   const claude = useClaude.getState();
   claude.select(id);
-  claude.setMode("focus");
+  claude.setMode("sessions");
   claude.openDialog(null);
   useUi.getState().show("claude");
 }
 
-export function showInGrid(id: string): void {
+/** A new session joins the ones side by side when there is room; alone, it takes the place. */
+function welcome(sessionId: string): void {
   const claude = useClaude.getState();
-  claude.setSlots(bringIntoGrid(claude.slots, id, Object.values(claude.sessions)));
-  claude.select(id);
+  if (claude.slots.length > 1 && claude.slots.length < CELLS) claude.pin(sessionId);
+  claude.select(sessionId);
 }
 
 /** Gives a session a pane in the current workspace (a session opened from the "+" menu). */
@@ -47,7 +48,6 @@ export async function startSession(options: NewSessionOptions, inPane: boolean):
   let paneId: string | null = null;
   if (inPane) {
     if (!activeWorkspace(useWorkspaces.getState())) useWorkspaces.getState().newWorkspace();
-    useUi.getState().show("claude");
     paneId = newId("pane");
   }
   let gone = false;
@@ -61,19 +61,17 @@ export async function startSession(options: NewSessionOptions, inPane: boolean):
   }
   useTerminals.getState().put(started);
   const sessionId = started.claudeSessionId;
+  // Whether it opened in a pane or not, the Claude view has it chosen.
+  if (sessionId) welcome(sessionId);
   if (paneId) addPane(paneId, started.id, options.folder, sessionId);
-  else if (sessionId) {
-    const claude = useClaude.getState();
-    claude.setSlots(bringIntoGrid(claude.slots, sessionId, Object.values(claude.sessions)));
-    claude.select(sessionId);
-    if (claude.mode !== "grid") claude.setMode("focus");
-  }
+  else useClaude.getState().setMode("sessions");
   return true;
 }
 
 export async function endSession(session: ClaudeSession): Promise<void> {
   if (!session.terminalId) return;
-  const yes = await useUi.getState().ask({ title: t("claude.end.title", { name: sessionName(session) }), body: t("claude.end.body"), action: t("claude.action.end"), danger: true });
+  const body = useClaude.getState().beside[session.id] ? `${t("claude.end.body")} ${t("claude.end.beside")}` : t("claude.end.body");
+  const yes = await useUi.getState().ask({ title: t("claude.end.title", { name: sessionName(session) }), body, action: t("claude.action.end"), danger: true });
   if (!yes) return;
   const terminalId = session.terminalId;
   if ((await attempt(platform.terminals.close(terminalId, true))) === null) return;

@@ -12,6 +12,11 @@ export interface View {
   query?: string;
   /** Test ids that must be wholly visible at 1000 x 600. */
   controls?: string[];
+  /** Opened as a first start, or with the settings of a new user (see OpenOptions). */
+  welcome?: boolean;
+  defaults?: boolean;
+  /** The top of the window is hidden on purpose: its buttons are not expected on screen. */
+  chromeAway?: boolean;
   show: (page: Page) => Promise<void>;
 }
 
@@ -41,7 +46,7 @@ async function rail(page: Page, id: string, shown: string): Promise<void> {
   await expect(page.getByTestId(shown)).toBeVisible();
 }
 
-const MODES = ["grid", "focus", "dashboard", "timeline"] as const;
+const MODES = ["sessions", "dashboard", "timeline"] as const;
 
 async function claude(page: Page, mode?: (typeof MODES)[number]): Promise<void> {
   await rail(page, "claude", "view-claude");
@@ -167,7 +172,7 @@ const MORE_VIEWS: View[] = [
     name: "commands-detail",
     show: async (page) => {
       await terminal(page);
-      await rail(page, "commands", "panel-commands");
+      await strip(page, "commands");
       await page.getByTestId("command-search").fill("commit");
       await page.getByTestId("command-item").first().click();
       await expect(page.getByTestId("command-detail")).toBeVisible();
@@ -179,7 +184,7 @@ const MORE_VIEWS: View[] = [
     controls: ["recipe-start"],
     show: async (page) => {
       await terminal(page);
-      await rail(page, "commands", "panel-commands");
+      await strip(page, "commands");
       await page.getByTestId("command-search").fill("git");
       await page.getByTestId("recipe-item").first().click();
       await expect(page.getByTestId("recipe-dialog")).toBeVisible();
@@ -285,6 +290,94 @@ const MORE_VIEWS: View[] = [
       await page.reload();
       await page.getByTestId("start-resume").click();
       await expect(page.getByTestId("claude-restore")).toBeVisible();
+    },
+  },
+];
+
+/** The Sessions view in its other shapes, the welcome and the tour: appended so earlier numbers stay. */
+const pinThree = async (page: Page) => {
+  await claude(page, "sessions");
+  for (let shown = 2; shown <= 4; shown++) {
+    await page.locator("[data-testid=mini-card]:not([aria-current]) + [data-testid=mini-pin][aria-label^=Show], [data-testid=mini-card]:not([aria-current]) + [data-testid=mini-pin][aria-label^=Afficher]").first().click();
+    await expect(page.getByTestId("session-cell")).toHaveCount(shown);
+  }
+};
+
+const welcomeStep = (step: "language" | "theme" | "terminal" | "claude", before: number): View => ({
+  name: `welcome-${step}`,
+  main: true,
+  welcome: true,
+  controls: ["welcome-skip", step === "claude" ? "welcome-finish" : "welcome-next"],
+  show: async (page) => {
+    for (let i = 0; i < before; i++) await page.getByTestId("welcome-next").click();
+    await expect(page.getByTestId(`welcome-step-${step}`)).toBeVisible();
+    if (step === "terminal") await expect(page.getByTestId("welcome-profile-gitbash")).toBeVisible();
+  },
+});
+
+const REDESIGN_VIEWS: View[] = [
+  { name: "claude-sessions-four", main: true, query: "claude=four", controls: ["session-strip", "cell-header"], show: pinThree },
+  {
+    name: "claude-sessions-bare",
+    main: true,
+    query: "claude=four",
+    show: async (page) => {
+      await claude(page, "sessions");
+      await page.getByTestId("toggle-session-strip").click();
+      await page.getByTestId("toggle-session-details").click();
+      await expect(page.getByTestId("session-strip")).toHaveCount(0);
+    },
+  },
+  {
+    name: "claude-sessions-beside",
+    main: true,
+    query: "claude=four",
+    controls: ["companion-pane", "close-companion"],
+    show: async (page) => {
+      await claude(page, "sessions");
+      await page.getByTestId("session-terminal-beside").click();
+      await expect(page.getByTestId("companion-pane").getByTestId("input-box")).toBeVisible();
+    },
+  },
+  {
+    name: "claude-top-hidden",
+    main: true,
+    defaults: true,
+    chromeAway: true,
+    query: "claude=four",
+    controls: ["session-cell", "session-strip"],
+    show: async (page) => {
+      await claude(page);
+      await expect(page.getByTestId("claude-head")).toHaveAttribute("data-hidden", "true");
+    },
+  },
+  {
+    name: "claude-top-revealed",
+    main: true,
+    defaults: true,
+    query: "claude=four",
+    controls: ["new-session-button", "toggle-autohide"],
+    show: async (page) => {
+      await claude(page);
+      await expect(page.getByTestId("claude-head")).toHaveAttribute("data-hidden", "true");
+      await page.mouse.move(600, 1);
+      await expect(page.getByTestId("claude-head")).toHaveAttribute("data-hidden", "false");
+    },
+  },
+  { name: "commands-hint", main: true, defaults: true, controls: ["commands-hint"], show: terminal },
+  welcomeStep("language", 0),
+  welcomeStep("theme", 1),
+  welcomeStep("terminal", 2),
+  welcomeStep("claude", 3),
+  {
+    name: "tour",
+    main: true,
+    controls: ["tour", "tour-next"],
+    show: async (page) => {
+      await terminal(page);
+      await page.getByTestId("rail-help").click();
+      await page.getByTestId("start-tour").click();
+      await expect(page.getByTestId("tour-spotlight")).toBeVisible();
     },
   },
 ];
@@ -467,12 +560,18 @@ export const VIEWS: View[] = [
       await expect(page.getByTestId("dialog-confirm")).toBeVisible();
     },
   },
-  { name: "panel-commands", main: true, controls: ["panel-commands", "panel-close"], show: async (page) => (await terminal(page), rail(page, "commands", "panel-commands")) },
-  { name: "panel-folders", main: true, controls: ["panel-folders", "panel-close"], show: async (page) => (await terminal(page), rail(page, "folders", "panel-folders")) },
+  { name: "panel-commands", main: true, controls: ["panel-commands", "panel-close"], show: async (page) => (await terminal(page), strip(page, "commands")) },
+  { name: "panel-folders", main: true, controls: ["panel-folders", "panel-close"], show: async (page) => (await terminal(page), strip(page, "folders")) },
   { name: "settings", main: true, show: async (page) => rail(page, "settings", "view-settings") },
   { name: "help", main: true, show: async (page) => rail(page, "help", "view-help") },
   { name: "claude", main: true, show: async (page) => rail(page, "claude", "view-claude") },
   { name: "projects", main: true, show: async (page) => rail(page, "projects", "view-projects") },
   ...CLAUDE_VIEWS,
   ...MORE_VIEWS,
+  ...REDESIGN_VIEWS,
 ];
+
+async function strip(page: Page, id: "commands" | "folders"): Promise<void> {
+  if (!(await page.getByTestId(`panel-${id}`).isVisible())) await page.getByTestId(`strip-${id}`).click();
+  await expect(page.getByTestId(`panel-${id}`)).toBeVisible();
+}

@@ -36,5 +36,7 @@
   "key.ArrowUp": "Up",
   "key.ArrowDown": "Down",
   "key.ArrowLeft": "Left",
-  "key.ArrowRight": "Right"
+  "key.ArrowRight": "Right",
+  "shortcut.claude-strip": "Show or hide the session cards",
+  "shortcut.claude-details": "Show or hide the session details"
 }

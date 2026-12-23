@@ -53,8 +53,8 @@ export function exposeTestHelpers(): void {
     foldedBlocks: (id: string) => existingController(id)?.blocks?.foldedIds() ?? [],
     claudeSessions: () => structuredClone(Object.values(useClaude.getState().sessions)),
     claudeView: () => {
-      const { loaded, installed, mode, selected, slots, dialog, limits, drafts } = useClaude.getState();
-      return structuredClone({ loaded, installed, mode, selected, slots, dialog: dialog?.type ?? null, limits, drafts });
+      const { loaded, installed, mode, selected, slots, dialog, limits, drafts, strip, details, autoHide, beside } = useClaude.getState();
+      return structuredClone({ loaded, installed, mode, selected, slots, dialog: dialog?.type ?? null, limits, drafts, strip, details, autoHide, beside });
     },
     notifications: () => structuredClone(sentNotifications),
     quickTerminal: () => void useQuick.getState().toggle(),

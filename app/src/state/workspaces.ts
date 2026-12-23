@@ -6,6 +6,7 @@ import { isFolderGone } from "../lib/paths";
 import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
 import { platform } from "../platform";
 import { attempt } from "./attempt";
+import { adoptBeside, sessionOfPane } from "./companion";
 import { useSettings } from "./settings";
 import { isBusy, useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -148,7 +149,12 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const [stored, live] = await Promise.all([platform.state.workspaces().catch(() => ({ saved: [], last: null })), platform.terminals.list().catch(() => [])]);
       set({ saved: stored.saved, previous: stored.last && stored.last.workspaces.some((w) => w.root) ? stored.last : null });
       // Claude Code terminals opened from the Claude view have no pane: they stay there.
-      const panes = live.filter((info) => (info.kind !== "claude" || info.paneId) && info.paneId !== QUICK_PANE);
+      // Shells beside a session go back to the Claude view.
+      for (const info of live) {
+        const session = sessionOfPane(info.paneId);
+        if (session) adoptBeside(session, info.id);
+      }
+      const panes = live.filter((info) => (info.kind !== "claude" || info.paneId) && info.paneId !== QUICK_PANE && !sessionOfPane(info.paneId));
       for (const info of live) if (!panes.includes(info)) useTerminals.getState().put(info);
       if (panes.length === 0) return;
       // The window reloaded while programs kept running: put them back where they were.

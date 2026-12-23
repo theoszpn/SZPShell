@@ -31,6 +31,8 @@ export const SHORTCUT_IDS = [
   "view-projects",
   "panel-commands",
   "panel-folders",
+  "claude-strip",
+  "claude-details",
   "palette",
   "help",
 ] as const;
@@ -61,6 +63,9 @@ const DEFAULT_CHORDS: Record<ShortcutId, string> = {
   "view-projects": "Ctrl+Shift+J",
   "panel-commands": "Ctrl+Shift+K",
   "panel-folders": "Ctrl+Shift+O",
+  // Not Ctrl+Shift+I, which opens the developer tools.
+  "claude-strip": "Ctrl+Shift+S",
+  "claude-details": "Ctrl+Shift+G",
   palette: "Ctrl+Shift+P",
   help: "F1",
 };

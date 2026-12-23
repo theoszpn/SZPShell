@@ -3,7 +3,6 @@
 import { useClaude } from "../state/claude";
 import { useSettings } from "../state/settings";
 import { useTerminals } from "../state/terminals";
-import { useUi } from "../state/ui";
 import { activeWorkspace, useWorkspaces } from "../state/workspaces";
 
 export async function openClaude(): Promise<void> {
@@ -12,5 +11,4 @@ export async function openClaude(): Promise<void> {
   const { settings, info } = useSettings.getState();
   const folder = useTerminals.getState().infos[state.terminalOf[pane] ?? ""]?.cwd ?? settings.startFolder ?? info?.home ?? null;
   useClaude.getState().openDialog({ type: "new", night: false, folder, pane: true });
-  useUi.getState().show("claude");
 }

@@ -67,7 +67,7 @@ test("pinning survives a reload; no match is said; Escape closes", async ({ page
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("panel-folders")).toHaveCount(0);
   await page.reload();
-  await page.getByTestId("rail-folders").click();
+  await page.getByTestId("strip-folders").click();
   await expect(page.getByTestId("panel-folders")).toContainText("Pinned");
   await expect(page.getByTestId("panel-folders").getByTestId("folder-item").first()).toContainText("carnet");
 });
@@ -75,7 +75,7 @@ test("pinning survives a reload; no match is said; Escape closes", async ({ page
 test("the file tree follows the terminal, inserts a path without running it, and cannot delete", async ({ page }) => {
   await start(page);
   await run(page, "cd C:\\Projets\\meteo");
-  await page.getByTestId("rail-folders").click();
+  await page.getByTestId("strip-folders").click();
   await page.getByTestId("tree-toggle").click();
   const tree = page.getByTestId("file-tree");
   await expect(tree).toContainText("package.json");
@@ -93,7 +93,7 @@ test("the file tree follows the terminal, inserts a path without running it, and
 test("a new folder is created from the tree", async ({ page }) => {
   await start(page);
   await run(page, "cd C:\\Projets\\brouillon");
-  await page.getByTestId("rail-folders").click();
+  await page.getByTestId("strip-folders").click();
   await page.getByTestId("tree-toggle").click();
   await page.getByTestId("new-folder").click();
   await page.getByRole("textbox", { name: "Folder name" }).fill("relevés d'été");

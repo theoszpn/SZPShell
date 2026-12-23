@@ -29,11 +29,18 @@ function send(title: string, body: string, target: Sent["target"]): void {
 
 /** True when the terminal is on screen in the focused window. */
 export function terminalVisible(id: string): boolean {
-  if (!document.hasFocus() || document.visibilityState !== "visible" || useUi.getState().view !== "terminals") return false;
+  if (!document.hasFocus() || document.visibilityState !== "visible") return false;
+  if (useUi.getState().view !== "terminals") return besideVisible(id);
   const state = useWorkspaces.getState();
   const workspace = activeWorkspace(state);
   if (!workspace) return false;
   return panesOf(workspace.root).some((p) => state.terminalOf[p.id] === id && (workspace.maximizedPaneId === null || workspace.maximizedPaneId === p.id));
+}
+
+/** A shell beside a session is on screen while that session is. */
+function besideVisible(id: string): boolean {
+  const { mode, slots, beside } = useClaude.getState();
+  return useUi.getState().view === "claude" && mode === "sessions" && slots.some((session) => beside[session]?.terminalId === id);
 }
 
 function sessionVisible(session: ClaudeSession): boolean {
@@ -103,6 +110,8 @@ export function connectNotifications(): void {
 export function connectNotificationClicks(showSession: (id: string) => void): void {
   platform.system.onNotificationClick(({ terminalId, sessionId }) => {
     if (sessionId) return showSession(sessionId);
+    const near = Object.entries(useClaude.getState().beside).find(([, each]) => each.terminalId === terminalId);
+    if (near) return showSession(near[0]);
     const { terminalOf, workspaces, select, activate } = useWorkspaces.getState();
     const paneId = Object.keys(terminalOf).find((pane) => terminalOf[pane] === terminalId);
     const workspace = paneId ? workspaces.find((w) => panesOf(w.root).some((p) => p.id === paneId)) : null;

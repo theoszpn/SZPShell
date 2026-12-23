@@ -8,7 +8,7 @@ import { Field, TextField } from "../../components/Field";
 import { Modal } from "../../components/Modal";
 import { currentLanguage, t } from "../../i18n";
 import { fillParts, recipeParts } from "../../lib/recipe";
-import { activeTerminal, whenReady } from "../../state/active";
+import { activeTerminal, showTerminals, whenReady } from "../../state/active";
 import { useRecipes } from "../../state/recipes";
 import { useUi } from "../../state/ui";
 import { useWorkspaces } from "../../state/workspaces";
@@ -27,8 +27,8 @@ export function RecipeDialog({ recipe, family, onClose }: { recipe: Recipe; fami
   const start = async () => {
     onClose();
     closeAfterUse();
-    useUi.getState().show("terminals");
     const active = activeTerminal();
+    showTerminals(active);
     const paneId = active?.paneId ?? (await useWorkspaces.getState().open());
     const found = await whenReady(paneId);
     if (!found) return useUi.getState().fail(t("run.busy"));

@@ -8,7 +8,7 @@ import { VIEWS } from "./support/views";
 for (const theme of THEMES) {
   for (const view of VIEWS) {
     test(`axe, ${theme}: ${view.name}`, async ({ page }) => {
-      await openApp(page, { theme, query: view.query });
+      await openApp(page, { theme, query: view.query, welcome: view.welcome, defaults: view.defaults });
       await view.show(page);
       expect(await axeSerious(page)).toEqual([]);
     });
@@ -30,9 +30,9 @@ const ALWAYS = ["rail-terminals", "rail-settings", "rail-help", "new-terminal", 
 
 for (const view of VIEWS) {
   test(`1000 x 600: ${view.name}`, async ({ page }) => {
-    await openApp(page, { size: { width: 1000, height: 600 }, query: view.query });
+    await openApp(page, { size: { width: 1000, height: 600 }, query: view.query, welcome: view.welcome, defaults: view.defaults });
     await view.show(page);
-    await fits(page, [...ALWAYS, ...(view.controls ?? [])]);
+    await fits(page, [...(view.chromeAway ? ALWAYS.filter((id) => id.startsWith("rail-")) : ALWAYS), ...(view.controls ?? [])]);
   });
 }
 
@@ -53,7 +53,7 @@ test.describe("keyboard only", () => {
     return seen;
   }
 
-  const RAIL = ["rail-terminals", "rail-claude", "rail-projects", "rail-commands", "rail-folders", "rail-help", "rail-settings"];
+  const RAIL = ["rail-terminals", "rail-claude", "rail-projects", "strip-commands", "strip-folders", "rail-help", "rail-settings"];
 
   test("the start screen: a terminal can be opened and used without the mouse", async ({ page }) => {
     await openApp(page);

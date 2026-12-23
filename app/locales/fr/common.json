@@ -34,8 +34,6 @@
   "rail.terminals": "Terminaux",
   "rail.claude": "Claude Code",
   "rail.projects": "Projets",
-  "rail.commands": "Commandes",
-  "rail.folders": "Dossiers",
   "rail.settings": "Réglages",
   "rail.help": "Aide",
   "panel.pin": "Garder ouvert",
@@ -159,5 +157,8 @@
   "pane.claude.missing": "Claude Code est introuvable sur cet ordinateur.",
   "pane.claude.unknown": "Cette session ne peut pas être retrouvée.",
   "pane.claude.failed": "La session n’a pas pu être reprise.",
-  "error.bridge": "SZPShell n’a pas pu joindre sa partie bureau. Fermez la fenêtre et rouvrez l’application."
+  "error.bridge": "SZPShell n’a pas pu joindre sa partie bureau. Fermez la fenêtre et rouvrez l’application.",
+  "strip.commands": "Commandes",
+  "strip.folders": "Dossiers",
+  "strip.commandsHint": "Les commandes toutes prêtes sont ici"
 }

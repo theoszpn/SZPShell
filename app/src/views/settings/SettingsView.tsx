@@ -14,6 +14,7 @@ import { bytes, grouped } from "../../lib/format";
 import { platform } from "../../platform";
 import { attempt } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
+import { useModals } from "../../state/modals";
 import { useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
 import page from "../Page.module.css";
@@ -70,6 +71,16 @@ export function SettingsView() {
         </Row>
         <Row label={t("settings.sidebar")}>
           <Switch checked={!settings.sidebarHidden} onChange={(shown) => update({ sidebarHidden: !shown })} label={<span className={styles.hidden}>{t("settings.sidebar")}</span>} />
+        </Row>
+        <Row label={t("settings.welcome")} hint={t("settings.welcome.hint")}>
+          <span className={styles.buttons}>
+            <Button data-testid="settings-tour" onClick={() => useModals.getState().open({ type: "tour" })}>
+              {t("help.tour.play")}
+            </Button>
+            <Button data-testid="welcome-again" onClick={() => update({ welcomeSeen: false })}>
+              {t("settings.welcome.again")}
+            </Button>
+          </span>
         </Row>
       </Card>
       <Card className={styles.card}>

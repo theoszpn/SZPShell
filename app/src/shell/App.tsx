@@ -6,15 +6,18 @@ import { t, useLanguage } from "../i18n";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { ClaudeView } from "../views/claude/ClaudeView";
+import { ClaudeDialogs } from "../views/claude/Dialogs";
 import { CommandsPanel } from "../views/commands/CommandsPanel";
 import { FoldersPanel } from "../views/folders/FoldersPanel";
 import { HelpView } from "../views/help/HelpView";
 import { ProjectsView } from "../views/projects/ProjectsView";
 import { SettingsView } from "../views/settings/SettingsView";
 import { TerminalsView } from "../views/terminals/TerminalsView";
+import { Welcome } from "../views/welcome/Welcome";
 import { Palette } from "../views/palette/Palette";
 import { ConfirmCommands } from "../views/projects/ConfirmCommands";
 import { QuickTerminal } from "../views/quick/QuickTerminal";
+import { useAutoHide, useChrome, useImmersive } from "./chrome";
 import { Modals } from "./Modals";
 import { DangerDialog } from "./DangerDialog";
 import { Dialogs } from "./Dialogs";
@@ -35,7 +38,10 @@ export function App() {
   const view = useUi((s) => s.view);
   const panel = useUi((s) => s.panel);
   const sidebarHidden = useSettings((s) => s.settings.sidebarHidden);
+  const welcome = useSettings((s) => !s.settings.welcomeSeen);
+  const immersive = useImmersive();
   useShortcuts();
+  useAutoHide(immersive);
 
   // A file dropped outside a drop target must not replace the app with that file.
   useEffect(() => {
@@ -52,35 +58,41 @@ export function App() {
   const Side = panel ? PANELS[panel] : null;
 
   return (
-    <div className={styles.app}>
-      {!sidebarHidden && <Rail />}
-      <div className={styles.main}>
-        <TitleStrip />
-        <div className={styles.content}>
-          {Side && <Side />}
-          <main className={styles.stage}>
-            {/* Terminals stay alive and keep their size behind a full view. */}
-            <div className={cx(styles.layer, Full && styles.behind)} inert={Full !== null}>
-              <TerminalsView />
-            </div>
-            {Full && (
-              // A page that scrolls must be reachable by the keyboard.
-              <ScrollRegion key={view} className={cx(styles.layer, styles.full)} label={t(`rail.${view}`)} autoFocus={view !== "claude"}>
-                <Full />
-              </ScrollRegion>
-            )}
-            <QuickTerminal />
-            <OutputSheet />
-          </main>
+    <>
+      <div className={styles.app} inert={welcome}>
+        {!sidebarHidden && <Rail />}
+        <div className={styles.main} data-immersive={immersive || undefined}>
+          {immersive && <div className={styles.hotZone} onPointerEnter={() => useChrome.getState().reveal()} />}
+          <TitleStrip />
+          <div className={styles.content}>
+            <main className={styles.stage}>
+              {/* Terminals stay alive and keep their size behind a full view. */}
+              <div className={cx(styles.layer, Full && styles.behind)} inert={Full !== null}>
+                <TerminalsView />
+              </div>
+              {Full && (
+                // A page that scrolls must be reachable by the keyboard.
+                <ScrollRegion key={view} className={cx(styles.layer, styles.full)} label={t(`rail.${view}`)} autoFocus={view !== "claude"}>
+                  <Full />
+                </ScrollRegion>
+              )}
+              <ClaudeDialogs />
+              <QuickTerminal />
+              <OutputSheet />
+            </main>
+            {/* Under its buttons, at the right end of the title strip. */}
+            {Side && <Side />}
+          </div>
         </div>
+        <Palette />
+        <Modals />
+        <ConfirmCommands />
+        <Dialogs />
+        <DangerDialog />
+        <LinkMenu />
+        <Notice />
       </div>
-      <Palette />
-      <Modals />
-      <ConfirmCommands />
-      <Dialogs />
-      <DangerDialog />
-      <LinkMenu />
-      <Notice />
-    </div>
+      {welcome && <Welcome />}
+    </>
   );
 }

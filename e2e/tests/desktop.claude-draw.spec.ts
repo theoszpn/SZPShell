@@ -1,5 +1,6 @@
 // The terminal of a Claude Code session is drawn, at the normal size and over its whole pane, wherever
-// it is shown: Grid, Focus, or a pane of the Terminals view. On the PACKAGED app with the fake Claude,
+// it is shown: Sessions (with and
+// without the details, alone or beside another), or a pane of the Terminals view. On the PACKAGED app with the fake Claude,
 // at the scale factors of a Windows screen. Screenshots are taken by the window itself: a viewport
 // emulated by Playwright draws WebGL at the wrong size, which no user sees.
 import { _electron as electron, expect } from "@playwright/test";
@@ -62,6 +63,14 @@ async function drawn(app: ElectronApplication, page: Page, screen: Locator, id: 
   }).toPass({ timeout: 15_000 });
 }
 
+/** The Sessions view, wide (details put away) or narrow (with them): two sizes of the same terminal. */
+async function sessionsView(page: Page, details: boolean): Promise<void> {
+  await openClaude(page, "sessions");
+  const toggle = page.getByTestId("toggle-session-details");
+  if ((await toggle.getAttribute("aria-pressed")) !== String(details)) await toggle.click();
+  await expect(page.getByTestId("session-details")).toHaveCount(details ? 1 : 0);
+}
+
 const size = (app: ElectronApplication, width: number, height: number) =>
   app.evaluate(({ BrowserWindow }, to) => {
     const window = BrowserWindow.getAllWindows()[0]!;
@@ -97,33 +106,33 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       await expect.poll(terminalText).toContain("I added hello.txt");
 
       const claude = page.getByTestId("view-claude").getByTestId("terminal-screen");
-      await openClaude(page, "grid");
+      await sessionsView(page, false);
       // A click gives it the keyboard; what is typed reaches the program, which answers.
       await claude.click();
       await expect(claude.locator(".xterm-helper-textarea")).toBeFocused();
       await page.keyboard.type("z".repeat(250));
       await expect.poll(terminalText).toContain("zzzzzzzzzz");
-      await drawn(app, page, claude, id, cell, "Grid");
-      await openClaude(page, "focus");
-      await drawn(app, page, claude, id, cell, "Focus");
+      await drawn(app, page, claude, id, cell, "Sessions, wide");
+      await sessionsView(page, true);
+      await drawn(app, page, claude, id, cell, "Sessions, with details");
       const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString("base64"));
       writeFileSync(path.join(projectRoot, "e2e/shots", `claude-draw-focus-${scale}.png`), Buffer.from(png, "base64"));
       await openClaude(page, "dashboard");
       await openClaude(page, "timeline");
-      await openClaude(page, "grid");
-      await drawn(app, page, claude, id, cell, "Grid again");
+      await sessionsView(page, false);
+      await drawn(app, page, claude, id, cell, "wide again");
       await size(app, 1040, 620);
-      await drawn(app, page, claude, id, cell, "Grid, smaller window");
+      await drawn(app, page, claude, id, cell, "wide, smaller window");
       await size(app, 1200, 700);
-      await openClaude(page, "focus");
-      await drawn(app, page, claude, id, cell, "Focus after a resize");
+      await sessionsView(page, true);
+      await drawn(app, page, claude, id, cell, "with details after a resize");
 
       await page.getByTestId("rail-terminals").click();
       await drawn(app, page, control, shell, cell, "PowerShell pane, back");
-      await openClaude(page, "focus");
-      await drawn(app, page, claude, id, cell, "Focus, back");
+      await sessionsView(page, true);
+      await drawn(app, page, claude, id, cell, "with details, back");
 
-      await openClaude(page, "grid");
+      await sessionsView(page, false);
       await claude.click();
       await page.keyboard.press("Enter");
       await expect.poll(terminalText, { timeout: 30_000 }).toContain("You asked: zzzz");
@@ -142,9 +151,14 @@ for (const scale of [1, 1.25, 1.5, 2]) {
       await pane.click();
       await page.keyboard.type("y".repeat(250));
       await drawn(app, page, pane, second.terminalId!, cell, "pane of the second session");
-      await openClaude(page, "grid");
-      const lent = page.locator(`[data-testid=grid-cell][data-session="${second.id}"] [data-testid=terminal-screen]`);
+      await sessionsView(page, true);
+      // Both side by side: the first session is pinned beside the one just opened.
+      const first = (await sessions(page)).find((s) => s.terminalId === id)!;
+      await page.locator(`[data-testid=mini-pin][data-session="${first.id}"]`).click();
+      await expect(page.getByTestId("session-cell")).toHaveCount(2);
+      const lent = page.locator(`[data-testid=session-cell][data-session="${second.id}"] [data-testid=terminal-screen]`);
       await drawn(app, page, lent, second.terminalId!, cell, "lent to the view");
+      await drawn(app, page, page.locator(`[data-testid=session-cell][data-session="${first.id}"] [data-testid=terminal-screen]`), id, cell, "beside it");
       await page.getByTestId("rail-terminals").click();
       await drawn(app, page, pane, second.terminalId!, cell, "given back to its pane");
       expect(szp.problems, "console errors and page errors").toEqual([]);

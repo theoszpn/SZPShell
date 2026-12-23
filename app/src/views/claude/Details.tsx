@@ -1,6 +1,6 @@
 // Everything about one session (SPEC 8.5). Values that stopped updating say how old they are.
 import type { ClaudeGitFacts, ClaudeSession, ClaudeSubagent, PendingRequest, Timed } from "@szpshell/core/types";
-import { ChevronRight, CircleCheck, CircleDashed, CircleDot, CircleHelp, CircleX, FolderOpen, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Activity, Bot, ChevronRight, CircleCheck, CircleDashed, CircleDot, CircleHelp, CircleX, FileDiff, FolderOpen, Gauge, ListChecks, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../components/Button";
 import { cx } from "../../components/cx";
@@ -35,11 +35,14 @@ function Value<T>({ timed, now, live, show, compact }: { timed: Timed<T> | null;
   return timed ? <Old value={show(timed.value)} at={timed.updatedAt} now={now} live={live} {...(compact ? { compact } : {})} /> : <span className={styles.quiet}>{t("claude.unavailable")}</span>;
 }
 
-function Section({ title, extra, children, testId }: { title: string; extra?: ReactNode; children: ReactNode; testId: string }) {
+function Section({ title, icon: Icon, extra, children, testId }: { title: string; icon: LucideIcon; extra?: ReactNode; children: ReactNode; testId: string }) {
   return (
     <section className={styles.section} data-testid={testId}>
       <h3>
-        <span>{title}</span>
+        <span className={styles.sectionTitle}>
+          <Icon aria-hidden />
+          {title}
+        </span>
         {extra && <span className={styles.quiet}>{extra}</span>}
       </h3>
       {children}
@@ -84,7 +87,7 @@ export function Details({ session, children }: { session: ClaudeSession; childre
       {children}
       {session.source === "limited" && !isSilent(session) && <p className={styles.limited}>{t("claude.limited")}</p>}
 
-      <Section title={t("claude.details.now")} testId="details-now">
+      <Section title={t("claude.details.now")} icon={Activity} testId="details-now">
         {session.pending.length > 0 ? (
           <p>{t(`claude.head.${waitsFor(session.pending[0]!)}`)}</p>
         ) : (
@@ -102,7 +105,7 @@ export function Details({ session, children }: { session: ClaudeSession; childre
 
       <Subagents session={session} now={now} />
 
-      <Section title={t("claude.details.progress")} extra={tasks.length > 0 ? t("claude.tasks.count", { done, total: tasks.length }) : undefined} testId="details-progress">
+      <Section title={t("claude.details.progress")} icon={ListChecks} extra={tasks.length > 0 ? t("claude.tasks.count", { done, total: tasks.length }) : undefined} testId="details-progress">
         {session.goal && (
           <div className={styles.goal}>
             <strong>{t("claude.goal")}</strong>
@@ -127,7 +130,7 @@ export function Details({ session, children }: { session: ClaudeSession; childre
         <p className={styles.quiet}>{t("claude.elapsed", { time: elapsed(sessionDuration(session, now)) })}</p>
       </Section>
 
-      <Section title={t("claude.details.model")} testId="details-model">
+      <Section title={t("claude.details.model")} icon={Gauge} testId="details-model">
         <dl className={styles.facts}>
           <dt>{t("claude.model")}</dt>
           <dd>
@@ -183,7 +186,7 @@ function Subagents({ session, now }: { session: ClaudeSession; now: number }) {
       ? undefined
       : [t("claude.agents.total", { count: agents.length }), count("running") > 0 && t("claude.agents.running", { count: count("running") }), count("failed") > 0 && t("claude.agents.failed", { count: count("failed") })].filter(Boolean).join(" · ");
   return (
-    <Section title={t("claude.details.subagents")} extra={summary} testId="details-subagents">
+    <Section title={t("claude.details.subagents")} icon={Bot} extra={summary} testId="details-subagents">
       {agents.length === 0 ? (
         <p className={styles.quiet}>{t("claude.agents.none")}</p>
       ) : (
@@ -299,7 +302,7 @@ function Files({ session }: { session: ClaudeSession }) {
     );
 
   return (
-    <Section title={t("claude.details.files")} testId="details-files">
+    <Section title={t("claude.details.files")} icon={FileDiff} testId="details-files">
       {body}
       <div className={styles.buttons}>
         <Button size="s" onClick={() => editor(session.folder)}>

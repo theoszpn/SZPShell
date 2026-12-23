@@ -124,23 +124,22 @@ const FACTS = {
 
 test.describe("12 subagents", () => {
   test.use({ launch: env("subagents", 5, FACTS.subagents) });
-  test("appear with type, task and state in Grid, Focus, Dashboard and Timeline; Working then Done", async ({ szp }) => {
+  test("appear with type, task and state in Sessions, Dashboard and Timeline; Working then Done", async ({ szp }) => {
     const unchanged = await prepare(szp);
     const { page } = szp;
     const id = await start(page);
     await expect.poll(async () => (await session(page, id))?.subagents.filter((a) => a.state === "running").length ?? 0, { timeout: 30_000 }).toBeGreaterThan(1);
     expect((await session(page, id))!.state.value).toBe("working");
-    await openClaude(page, "grid");
-    await expect(page.getByTestId("grid-cell")).toHaveCount(1);
-    await expect(page.getByTestId("grid-line")).toContainText("Working");
+    await openClaude(page, "sessions");
+    await expect(page.getByTestId("session-cell")).toHaveCount(1);
+    await expect(page.getByTestId("cell-header")).toContainText("Working");
     await expect.poll(() => screenOf(page, id)).toContain("USER-OWN-LINE");
     await ending(FACTS.subagents, "done");
     await reaches(page, id, "done");
     const facts = readFacts(FACTS.subagents)!;
     expect(facts.subagents).toMatchObject({ total: 12, failed: 1 });
-    await expect(page.getByTestId("grid-line")).toContainText("Done");
+    await expect(page.getByTestId("cell-header")).toContainText("Done");
 
-    await openClaude(page, "focus");
     await expect(page.getByTestId("subagent")).toHaveCount(12);
     const details = page.getByTestId("details-subagents");
     await expect(details).toContainText("12 in total");
@@ -207,7 +206,7 @@ test.describe("permission", () => {
       const first = (await pending(page, id))!.id;
       await expect.poll(() => screenOf(page, id), { timeout: 20_000 }).toContain("Do you want to proceed?");
       await page.getByTestId("open-terminal").click();
-      await page.locator("[data-testid=claude-focus] .xterm-helper-textarea").focus();
+      await page.locator("[data-testid=claude-sessions] .xterm-helper-textarea").focus();
       await page.keyboard.press("1");
       await expect.poll(async () => (await session(page, id))?.pending.some((p) => p.id === first), { timeout: 20_000 }).toBe(false);
       await expect.poll(async () => (await events(page, id)).filter((e) => e.type === "permission-answered").map((e) => e.details["by"]), { timeout: 20_000 }).toEqual(["terminal"]);

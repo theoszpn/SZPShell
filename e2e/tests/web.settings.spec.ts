@@ -129,7 +129,7 @@ test.describe("shortcuts", () => {
   test("all listed, none with Ctrl+Alt, none twice", async ({ page }) => {
     await openApp(page);
     await settings(page);
-    await expect(chords(page)).toHaveCount(24);
+    await expect(chords(page)).toHaveCount(26);
     const shown = await chords(page).allTextContents();
     expect(shown.filter((c) => /Alt/i.test(c))).toEqual([]);
     expect(new Set(shown).size).toBe(shown.length);
@@ -156,14 +156,14 @@ test.describe("shortcuts", () => {
   });
 });
 
-test("help: the tour has five steps; states, shortcuts, stored data and limits are explained", async ({ page }) => {
+test("help: the tour has seven steps; states, shortcuts, stored data and limits are explained", async ({ page }) => {
   await openApp(page);
   await page.getByTestId("rail-help").click();
   const help = page.getByTestId("view-help");
   for (const state of ["Needs you", "Working", "Waiting for limit", "Done", "Error", "Ended"]) await expect(page.getByTestId("help-claude-states")).toContainText(state);
   await expect(help).toContainText("Ctrl+Shift+T");
   await help.getByTestId("start-tour").click();
-  for (let step = 1; step <= 5; step++) {
+  for (let step = 1; step <= 7; step++) {
     await expect(page.getByTestId("tour")).toContainText(`${step}`);
     await page.getByTestId("tour-next").click();
   }

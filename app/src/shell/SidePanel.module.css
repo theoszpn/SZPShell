@@ -3,7 +3,7 @@
   flex: none;
   flex-direction: column;
   width: var(--panel-width);
-  border-right: var(--hairline) solid var(--color-border);
+  border-left: var(--hairline) solid var(--color-border);
   background: var(--color-surface);
 }
 

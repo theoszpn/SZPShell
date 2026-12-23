@@ -16,7 +16,7 @@ for (const theme of THEMES) {
       for (const view of size.views) {
         const number = String(VIEWS.indexOf(view) + 1).padStart(2, "0");
         test(`${theme} ${language} ${size.width}: ${view.name}`, async ({ page }) => {
-          await openApp(page, { theme, language, size, query: view.query });
+          await openApp(page, { theme, language, size, query: view.query, welcome: view.welcome, defaults: view.defaults });
           await view.show(page);
           await expect(page.locator("body")).toBeVisible();
           await page.screenshot({ path: path.join(shots, `${theme}-${language}`, `${number}-${view.name}${size.suffix}.png`), animations: "disabled" });

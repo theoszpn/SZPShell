@@ -18,7 +18,15 @@ export interface OpenOptions {
   language?: Language;
   size?: { width: number; height: number };
   /** Extra address parameters, such as "claude=four". */
-  query?: string;
+  query?: string | undefined;
+  /** A first start: the welcome is on screen. Otherwise it counts as seen. */
+  welcome?: boolean | undefined;
+  /**
+   * The Sessions view and the title strip exactly as a new user has them: the top hides by itself and
+   * the one-time hint under Commands shows. Otherwise both are put away, so that other specs reach
+   * the bar without hovering. web.sessions.spec.ts and web.welcome.spec.ts cover the real defaults.
+   */
+  defaults?: boolean | undefined;
 }
 
 /** Console errors, uncaught exceptions, CSP violations and requests to another origin. */
@@ -41,14 +49,17 @@ export function collectConsoleErrors(page: Page): string[] {
  * absent, so that a reload keeps what the test changed.
  */
 export async function openApp(page: Page, options: OpenOptions = {}): Promise<void> {
-  const { theme = "light", language = "en", size, query } = options;
+  const { theme = "light", language = "en", size, query, welcome = false, defaults = welcome } = options;
   if (size) await page.setViewportSize(size);
   await page.addInitScript(
-    (settings) => {
+    ({ settings, plain }) => {
       document.addEventListener("securitypolicyviolation", (event) => console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`));
       if (localStorage.getItem("szpshell.settings") === null) localStorage.setItem("szpshell.settings", settings);
+      if (!plain) return;
+      if (localStorage.getItem("szpshell.claude-view") === null) localStorage.setItem("szpshell.claude-view", '{"autoHide":false}');
+      localStorage.setItem("szpshell.commands-hint", "seen");
     },
-    JSON.stringify({ theme, language }),
+    { settings: JSON.stringify(welcome ? { theme, language } : { theme, language, welcomeSeen: true }), plain: !defaults },
   );
   await page.goto(query ? `/?test&${query}` : "/?test");
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

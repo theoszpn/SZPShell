@@ -1,5 +1,5 @@
 // The frame of the Commands and Folders panels: 300 px, closed again by its button, Esc or a second
-// click on the rail, unless pinned.
+// click on its button in the title strip, unless pinned.
 import { Pin, PinOff, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { IconButton } from "../components/Button";

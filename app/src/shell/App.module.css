@@ -8,6 +8,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  position: relative;
 }
 
 .content {
@@ -40,4 +41,25 @@
   from {
     opacity: 0;
   }
+}
+
+/* With the top lying over the content, what is not the Sessions view keeps its place below it: the side
+   panel stays clear of the strip, and the terminals behind are not resized by entering the view. */
+.main[data-immersive] .content > aside {
+  margin-top: var(--strip-height);
+}
+
+.main[data-immersive] .behind {
+  top: var(--strip-height);
+}
+
+/* A thin band at the top edge brings the hidden top back. */
+.hotZone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--z-toast);
+  height: var(--hot-zone);
+  -webkit-app-region: no-drag;
 }

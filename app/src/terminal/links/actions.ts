@@ -3,6 +3,8 @@ import { t } from "../../i18n";
 import { platform } from "../../platform";
 import { useSettings } from "../../state/settings";
 import { useUi, type LinkTarget } from "../../state/ui";
+import { useClaude } from "../../state/claude";
+import { besidePane } from "../../state/companion";
 import { useWorkspaces } from "../../state/workspaces";
 import { goTo } from "../goTo";
 
@@ -36,7 +38,8 @@ async function perform(action: LinkAction, target: Target): Promise<void> {
     if (!(await platform.files.showInFolder(target.target))) fail("link.failed");
   } else {
     const { terminalOf } = useWorkspaces.getState();
-    const pane = Object.keys(terminalOf).find((id) => terminalOf[id] === target.terminalId);
+    const near = Object.entries(useClaude.getState().beside).find(([, each]) => each.terminalId === target.terminalId);
+    const pane = near ? besidePane(near[0]) : Object.keys(terminalOf).find((id) => terminalOf[id] === target.terminalId);
     if (pane) await goTo(target.terminalId, pane, target.target);
   }
 }

@@ -64,5 +64,8 @@
   "settings.folders.add": "Add a folder…",
   "settings.folders.remove": "Stop indexing {{name}}",
   "settings.privacy.history": "Command history is kept locally; lines with secret-looking values are not saved.",
-  "settings.privacy.output": "Terminal output is not saved to disk."
+  "settings.privacy.output": "Terminal output is not saved to disk.",
+  "settings.welcome": "Welcome and tour",
+  "settings.welcome.hint": "The first-start choices, and a short walk through the app.",
+  "settings.welcome.again": "Show the welcome again"
 }

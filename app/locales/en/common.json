@@ -34,8 +34,6 @@
   "rail.terminals": "Terminals",
   "rail.claude": "Claude Code",
   "rail.projects": "Projects",
-  "rail.commands": "Commands",
-  "rail.folders": "Folders",
   "rail.settings": "Settings",
   "rail.help": "Help",
   "panel.pin": "Keep open",
@@ -159,5 +157,8 @@
   "pane.claude.missing": "Claude Code is not found on this computer.",
   "pane.claude.unknown": "This session cannot be found again.",
   "pane.claude.failed": "The session could not be continued.",
-  "error.bridge": "SZPShell could not reach its desktop side. Close the window and open the app again."
+  "error.bridge": "SZPShell could not reach its desktop side. Close the window and open the app again.",
+  "strip.commands": "Commands",
+  "strip.folders": "Folders",
+  "strip.commandsHint": "Ready-made commands live here"
 }

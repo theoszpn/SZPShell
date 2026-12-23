@@ -1,6 +1,6 @@
 import type { PaneItem, TerminalInfo } from "@szpshell/core/types";
 import { X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 import { Button, IconButton } from "../components/Button";
 import { cx } from "../components/cx";
 import { t } from "../i18n";
@@ -8,19 +8,13 @@ import { baseName, isFolderGone, middlePath } from "../lib/paths";
 import { cleanTitle } from "../lib/sanitize";
 import { platform } from "../platform";
 import { attempt } from "../state/attempt";
-import { useSettings, useSurface } from "../state/settings";
+import { useSurface } from "../state/settings";
 import { useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
 import { resumeOptions, useWorkspaces } from "../state/workspaces";
-import { RecipeBar } from "../views/commands/RecipeBar";
-import { SerialBar } from "../views/machines/SerialBar";
-import { ConnectionHelp } from "../views/machines/ConnectionHelp";
-import { BlockLayer } from "./BlockLayer";
-import type { TerminalController } from "./controller";
-import { FindBar } from "./FindBar";
-import { InputSlot } from "./InputBox";
 import { IdleHeader, PaneHeader } from "./PaneHeader";
 import { controller } from "./registry";
+import { LivePane } from "./LivePane";
 import styles from "./Pane.module.css";
 
 interface Props {
@@ -80,77 +74,23 @@ export function Pane({ pane, active, maximized, onDragStart }: Props) {
   );
 }
 
-function Live(props: Omit<Props, "onDragStart"> & { info: TerminalInfo; surface: "light" | "dark"; onDragStart: Props["onDragStart"] }) {
-  const { pane, info, active, maximized, surface } = props;
-  const screen = useRef<HTMLDivElement>(null);
-  const [terminal, setTerminal] = useState<TerminalController | null>(null);
-  const findOpen = useUi((s) => s.findIn === info.id);
+function Live({ pane, info, active, maximized, surface, onDragStart }: Props & { info: TerminalInfo; surface: "light" | "dark" }) {
   const view = useUi((s) => s.view);
-  // Plain mode, full-screen programs, Claude Code and ended terminals use the whole pane.
-  const boxed = info.mode === "improved" && info.kind !== "claude" && info.kind !== "serial" && info.state !== "fullscreen" && info.state !== "exited" && info.integration !== "none";
-
-  // A Claude Code terminal is one xterm: the Claude view borrows it, and the pane takes it back after.
-  const lent = view === "claude" && info.kind === "claude";
-
-  useLayoutEffect(() => {
-    if (lent) return;
-    const found = controller(info.id);
-    found.mount(screen.current!, surface);
-    setTerminal(found);
-    return () => found.unmount();
-    // The surface is applied by the effect below; mounting again for it would blink.
-  }, [info.id, lent]); // eslint-disable-line
-
-  useEffect(() => terminal?.setSurface(surface), [terminal, surface]);
-
-  const question = useUi((s) => s.question);
-  useEffect(() => {
-    if (!active || view !== "terminals" || question || findOpen) return;
-    // Focus already in this pane (a header button reached with Tab) stays where the user put it.
-    if (!screen.current?.closest("[data-pane-id]")?.contains(document.activeElement)) terminal?.focus();
-  }, [active, view, terminal, question, findOpen]);
-
-  // Maximising or restoring hands the keyboard back to the terminal.
-  const wasMaximized = useRef(maximized);
-  useEffect(() => {
-    if (wasMaximized.current === maximized) return;
-    wasMaximized.current = maximized;
-    if (active) terminal?.focus();
-  }, [maximized, active, terminal]);
-
   return (
-    <>
-      <PaneHeader paneId={pane.id} info={info} maximized={maximized} onDragStart={(event) => props.onDragStart(event, pane.id)} />
-      <Offer paneId={pane.id} info={info} />
-      <RecipeBar terminalId={info.id} />
-      <div className={styles.body}>
-        <div ref={screen} className={styles.screen} data-testid="terminal-screen" />
-        {terminal && info.mode === "improved" && info.kind !== "claude" && info.state !== "fullscreen" && <BlockLayer terminal={terminal} info={info} />}
-        {findOpen && terminal && <FindBar terminal={terminal} />}
-      </div>
-      {info.kind === "serial" && <SerialBar info={info} />}
-      {info.state === "exited" && info.kind === "ssh" && <ConnectionHelp info={info} />}
-      {info.mode === "improved" && info.integration === "none" && info.kind !== "serial" && info.state !== "starting" && <p className={styles.quiet}>{t("pane.noMarkers")}</p>}
-      <PlainWarning info={info} />
-      {boxed && terminal && <InputSlot info={info} terminal={terminal} active={active} />}
-      {info.state === "exited" && (
-        <div className={styles.ended}>
-          <span>{t("pane.exited")}</span>
-          <Button
-            size="s"
-            onClick={() => {
-              void attempt(platform.terminals.close(info.id, true));
-              void useWorkspaces.getState().start(pane.id);
-            }}
-          >
-            {t("pane.restart")}
-          </Button>
-          <Button size="s" variant="ghost" onClick={() => void useWorkspaces.getState().closePane(pane.id)}>
-            {t("action.close")}
-          </Button>
-        </div>
-      )}
-    </>
+    <LivePane
+      info={info}
+      surface={surface}
+      active={active}
+      focusable={active && view === "terminals"}
+      maximized={maximized}
+      header={<PaneHeader paneId={pane.id} info={info} maximized={maximized} onDragStart={(event) => onDragStart(event, pane.id)} />}
+      offer={<Offer paneId={pane.id} info={info} />}
+      onRestart={() => {
+        void attempt(platform.terminals.close(info.id, true));
+        void useWorkspaces.getState().start(pane.id);
+      }}
+      onClose={() => void useWorkspaces.getState().closePane(pane.id)}
+    />
   );
 }
 
@@ -220,29 +160,6 @@ function FolderGone({ paneId, folder, home }: { paneId: string; folder: string; 
         </Button>
       </span>
     </>
-  );
-}
-
-/** Plain mode has no confirmation of destructive commands: said once for each terminal. */
-function PlainWarning({ info }: { info: TerminalInfo }) {
-  const enabled = useSettings((s) => s.settings.dangerWarnings);
-  const told = useTerminals((s) => s.plainTold[info.id]);
-  const shown = info.mode === "plain" && enabled && !told && info.kind !== "claude";
-  useEffect(() => {
-    // Leaving plain mode counts as read.
-    if (!shown) return;
-    return () => {
-      if (useTerminals.getState().infos[info.id]?.mode === "improved") useTerminals.getState().tellPlain(info.id);
-    };
-  }, [shown, info.id]);
-  if (!shown) return null;
-  return (
-    <p className={styles.quiet} data-testid="plain-warning">
-      <span className={styles.wrap}>{t("danger.plain")}</span>
-      <IconButton size="s" label={t("action.dismiss")} onClick={() => useTerminals.getState().tellPlain(info.id)}>
-        <X />
-      </IconButton>
-    </p>
   );
 }
 

@@ -122,7 +122,7 @@ test.describe("sidebar, panels and views", () => {
     test(`the ${panel} panel closes on a second click, on Esc and with its button`, async ({ page }) => {
       await openApp(page);
       await newTerminal(page);
-      const rail = page.getByTestId(`rail-${panel}`);
+      const rail = page.getByTestId(`strip-${panel}`);
       const side = page.getByTestId(`panel-${panel}`);
       await rail.click();
       await expect(side).toBeVisible();

@@ -12,14 +12,36 @@ async function four(page: Page): Promise<void> {
   await expect.poll(async () => (await sessions(page)).filter((s) => s.state.value === "needs-you").length).toBe(2);
 }
 
-test.describe("four views", () => {
-  test("grid: four real terminals with a status line each, the fifth session as a card", async ({ page }) => {
+test.describe("three views", () => {
+  test("sessions: four real terminals side by side, each saying how it is; the fifth session stays a card", async ({ page }) => {
     await four(page);
-    await openClaude(page, "grid");
-    await expect(page.getByTestId("grid-cell")).toHaveCount(4);
-    await expect(page.getByTestId("grid-line")).toHaveCount(4);
-    await expect(page.getByTestId("mini-card")).toHaveCount(1);
-    await expect(page.getByTestId("claude-grid").getByTestId("terminal-screen")).toHaveCount(4);
+    await openClaude(page, "sessions");
+    await expect(page.getByTestId("session-cell")).toHaveCount(1);
+    await expect(page.getByTestId("mini-card")).toHaveCount(5);
+    for (let pinned = 2; pinned <= 4; pinned++) {
+      const shown = await page.getByTestId("session-cell").evaluateAll((cells) => cells.map((c) => c.getAttribute("data-session")));
+      const next = (await page.getByTestId("mini-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-session")))).find((id) => !shown.includes(id))!;
+      await page.locator(`[data-testid=mini-pin][data-session="${next}"]`).click();
+      await expect(page.getByTestId("session-cell")).toHaveCount(pinned);
+    }
+    await expect(page.getByTestId("session-cells")).toHaveAttribute("data-count", "4");
+    await expect(page.getByTestId("cell-header")).toHaveCount(4);
+    await expect(page.getByTestId("claude-sessions").getByTestId("terminal-screen")).toHaveCount(4);
+    await expect(page.getByTestId("mini-card")).toHaveCount(5);
+    // The one not on screen cannot be pinned: there is no fifth place.
+    await expect(page.locator("[data-testid=mini-pin]:disabled")).toHaveCount(1);
+  });
+
+  test("sessions: a cell's line gives the state, the subagents running, the context and the model", async ({ page }) => {
+    await four(page);
+    await openClaude(page, "sessions");
+    const station = (await named(page, "station-api"))!;
+    await page.locator(`[data-testid=mini-card][data-session="${station.id}"]`).click();
+    const header = page.getByTestId("cell-header");
+    await expect(header).toContainText("Working");
+    await expect(header.getByTitle("2 running")).toHaveText("2");
+    await expect(header).toContainText("46%");
+    await expect(header).toContainText("Opus 5.5");
   });
 
   test("dashboard: Needs you first, the longest waiting at the top; plan limits once", async ({ page }) => {
@@ -61,24 +83,27 @@ test.describe("four views", () => {
     }
   });
 
-  test("focus: one session large with its details; a small card swaps it", async ({ page }) => {
+  test("sessions: one large with its details; a card shows another in its place", async ({ page }) => {
     await four(page);
-    await openClaude(page, "focus");
+    await openClaude(page, "sessions");
     await expect(page.getByTestId("session-details")).toHaveCount(1);
     for (const part of ["details-now", "details-subagents", "details-progress", "details-model", "details-files"]) await expect(page.getByTestId(part)).toBeVisible();
-    await expect(page.getByTestId("mini-card")).toHaveCount(4);
+    // Every session is in the strip, the one on screen included.
+    await expect(page.getByTestId("mini-card")).toHaveCount(5);
     const station = (await named(page, "station-api"))!;
     await page.locator(`[data-testid=mini-card][data-session="${station.id}"]`).click();
+    await expect(page.getByTestId("session-cell")).toHaveCount(1);
+    await expect(page.getByTestId("session-cell")).toHaveAttribute("data-session", station.id);
     await expect(page.getByTestId("subagent")).toHaveCount(3);
     // Running first (SPEC 8.5).
     await expect(page.getByTestId("subagent").nth(2)).toHaveAttribute("data-state", "done");
-    await expect(page.getByTestId("mini-card")).toHaveCount(4);
+    await expect(page.getByTestId("mini-card")).toHaveCount(5);
   });
 
   test("timeline: a row of subagent bars and marks for the chosen session", async ({ page }) => {
     await four(page);
     const station = (await named(page, "station-api"))!;
-    await openClaude(page, "focus");
+    await openClaude(page, "sessions");
     await page.locator(`[data-testid=mini-card][data-session="${station.id}"]`).click();
     await openClaude(page, "timeline");
     await expect(page.getByTestId("timeline-agent")).toHaveCount(3);
@@ -156,8 +181,8 @@ test.describe("permission card (SPEC 8.6)", () => {
     await asking(page);
     const first = (await sessions(page))[0]!.pending[0]!.id;
     await page.getByTestId("open-terminal").click();
-    await expect(page.getByTestId("claude-focus")).toBeVisible();
-    await page.locator("[data-testid=claude-focus] .xterm-helper-textarea").focus();
+    await expect(page.getByTestId("claude-sessions")).toBeVisible();
+    await page.locator("[data-testid=claude-sessions] .xterm-helper-textarea").focus();
     await page.keyboard.press("1");
     await expect.poll(async () => (await sessions(page))[0]?.pending.some((p) => p.id === first)).toBe(false);
   });
@@ -188,7 +213,7 @@ test("twelve subagents: listed with their state; Working until the last has repo
   await page.clock.install();
   await openApp(page, { query: "claude=subagents" });
   await newSession(page);
-  await openClaude(page, "focus");
+  await openClaude(page, "sessions");
   await expect.poll(async () => { await page.clock.runFor(1000); return (await sessions(page))[0]?.subagents.length; }, { timeout: 30_000 }).toBe(12);
   expect((await sessions(page))[0]!.state.value).toBe("working");
   await expect(page.getByTestId("details-subagents")).toContainText("12 in total");
@@ -369,6 +394,8 @@ test("composer: sends only on Ctrl+Enter or the button, and keeps the draft", as
   await expect(text).toHaveValue("Première ligne\ndeuxième");
   await text.press("Control+Enter");
   await expect(page.getByTestId("composer")).toHaveCount(0);
+  // Only a session that has been on screen has a buffer to read.
+  await card(page, garden.id).getByTestId("card-open").click();
   await expect.poll(() => terminalText(page, garden.terminalId!)).toContain("Première ligne");
 });
 

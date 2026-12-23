@@ -1,0 +1,65 @@
+/* The tour: the window dimmed, one control lit, a small card beside it. */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  -webkit-app-region: no-drag;
+}
+
+.dim {
+  background: var(--color-scrim);
+}
+
+.spotlight {
+  position: fixed;
+  border-radius: var(--radius-m);
+  box-shadow: 0 0 0 var(--space-0) var(--accent), 0 0 0 200vmax var(--color-scrim);
+  pointer-events: none;
+  transition: left var(--dur-base) var(--ease-out), top var(--dur-base) var(--ease-out), width var(--dur-base) var(--ease-out), height var(--dur-base) var(--ease-out);
+}
+
+.card {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(var(--coach-width), calc(100vw - var(--space-6)));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-float);
+}
+
+.card[data-centred] {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.count {
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+.card h2 {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.card p[aria-live] {
+  line-height: var(--line-body);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}

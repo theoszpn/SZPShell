@@ -23,4 +23,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarHidden: false,
   claudeDefaults: {},
   tourSeen: false,
+  welcomeSeen: false,
 };

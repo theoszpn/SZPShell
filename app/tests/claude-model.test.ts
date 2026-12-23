@@ -5,7 +5,8 @@ import { setLanguage } from "../src/i18n";
 import { middlePath } from "../src/lib/paths";
 import { ago, elapsed } from "../src/views/claude/model/age";
 import { summaryMarkdown } from "../src/views/claude/model/markdown";
-import { bringIntoGrid, byAttention, gridSlots } from "../src/views/claude/model/order";
+import { arrangeCells, chooseCell, pinCell, unpinCell } from "../src/views/claude/model/cells";
+import { byAttention } from "../src/views/claude/model/order";
 import { clockRange, cluster, packLanes, pauses, rangeFacts, ticks } from "../src/views/claude/model/timeline";
 import { errorText, headline, isStale } from "../src/views/claude/model/words";
 
@@ -103,17 +104,42 @@ describe("order of the sessions", () => {
     const sorted = [session("done", "done"), session("work", "working"), asking("late", 20), session("broken", "error"), asking("early", 10)].sort(byAttention);
     expect(sorted.map((s) => s.id)).toEqual(["early", "late", "broken", "work", "done"]);
   });
+});
 
-  it("keeps the places of the grid stable and gives the fifth session a card", () => {
-    const all = [1, 2, 3, 4, 5].map((n) => session(`s${n}`, "working", n));
-    const slots = gridSlots(all, [], () => true);
-    expect(slots).toEqual(["s1", "s2", "s3", "s4"]);
-    all[4] = session("s5", "needs-you", 5);
-    expect(gridSlots(all, slots, () => true)).toEqual(slots);
-    all[1] = session("s2", "ended", 2);
-    expect(gridSlots(all, slots, () => true)).toEqual(["s1", "s5", "s3", "s4"]);
-    expect(bringIntoGrid(slots, "s5", all)).toEqual(["s1", "s5", "s3", "s4"]);
-    expect(gridSlots(all, slots, (s) => s.id !== "s1")).toEqual(["s2", "s3", "s4", "s5"]);
+describe("places of the Sessions view", () => {
+  const all = [1, 2, 3, 4, 5].map((n) => session(`s${n}`, "working", n));
+  const yes = () => true;
+
+  it("starts with one: the chosen session, else the one that needs attention", () => {
+    const asking = [...all.slice(0, 4), session("s5", "needs-you", 5)];
+    expect(arrangeCells(asking, [], null, yes)).toEqual({ slots: ["s5"], selected: "s5" });
+    expect(arrangeCells(asking, [], "s2", yes)).toEqual({ slots: ["s2"], selected: "s2" });
+  });
+
+  it("keeps the places when a state changes", () => {
+    const changed = [session("s1", "needs-you", 1), ...all.slice(1)];
+    expect(arrangeCells(changed, ["s2", "s3"], "s3", yes)).toEqual({ slots: ["s2", "s3"], selected: "s3" });
+  });
+
+  it("puts a session that is not on screen in the chosen cell", () => {
+    expect(chooseCell(["s1", "s2", "s3"], "s2", "s5")).toEqual(["s1", "s5", "s3"]);
+    expect(chooseCell(["s1", "s2"], "s2", "s1")).toEqual(["s1", "s2"]);
+    expect(chooseCell([], null, "s4")).toEqual(["s4"]);
+  });
+
+  it("pins up to four, and never takes the last one away", () => {
+    expect(pinCell(["s1"], "s2")).toEqual(["s1", "s2"]);
+    expect(pinCell(["s1", "s2", "s3", "s4"], "s5")).toEqual(["s1", "s2", "s3", "s4"]);
+    expect(unpinCell(["s1", "s2", "s3"], "s2", "s2")).toEqual({ slots: ["s1", "s3"], selected: "s1" });
+    expect(unpinCell(["s1", "s2"], "s1", "s2")).toEqual({ slots: ["s1"], selected: "s1" });
+    expect(unpinCell(["s1"], "s1", "s1")).toEqual({ slots: ["s1"], selected: "s1" });
+  });
+
+  it("drops a removed session, and beside others one without a terminal", () => {
+    expect(arrangeCells(all.slice(1), ["s1", "s2"], null, yes).slots).toEqual(["s2"]);
+    expect(arrangeCells(all, ["s1", "s2", "s3"], "s2", (s) => s.id !== "s3").slots).toEqual(["s1", "s2"]);
+    // The chosen one stays on screen to say why it has no terminal.
+    expect(arrangeCells(all, ["s1", "s3"], "s3", (s) => s.id !== "s3").slots).toEqual(["s1", "s3"]);
   });
 });
 

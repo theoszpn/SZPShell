@@ -45,3 +45,63 @@
   width: var(--icon-s);
   height: var(--icon-s);
 }
+
+/* Commands and Folders, at the right: both put something into the current terminal. */
+.panels {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.commands {
+  position: relative;
+  display: inline-flex;
+}
+
+.strip .panelButton {
+  border-color: var(--color-border);
+}
+
+/* Its panel is open: unmistakably on. */
+.strip .panelButton.on,
+.strip .panelButton.on:hover {
+  border-color: var(--accent);
+  background: var(--accent-tint-strong);
+  color: var(--accent-ink);
+}
+
+.hint {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+/* Over the content, so that showing and hiding it never resizes a terminal. */
+.over {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--z-popover);
+  background: var(--color-window);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* Out of sight it must not catch the pointer as a window caption. */
+.away {
+  transform: translateY(-100%);
+  -webkit-app-region: no-drag;
+}

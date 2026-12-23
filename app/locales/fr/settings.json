@@ -64,5 +64,8 @@
   "settings.folders.add": "Ajouter un dossier…",
   "settings.folders.remove": "Ne plus indexer {{name}}",
   "settings.privacy.history": "L’historique des commandes reste sur cet ordinateur ; les lignes qui semblent contenir un secret ne sont pas enregistrées.",
-  "settings.privacy.output": "La sortie des terminaux n’est pas enregistrée sur le disque."
+  "settings.privacy.output": "La sortie des terminaux n’est pas enregistrée sur le disque.",
+  "settings.welcome": "Accueil et visite",
+  "settings.welcome.hint": "Les choix du premier démarrage et une courte visite de l’application.",
+  "settings.welcome.again": "Revoir l’accueil"
 }

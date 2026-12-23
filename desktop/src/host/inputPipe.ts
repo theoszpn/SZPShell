@@ -17,7 +17,8 @@ export class InputPipe {
       waiting?.done(true);
     });
     this.server.on("error", () => undefined);
-    this.server.listen(`\\\\.\\pipe\\${this.name}`);
+    // Only PowerShell reads it, and only Windows has named pipes (elsewhere this would be a file).
+    if (process.platform === "win32") this.server.listen(`\\\\.\\pipe\\${this.name}`);
   }
 
   get busy(): boolean {

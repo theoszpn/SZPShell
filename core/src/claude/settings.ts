@@ -30,6 +30,8 @@ export interface BridgeTarget {
   headerFile: string;
   /** Git Bash runs hook commands when installed, otherwise PowerShell. */
   shell: "bash" | "powershell";
+  /** The program that sends. Windows' own `curl.exe` unless said otherwise. */
+  curl?: string;
   /** For `claude` typed by hand: the terminal whose settings file this is, sent with every message. */
   terminal?: string;
 }
@@ -46,7 +48,7 @@ function curl(target: BridgeTarget, route: string, seconds: number): string {
   // SZPShell costs a session nothing noticeable.
   const q = (value: string) => quoted(target.shell, value);
   const marker = target.terminal ? `?t=${target.terminal.replace(/[^A-Za-z0-9-]/g, "")}` : "";
-  const base = `curl.exe -s --connect-timeout 0.3 -m ${seconds} -H ${q(`@${forward(target.headerFile)}`)} -H ${q("Content-Type: application/json")} --data-binary ${q("@-")} ${q(`http://127.0.0.1:${target.port}${route}${marker}`)}`;
+  const base = `${target.curl ?? "curl.exe"} -s --connect-timeout 0.3 -m ${seconds} -H ${q(`@${forward(target.headerFile)}`)} -H ${q("Content-Type: application/json")} --data-binary ${q("@-")} ${q(`http://127.0.0.1:${target.port}${route}${marker}`)}`;
   // A closed SZPShell must stay invisible: the command always succeeds.
   return target.shell === "bash" ? `${base} || true` : `${base}; exit 0`;
 }

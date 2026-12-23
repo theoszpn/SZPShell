@@ -2,7 +2,8 @@
 // it is used. These functions throw on anything unexpected. Stored files go through them too.
 import path from "node:path";
 import type { CreateTerminalOptions, PermissionAnswer } from "@szpshell/core/api";
-import { DEFAULT_SETTINGS } from "@szpshell/core/settings";
+import { defaultSettings, isLocalPath } from "@szpshell/core/os";
+import { OS } from "./os";
 import { looksSecret } from "@szpshell/core/shell/secrets";
 import { validSshHost, validSshUser } from "@szpshell/core/shell/ssh";
 import type {
@@ -73,6 +74,11 @@ export const requestId = (value: unknown) => (typeof value === "string" && /^[A-
 export function localPath(value: unknown, what = "path"): string {
   const raw = text(value, what, MAX_PATH);
   if (/[\u0000-\u001f]/.test(raw)) fail(what);
+  if (OS === "macos") {
+    // Looked at as written first: normalising turns "//host" into "/host".
+    const normal = path.posix.normalize(raw);
+    return isLocalPath(OS, raw) && isLocalPath(OS, normal) ? normal : fail(what);
+  }
   const normal = path.win32.normalize(raw);
   const drive = /^[A-Za-z]:\\/.test(normal);
   const wsl = /^\\\\(wsl\.localhost|wsl\$)\\[^\\?.][^\\]*(\\|$)/i.test(normal);
@@ -83,7 +89,7 @@ export function localPath(value: unknown, what = "path"): string {
 
 const nullable = <T>(value: unknown, check: (v: unknown) => T): T | null => (value === null || value === undefined ? null : check(value));
 
-const KINDS: readonly TerminalKind[] = ["powershell", "pwsh", "cmd", "gitbash", "wsl", "ssh", "serial", "claude"];
+const KINDS: readonly TerminalKind[] = ["powershell", "pwsh", "cmd", "gitbash", "wsl", "zsh", "bash", "ssh", "serial", "claude"];
 const MODES: readonly TerminalMode[] = ["improved", "plain"];
 export const mode = (value: unknown) => oneOf(value, "mode", MODES);
 export const profileId = (value: unknown) => text(value, "profile id", 100);
@@ -146,7 +152,7 @@ export const claudeRequestId = (value: unknown) => word(value, "request id", /^[
 /** A folder Claude Code can be started in: on a drive, never a network share. */
 export function driveFolder(value: unknown): string {
   const folder = localPath(value, "folder");
-  return /^[A-Za-z]:\\/.test(folder) ? folder : fail("folder");
+  return isLocalPath(OS, folder) ? folder : fail("folder");
 }
 
 const SESSION_MODES = ["default", "acceptEdits", "plan", "auto"] as const;
@@ -183,7 +189,7 @@ export const settingsPage = (value: unknown) => oneOf(value, "page", ["power", "
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
-export { DEFAULT_SETTINGS };
+export const DEFAULT_SETTINGS = defaultSettings(OS, process.env.SHELL);
 
 const folders = (value: unknown): string[] => list(value, "folders", 200, (v) => localPath(v));
 

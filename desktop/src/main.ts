@@ -13,9 +13,11 @@ import { HostClient } from "./hostClient";
 import type { HostConfig } from "./hostProtocol";
 import { registerIpc } from "./ipc";
 import { copyEarlierData } from "./migrate";
+import { MAC } from "./os";
 import { Projects } from "./projects/store";
 import { State } from "./state";
 import { Storage } from "./storage";
+import { loginPath, mergePath } from "./system/loginPath";
 import { QuickShortcut } from "./system/quick";
 
 const root = path.join(__dirname, "..");
@@ -59,8 +61,10 @@ function createWindow(closing: Closing): BrowserWindow {
     show: false,
     title: "SZPShell",
     icon: ICON,
-    titleBarStyle: "hidden",
-    titleBarOverlay: { ...colors, height: 36 },
+    // macOS keeps its traffic lights, centred in the 36 px strip; Windows draws its buttons over it.
+    ...(MAC
+      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 12, y: 11 } }
+      : { titleBarStyle: "hidden" as const, titleBarOverlay: { ...colors, height: 36 } }),
     backgroundColor: colors.color,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -87,9 +91,14 @@ function createWindow(closing: Closing): BrowserWindow {
   return created;
 }
 
+/** Cmd+C, V, X, A and Q only work in Electron on macOS through a menu that has them. */
+const MAC_MENU: Electron.MenuItemConstructorOptions[] = [{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }];
+
 async function start(): Promise<void> {
+  // Before anything looks for a program or starts one: the host and every terminal inherit it.
+  if (MAC) process.env.PATH = mergePath(await loginPath(process.env.SHELL), process.env.PATH ?? "");
   // Before anything reads the data folder: the first builds kept it elsewhere.
-  if (app.isPackaged && !dataOverride) {
+  if (app.isPackaged && !dataOverride && !MAC) {
     const earlier = path.join(app.getPath("appData"), "@szpshell", "desktop");
     const copied = await copyEarlierData(earlier, app.getPath("userData")).catch((error: unknown) => console.error("earlier data:", error));
     if (copied?.failed.length) console.error("earlier data, not copied:", copied.failed.join(", "));
@@ -107,7 +116,8 @@ async function start(): Promise<void> {
     const s = state.settings;
     const light = s.terminalFollowsTheme && !dark;
     return {
-      nativeDir: app.isPackaged ? path.join(resources, "app.asar.unpacked") : path.join(root, ".."),
+      // macOS: through the asar, or node-pty would look for its helper in "app.asar.unpacked.unpacked".
+      nativeDir: app.isPackaged ? path.join(resources, MAC ? "app.asar" : "app.asar.unpacked") : path.join(root, ".."),
       integrationDir: path.join(resources, "integration"),
       home: home.home,
       startFolder: s.startFolder,
@@ -212,13 +222,13 @@ async function start(): Promise<void> {
     setTitleBarTheme: (value) => {
       dark = value;
       const colors = TITLE_BAR[value ? "dark" : "light"];
-      window?.setTitleBarOverlay({ ...colors, height: 36 });
+      if (!MAC) window?.setTitleBarOverlay({ ...colors, height: 36 });
       window?.setBackgroundColor(colors.color);
       host.configChanged();
     },
   });
 
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate(MAC_MENU) : null);
   serveApp(APP_ROOT);
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     if (/^(app|devtools|blob|data):/.test(details.url)) return callback({});
@@ -244,6 +254,8 @@ async function start(): Promise<void> {
     app.quit();
   };
   app.on("window-all-closed", () => void finish());
+  // The window hidden to the menu bar ("keep running") comes back from the Dock.
+  if (MAC) app.on("activate", show);
   app.on("before-quit", (event) => {
     if (readyToQuit) return;
     event.preventDefault();

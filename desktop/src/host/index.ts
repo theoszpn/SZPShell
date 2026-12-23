@@ -8,6 +8,7 @@ import type * as NodePty from "node-pty";
 import type { CreateTerminalOptions } from "@szpshell/core/api";
 import type { TerminalInfo } from "@szpshell/core/types";
 import type { CreateExtra, FromHost, HostConfig, HostRequests, HostSends, PortMessage, ToHost } from "../hostProtocol";
+import { MAC } from "../os";
 import { startingFolder } from "./folder";
 import { detectShells, type Shell } from "./profiles";
 import { SerialSession, serialPorts } from "./serial";
@@ -100,7 +101,8 @@ const requests: { [K in keyof HostRequests]: (...args: HostRequests[K][0]) => Ho
   submit: async (id, text) => (await sessions.get(id)?.submit(text)) ?? { ok: false, reason: "unknown-terminal" },
   close,
   busy: () => [...sessions.values()].filter((s) => s.busy).length,
-  serialPorts: () => serialPorts(current().nativeDir),
+  // Serial is left out on macOS (capabilities): its module is not even loaded there.
+  serialPorts: () => (MAC ? [] : serialPorts(current().nativeDir)),
   serialRelease: (id, release) => {
     const session = sessions.get(id);
     return session instanceof SerialSession && session.release(release);

@@ -1,10 +1,12 @@
 // The branch of a folder, read from .git/HEAD: cheap enough for every prompt, and no program runs.
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { isLocalPath } from "@szpshell/core/os";
+import { OS } from "./os";
 
 export async function gitBranch(folder: string): Promise<string | null> {
   // Network folders (WSL included) are left alone: reading them can be slow or start a machine.
-  if (!/^[A-Za-z]:[\\/]/.test(folder)) return null;
+  if (!isLocalPath(OS, folder)) return null;
   let current = path.resolve(folder);
   for (;;) {
     const dot = path.join(current, ".git");
@@ -16,7 +18,7 @@ export async function gitBranch(folder: string): Promise<string | null> {
         const link = /^gitdir:\s*(.+?)\s*$/m.exec(await readSmall(dot));
         if (!link) return null;
         gitDir = path.resolve(current, link[1]!);
-        if (!/^[A-Za-z]:[\\/]/.test(gitDir)) return null;
+        if (!isLocalPath(OS, gitDir)) return null;
       }
       const head = (await readSmall(path.join(gitDir, "HEAD"))).trim();
       const ref = /^ref:\s*refs\/(?:heads\/)?(.+)$/.exec(head);

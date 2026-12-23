@@ -1,9 +1,10 @@
 // Closing the window while commands run: the interface asks, and only an answer of the user
 // ends anything. No answer, an error or a dead page leave the terminals running.
-import { BrowserWindow, Menu, Tray, app, dialog, ipcMain } from "electron";
+import { BrowserWindow, Menu, Tray, app, dialog, ipcMain, nativeImage } from "electron";
 import { existsSync } from "node:fs";
 import { CHANNEL } from "./channels";
 import type { HostClient } from "./hostClient";
+import { MAC } from "./os";
 
 export class Closing {
   private allowed = false;
@@ -90,7 +91,8 @@ export class Closing {
     if (this.tray) return true;
     if (!existsSync(this.icon)) return false;
     const french = app.getLocale().startsWith("fr");
-    this.tray = new Tray(this.icon);
+    // The menu bar draws an image at its own size.
+    this.tray = new Tray(MAC ? nativeImage.createFromPath(this.icon).resize({ width: 18, height: 18 }) : this.icon);
     this.tray.setToolTip("SZPShell");
     this.tray.setContextMenu(
       Menu.buildFromTemplate([

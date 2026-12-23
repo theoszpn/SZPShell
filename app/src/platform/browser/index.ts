@@ -97,6 +97,7 @@ const system: SystemApi = {
   info: async () => ({
     version: __APP_VERSION__,
     platform: "browser",
+    os: "windows",
     systemLanguage: navigator.language,
     home: HOME,
     szpflow: false,

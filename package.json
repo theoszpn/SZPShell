@@ -22,6 +22,9 @@
     "e2e:desktop": "npm run test:desktop -w e2e",
     "e2e:claude": "npm run test:claude -w e2e",
     "dist": "npm run dist -w desktop",
+    "pack:mac": "npm run pack:mac -w desktop",
+    "dist:mac": "npm run dist:mac -w desktop",
+    "e2e:desktop:smoke": "npm run test:smoke -w e2e",
     "verify": "npm run typecheck && npm run lint && npm run unit && npm run build && npm run e2e:web",
     "verify:all": "npm run verify && npm run pack && npm run e2e:desktop && npm run dist"
   }

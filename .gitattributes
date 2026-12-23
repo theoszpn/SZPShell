@@ -1,2 +1,4 @@
 *.bash text eol=lf
 *.sh text eol=lf
+*.zsh text eol=lf
+desktop/integration/zsh/.z* text eol=lf

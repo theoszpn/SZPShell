@@ -10,7 +10,8 @@ export interface Bilingual {
 
 // ── Terminals ───────────────────────────────────────────────────────────────
 
-export type TerminalKind = "powershell" | "pwsh" | "cmd" | "gitbash" | "wsl" | "ssh" | "serial" | "claude";
+/** `zsh` and `bash` are macOS's own shells; `gitbash` is Git's on Windows. */
+export type TerminalKind = "powershell" | "pwsh" | "cmd" | "gitbash" | "wsl" | "zsh" | "bash" | "ssh" | "serial" | "claude";
 export type TerminalMode = "improved" | "plain";
 /** `prompt`: the shell is known to wait for a command. `running`: anything else that is alive. */
 export type TerminalState = "starting" | "prompt" | "running" | "fullscreen" | "exited";
@@ -32,7 +33,7 @@ export interface TerminalInfo {
   kind: TerminalKind;
   profileId: string;
   title: string;
-  /** Current folder as a Windows path when known (`C:\x`, or `\\wsl.localhost\…`), else null. */
+  /** Current folder as a path of this system when known (`C:\x`, `\\wsl.localhost\…`, `/Users/x`), else null. */
   cwd: string | null;
   /** Folder as the shell itself names it (`/c/x`, `/mnt/c/x`), when different from `cwd`. */
   shellCwd: string | null;

@@ -35,6 +35,8 @@ export function familyOf(kind: TerminalKind): ShellFamily {
       return "cmd";
     case "gitbash":
     case "wsl":
+    case "zsh":
+    case "bash":
     case "ssh":
       return "bash";
     default:

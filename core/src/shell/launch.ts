@@ -8,7 +8,7 @@ export interface LaunchRequest {
   executable: string;
   /** Windows folder to start in, or null. */
   cwd: string | null;
-  /** Folder holding szp.ps1 and szp.bash. */
+  /** Folder holding szp.ps1, szp.bash and zsh/. */
   integrationDir: string;
   /** False: start the shell plain, without any mark. */
   integration: boolean;
@@ -16,6 +16,8 @@ export interface LaunchRequest {
   /** Name of the private pipe (PowerShell). */
   pipeName: string;
   env: Readonly<Record<string, string | undefined>>;
+  /** The app speaks French: the language of a macOS shell that was given none. */
+  french?: boolean;
 }
 
 export interface LaunchPlan {
@@ -52,6 +54,34 @@ function lookup(env: Record<string, string>, name: string): string | undefined {
   return key === undefined ? undefined : env[key];
 }
 
+/** What Terminal.app and friends say of themselves: macOS's shell setup would act on it. */
+const OF_ANOTHER_TERMINAL = ["TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "SHELL_SESSION_DIR", "ITERM_SESSION_ID"];
+
+/** macOS's own zsh and bash. Both start as login shells, as in Terminal.app. */
+function macPlan(request: LaunchRequest, plan: LaunchPlan): LaunchPlan {
+  const { profile, nonce, integrationDir } = request;
+  const { env } = plan;
+  for (const name of OF_ANOTHER_TERMINAL) delete env[name];
+  env.TERM_PROGRAM = "SZPShell";
+  // An app opened from the Dock has no language at all, and the shell would take "é" for two keys.
+  if (!env.LANG && !env.LC_ALL && !env.LC_CTYPE) env.LANG = request.french ? "fr_FR.UTF-8" : "en_US.UTF-8";
+  const folder = integrationDir.replace(/\/+$/, "");
+  const test = request.env.SZPSHELL_TEST === "1";
+  plan.args = ["-l", "-i"];
+  if (!plan.integration) return plan;
+  env.SZP_NONCE = nonce;
+  if (test) env.SZP_NO_HISTORY = "1";
+  if (profile.kind === "zsh") {
+    // zsh reads its startup files from ZDOTDIR: ours, which read the user's and then put it back.
+    if (env.ZDOTDIR) env.SZP_USER_ZDOTDIR = env.ZDOTDIR;
+    env.ZDOTDIR = `${folder}/zsh`;
+  } else {
+    // --init-file is ignored by a login shell: szp.bash loads what a login shell loads.
+    plan.args = ["--init-file", `${folder}/szp.bash`, "-i"];
+  }
+  return plan;
+}
+
 export function launchPlan(request: LaunchRequest): LaunchPlan {
   const { profile, nonce, integrationDir } = request;
   const env = cleanEnv(request.env);
@@ -59,6 +89,8 @@ export function launchPlan(request: LaunchRequest): LaunchPlan {
   const family = familyOf(profile.kind);
   // Test runs must leave the user's command history alone.
   const test = request.env.SZPSHELL_TEST === "1";
+
+  if (profile.kind === "zsh" || profile.kind === "bash") return macPlan(request, plan);
 
   if (family === "powershell") {
     plan.args = ["-NoLogo"];

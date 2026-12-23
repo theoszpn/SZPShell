@@ -1,4 +1,5 @@
-# SZPShell shell integration for bash (Git Bash and WSL), used as --init-file.
+# SZPShell shell integration for bash (Git Bash, WSL and macOS), used as --init-file.
+# macOS ships bash 3.2: nothing newer than that may run outside a version check.
 # It first loads what a login shell would load, so the user's own setup is kept,
 # then adds prompt markers. No file is written anywhere.
 
@@ -50,8 +51,41 @@ if [ -n "$__szp_claude" ] && ! declare -F claude >/dev/null && ! alias claude >/
   }
 fi
 
+# bash below 4.4 (macOS's 3.2) has no PS0: the DEBUG trap stands in for it, armed at each prompt
+# and fired by the first command that runs.
+__szp_old=0
+((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))) && __szp_old=1
+__szp_armed=
+
+# The number of the last line in the history.
+__szp_number() {
+  local c n
+  c=$(HISTTIMEFORMAT= builtin history 1)
+  n=${c#"${c%%[0-9]*}"}
+  printf '%s' "${n%%[!0-9]*}"
+}
+
+__szp_debug() {
+  [ -n "$__szp_armed" ] || return 0
+  # Completion runs commands of its own.
+  [ -z "$COMP_LINE" ] || return 0
+  # An empty line: the first command seen is the prompt's own.
+  case $BASH_COMMAND in __szp_*) return 0 ;; esac
+  __szp_armed=
+  __szp_ran=1
+  __szp_preexec
+}
+
 __szp_precmd() {
-  local ec=$?
+  local ec=$? seen
+  if ((__szp_old)); then
+    seen=$(__szp_number)
+    # A line the DEBUG trap did not see (a lone subshell, for one) still has an exit code: the
+    # history says that one was entered.
+    if [ -n "$__szp_armed" ] && [ -n "$seen" ] && ((10#$seen > 10#${__szp_last:-0})); then __szp_ran=1; fi
+    __szp_armed=
+    __szp_last=$seen
+  fi
   if [ -z "$__szp_first" ]; then
     if [ -n "$__szp_ran" ]; then
       printf '\e]133;D;%s;szp=%s\a' "$ec" "$__szp_nonce"
@@ -95,11 +129,26 @@ __szp_wrap() {
     *"133;A;szp="*) ;;
     *) PS1="\[\e]133;A;szp=${__szp_nonce}\a\]${PS1}\[\e]133;B;szp=${__szp_nonce}\a\]" ;;
   esac
+  # Last thing before the line is read: the next command is the user's.
+  ((__szp_old)) && __szp_armed=1
   return $ec
 }
 
 # The arithmetic part runs in this shell (not a subshell), so the flag is really set.
-PS0='${__szp_dummy:$((__szp_ran=1,0)):0}$(__szp_preexec)'"$PS0"
+if ((__szp_old)); then
+  # A DEBUG trap of the user's own keeps running.
+  __szp_theirs=$(trap -p DEBUG)
+  if [ -n "$__szp_theirs" ]; then
+    eval "__szp_parts=($__szp_theirs)"
+    trap "__szp_debug; ${__szp_parts[2]}" DEBUG
+    unset __szp_parts
+  else
+    trap '__szp_debug' DEBUG
+  fi
+  unset __szp_theirs
+else
+  PS0='${__szp_dummy:$((__szp_ran=1,0)):0}$(__szp_preexec)'"$PS0"
+fi
 # From bash 5.1 each element of an array runs, and each sees the command's own $?. The user's part
 # is element 0, the one that `PROMPT_COMMAND=...` typed later replaces: ours then stay.
 if ((BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1))); then

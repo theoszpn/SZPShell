@@ -20,6 +20,8 @@ export const KIND_ICONS: Record<TerminalKind, LucideIcon> = {
   cmd: SquareDashedBottomCode,
   gitbash: SquareChevronRight,
   wsl: SquareChevronRight,
+  zsh: SquareChevronRight,
+  bash: SquareChevronRight,
   ssh: Network,
   serial: Usb,
   claude: Sparkles,

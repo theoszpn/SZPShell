@@ -5,6 +5,13 @@ import type { ShellFamily } from "../types";
 export const PS_RUN_CHORD = "\x1b[24;6~";
 /** The same, inserting without running. */
 export const PS_INSERT_CHORD = "\x1b[23;6~";
+/** The start of a bracketed paste, as terminals send it. */
+export const PASTE_START = "\x1b[200~";
+/**
+ * What szp.zsh binds to zsh's own paste widget: the box text then reaches the line exactly, even
+ * when the user's setup changes what an ordinary paste inserts (oh-my-zsh quotes addresses).
+ */
+export const ZSH_PASTE_START = "\x1b[299~";
 
 /** CRLF becomes LF; every control character except tab and newline is removed. */
 export function sanitizePaste(text: string): string {
@@ -20,6 +27,10 @@ export interface ShellInput {
   /** Keys were typed at this prompt. The line is cleared whatever this says: keys typed while a
    * command ran (Up, for one) reach the next prompt unseen. */
   dirty: boolean;
+  /** What opens the paste of the box text, when not the usual sequence (zsh). */
+  pasteStart?: string;
+  /** Without bracketed paste, type newlines and tabs as quoted characters (bash 3.2 on macOS). */
+  quotedInsert?: boolean;
 }
 
 export type SubmitPlan =
@@ -40,7 +51,9 @@ export function planSubmit(raw: string, shell: ShellInput): SubmitPlan | null {
     // Ctrl+E, Ctrl+U, always: nothing already on the line may join the box text.
     const clear = "\x05\x15";
     if (!text) return { method: "typed", before: clear, lines: [""] };
-    if (shell.bracketedPaste) return { method: "paste", keys: `${clear}\x1b[200~${text}\x1b[201~\r` };
+    if (shell.bracketedPaste) return { method: "paste", keys: `${clear}${shell.pasteStart ?? PASTE_START}${text}\x1b[201~\r` };
+    // Ctrl+V takes the next key as a plain character: the line holds the text as it was written.
+    if (shell.quotedInsert) return { method: "typed", before: clear, lines: [text.replace(/[\n\t]/g, "\x16$&")] };
     // Typed, a tab would ask for completion instead of being written.
     if (text.includes("\t")) return null;
     return { method: "typed", before: clear, lines: [text.replace(/\n/g, "\r")] };

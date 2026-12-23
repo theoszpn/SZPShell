@@ -4,6 +4,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { detectProject, mergeChosen } from "@szpshell/core/projects/detect.ts";
 import type { Project } from "@szpshell/core/types";
+import { OS } from "../os";
 import type { Storage } from "../storage";
 import * as check from "../validate";
 import { folderView } from "./view";
@@ -54,7 +55,7 @@ export class Projects {
 
   private detect(folder: string) {
     const view = folderView(folder);
-    return view ? detectProject(view) : null;
+    return view ? detectProject(view, OS) : null;
   }
 
   async add(folder: string): Promise<Project | null> {
@@ -116,7 +117,7 @@ export class Projects {
       );
       for (const found of looked) {
         // A folder inside a project already found is part of it.
-        if (found && out.length < MAX_FOUND && !out.some((o) => found.path.toLowerCase().startsWith(`${o.path.toLowerCase()}\\`))) out.push(found);
+        if (found && out.length < MAX_FOUND && !out.some((o) => found.path.toLowerCase().startsWith(`${o.path.toLowerCase()}${path.sep}`))) out.push(found);
       }
     }
     return out;

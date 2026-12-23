@@ -5,6 +5,7 @@ import { Worker } from "node:worker_threads";
 import { findFolders, prepareFolders, type FolderIndex, type FolderRecord } from "@szpshell/core/folders/rank.ts";
 import type { FolderHit, Settings } from "@szpshell/core/types";
 import type { Visit } from "../state";
+import { MAC } from "../os";
 import type { Storage } from "../storage";
 import { onDrive, type Root, type ScanRequest } from "./scan";
 
@@ -66,7 +67,8 @@ export class Folders {
     const chosen = this.sources.settings().indexedRoots;
     if (chosen.length > 0) return chosen.map((p) => ({ path: p, depth: 4 }));
     const home = { path: this.sources.home, depth: 4 };
-    return this.sources.test ? [home] : [home, { path: "C:\\", depth: 2 }];
+    // On macOS the whole disk is not walked: it asks for permission at every protected folder.
+    return this.sources.test || MAC ? [home] : [home, { path: "C:\\", depth: 2 }];
   }
 
   /** Walks the roots again, in a thread. A request during a walk runs one more after it. */

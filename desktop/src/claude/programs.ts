@@ -1,8 +1,10 @@
 // Finds the programs the bridge starts. Only absolute PATH entries and fixed places are searched,
 // never the current folder, and no shell is involved: a launcher script is read to find what it
 // would run.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { isLocalPath } from "@szpshell/core/os";
+import { MAC, OS } from "../os";
 
 export interface Program {
   file: string;
@@ -23,9 +25,19 @@ function isFile(file: string): boolean {
 export function pathFolders(env: Env): string[] {
   const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
   return (key ? (env[key] ?? "") : "")
-    .split(";")
+    .split(MAC ? ":" : ";")
     .map((folder) => folder.replace(/^"|"$/g, ""))
-    .filter((folder) => /^[A-Za-z]:[\\/]/.test(folder));
+    .filter((folder) => isLocalPath(OS, folder));
+}
+
+function isExecutable(file: string): boolean {
+  if (!isFile(file)) return false;
+  try {
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function onPath(env: Env, name: string): string | null {
@@ -37,8 +49,9 @@ export function onPath(env: Env, name: string): string | null {
 }
 
 function nodeScript(script: string, beside: string, env: Env): Program | null {
-  const local = path.join(beside, "node.exe");
-  const node = isFile(local) ? local : onPath(env, "node.exe");
+  const name = MAC ? "node" : "node.exe";
+  const local = path.join(beside, name);
+  const node = isFile(local) ? local : onPath(env, name);
   return node ? { file: node, args: [script] } : null;
 }
 
@@ -69,7 +82,8 @@ export function launcher(file: string, env: Env): Program | null {
   if (/\.exe$/i.test(file)) return { file, args: [] };
   if (/\.(m|c)?js$/i.test(file)) return nodeScript(file, path.dirname(file), env);
   if (/\.(cmd|bat)$/i.test(file)) return fromShim(file, env);
-  return null;
+  // macOS: a program, or a script that names its own interpreter.
+  return MAC && isExecutable(file) ? { file, args: [] } : null;
 }
 
 /**
@@ -78,6 +92,12 @@ export function launcher(file: string, env: Env): Program | null {
  */
 export function findClaude(env: Env): Program | null {
   if (env.SZPSHELL_TEST === "1") return env.SZPSHELL_CLAUDE_BIN ? launcher(env.SZPSHELL_CLAUDE_BIN, env) : null;
+  if (MAC) {
+    // The native installer's place, in case the login shell's PATH does not name it.
+    const usual = env.HOME ? [path.join(env.HOME, ".local", "bin", "claude")] : [];
+    const file = [...pathFolders(env).map((folder) => path.join(folder, "claude")), ...usual].find(isExecutable);
+    return file ? { file, args: [] } : null;
+  }
   for (const folder of pathFolders(env)) {
     const exe = path.join(folder, "claude.exe");
     if (isFile(exe)) return { file: exe, args: [] };
@@ -98,6 +118,12 @@ function gitRoots(env: Env): string[] {
 }
 
 export function findGit(env: Env): string | null {
+  if (MAC) {
+    const git = onPath(env, "git");
+    // Without the developer tools /usr/bin/git only opens a window offering to install them.
+    const stub = git === "/usr/bin/git" && !existsSync("/Library/Developer/CommandLineTools") && !existsSync("/Applications/Xcode.app");
+    return stub ? null : git;
+  }
   return onPath(env, "git.exe") ?? gitRoots(env).map((root) => path.join(root, "cmd", "git.exe")).find(isFile) ?? null;
 }
 

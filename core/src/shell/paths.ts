@@ -14,7 +14,7 @@ export interface PathContext {
 export function familyOf(kind: TerminalKind): ShellFamily | null {
   if (kind === "powershell" || kind === "pwsh") return "powershell";
   if (kind === "cmd") return "cmd";
-  if (kind === "gitbash" || kind === "wsl" || kind === "ssh") return "bash";
+  if (kind === "gitbash" || kind === "wsl" || kind === "zsh" || kind === "bash" || kind === "ssh") return "bash";
   return null;
 }
 
@@ -28,9 +28,13 @@ function join(root: string, rest: string): string {
   return `${base}\\${tail}`;
 }
 
-/** The Windows path of a folder as the shell names it, or null when it has none. */
+/** macOS shells name folders as the system does: nothing to convert. */
+const native = (kind: TerminalKind) => kind === "zsh" || kind === "bash";
+
+/** The system's path of a folder as the shell names it (a Windows path on Windows), or null when it has none. */
 export function toWindowsPath(shellPath: string, context: PathContext): string | null {
   const family = familyOf(context.kind);
+  if (native(context.kind)) return shellPath.startsWith("/") ? shellPath : null;
   if (family === "powershell" || family === "cmd") return DRIVE.test(shellPath) || shellPath.startsWith("\\\\") ? shellPath : null;
   if (!shellPath.startsWith("/")) return null;
   if (context.kind === "wsl") {
@@ -52,6 +56,7 @@ export function toWindowsPath(shellPath: string, context: PathContext): string |
 export function toShellPath(windowsPath: string, context: Pick<PathContext, "kind" | "distro">): string | null {
   const family = familyOf(context.kind);
   if (family === "powershell" || family === "cmd") return windowsPath;
+  if (native(context.kind)) return windowsPath.startsWith("/") ? windowsPath : null;
   const unix = (value: string) => value.replace(/\\/g, "/");
   const drive = /^([A-Za-z]):[\\/]?(.*)$/.exec(windowsPath);
   if (context.kind === "gitbash") {

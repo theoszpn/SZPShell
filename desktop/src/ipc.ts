@@ -1,6 +1,8 @@
 // Every call of the window arrives here and is checked before anything happens.
 import { BrowserWindow, app, clipboard, dialog, ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import type { AppInfo } from "@szpshell/core/api";
+import { capabilities } from "@szpshell/core/os";
+import { MAC, OS } from "./os";
 import { ORIGIN } from "./appProtocol";
 import { CHANNEL } from "./channels";
 import * as files from "./files";
@@ -279,6 +281,7 @@ export function registerIpc(context: IpcContext): void {
   handle("claude.openInSzpflow", (folder) => claude.openInSzpflow(check.driveFolder(folder)));
   handle("system.openWindowsSettings", async (value) => {
     const page = check.settingsPage(value);
+    if (MAC) return false;
     await shell.openExternal(page === "power" ? "ms-settings:powersleep" : "ms-settings:windowsupdate");
     return true;
   });
@@ -287,22 +290,29 @@ export function registerIpc(context: IpcContext): void {
   handle("system.info", async (): Promise<AppInfo> => ({
     version: app.getVersion(),
     platform: "desktop",
+    os: OS,
+    capabilities: capabilities(OS),
     systemLanguage: app.getLocale(),
     home: home.home,
     szpflow: await claude.szpflow(),
     vscode: files.findVsCode() !== null,
-    gitBash: [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA && `${process.env.LOCALAPPDATA}\\Programs`].some(
+    gitBash: !MAC && [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA && `${process.env.LOCALAPPDATA}\\Programs`].some(
       (root) => !!root && files.fileExists(`${root}\\Git\\bin\\bash.exe`),
     ),
     // "10.0.26300"
-    windowsBuild: Number(process.getSystemVersion().split(".")[2]) || null,
+    windowsBuild: MAC ? null : Number(process.getSystemVersion().split(".")[2]) || null,
     testMode: process.env.SZPSHELL_TEST === "1",
   }));
   on("system.notify", (title, body, target) =>
     context.notify(check.text(title, "title", 200), check.text(body, "body", 1000, 0), check.notifyTarget(target)),
   );
   handle("system.serialPorts", () => host.request("serialPorts"));
-  handle("system.setQuickTerminal", (enabled, chord) => context.quick.set(check.bool(enabled, "enabled"), check.text(chord, "chord", 40, 0)));
+  handle("system.setQuickTerminal", (enabled, chord) => {
+    const on = check.bool(enabled, "enabled");
+    const keys = check.text(chord, "chord", 40, 0);
+    // No global shortcut on macOS yet (capabilities): nothing is registered, nothing is reported.
+    return MAC ? { ok: true } : context.quick.set(on, keys);
+  });
   handle("system.copy", (value) => clipboard.writeText(check.input(value, "text", 5_000_000)));
   handle("system.readClipboard", async () => (await clipboard.readText()).slice(0, check.MAX_INPUT));
   on("system.setTitleBarTheme", (dark) => context.setTitleBarTheme(check.bool(dark, "theme")));

@@ -431,7 +431,11 @@ test.describe("resuming a past session", () => {
     await expect(page.getByTestId("past-item")).toHaveCount(1);
     await page.getByTestId("resume-session").click();
     await expect(page.getByTestId("command-line")).toContainText(`--resume ${id}`);
-    expect(existsSync(FACTS.past), "nothing has started").toBe(false);
+    // The first, ended program may still write its last facts after the file was removed (seen 1 run
+    // in 6), so "the file is absent" proved nothing either way. What must hold: no program was started
+    // with --resume, and the app shows no live session, before the button is pressed.
+    expect(readFacts(FACTS.past)?.argv.join(" ") ?? "", "nothing was started with --resume").not.toContain("--resume");
+    expect((await page.evaluate(() => (window as unknown as { __szpTest: { claudeSessions(): Array<{ state: { value: string } }> } }).__szpTest.claudeSessions())).filter((x) => x.state.value !== "ended"), "no live session before the button").toEqual([]);
     await page.getByTestId("start-session").click();
     await expect.poll(() => readFacts(FACTS.past)?.argv.join(" ") ?? "", { timeout: 30_000 }).toContain(`--resume ${id}`);
     unchanged();

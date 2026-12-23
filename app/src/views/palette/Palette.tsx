@@ -1,5 +1,7 @@
 // Ctrl+Shift+P: one field that finds every action, saved command, folder, project and session.
-import { familyOf, textFor } from "@szpshell/core/commands/index";
+import { commandFamily } from "../../lib/os";
+import { appliesHere } from "../../lib/packs";
+import { textFor } from "@szpshell/core/commands/index";
 import type { FolderHit } from "@szpshell/core/types";
 import { Bot, Folder, FolderTree, Search, SquareTerminal, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -54,7 +56,8 @@ function Open() {
   }, [query]);
 
   const lang = currentLanguage();
-  const family = familyOf(activeTerminal()?.info.kind ?? "powershell");
+  const kind = activeTerminal()?.info.kind;
+  const family = commandFamily(kind);
   const { items, run } = useMemo(() => {
     const run = new Map<string, () => unknown>();
     const items: PaletteItem[] = [];
@@ -70,7 +73,7 @@ function Open() {
     }
     for (const project of projects) add({ id: `project-${project.id}`, group: "project", title: project.name, detail: middlePath(project.path, 48) }, () => useUi.getState().show("projects"));
     for (const command of allCommands(stored)) {
-      const text = textFor(command, family);
+      const text = appliesHere(command, kind) ? textFor(command, family) : null;
       if (text !== null) add({ id: `command-${command.id}`, group: "command", title: command.title[lang], detail: text, words: command.tags.join(" ") }, () => insertText(text));
     }
     return { items, run };

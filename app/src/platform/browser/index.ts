@@ -2,10 +2,11 @@
 // localStorage; nothing on the real computer is read or run.
 import type { FilesApi, PlatformApi, StateApi, SystemApi } from "@szpshell/core/api";
 import type { SavedCommand, SavedPrompt, SessionSnapshot, Settings, SshHost, StoredDataInfo, Workspace } from "@szpshell/core/types";
-import { DEFAULT_SETTINGS } from "../../state/defaults";
+import { capabilities, defaultSettings } from "@szpshell/core/os";
 import { HOME, branchOf, createFolder, entryKind, list, readText } from "./disk";
 import { createClaude } from "./claude";
 import { folderSearch } from "./folders";
+import { asMac, isSimulatedMac, MAC_PROFILES } from "./macos";
 import { createProjects } from "./projects";
 import { SERIAL_PORTS } from "./serial";
 import { readJson, removeKey, storedBytes, writeJson } from "./storage";
@@ -21,12 +22,14 @@ function addHistory(text: string, cwd: string | null): void {
   writeJson("history", [...readJson<History>("history", []), { text, cwd, time: Date.now() }].slice(-1000));
 }
 
+const defaults = (): Settings => defaultSettings(isSimulatedMac() ? "macos" : "windows");
+
 const STORED: StoredDataInfo["kind"][] = ["settings", "workspaces", "history", "commands", "projects", "folders"];
 
 const state: StateApi = {
-  settings: async () => ({ ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>("settings", {}) }),
+  settings: async () => ({ ...defaults(), ...readJson<Partial<Settings>>("settings", {}) }),
   async saveSettings(patch) {
-    const next = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>("settings", {}), ...patch };
+    const next = { ...defaults(), ...readJson<Partial<Settings>>("settings", {}), ...patch };
     writeJson("settings", next);
     return next;
   },
@@ -97,7 +100,8 @@ const system: SystemApi = {
   info: async () => ({
     version: __APP_VERSION__,
     platform: "browser",
-    os: "windows",
+    os: isSimulatedMac() ? "macos" : "windows",
+    capabilities: capabilities(isSimulatedMac() ? "macos" : "windows"),
     systemLanguage: navigator.language,
     home: HOME,
     szpflow: false,
@@ -120,7 +124,8 @@ const system: SystemApi = {
 };
 
 export function createBrowserPlatform(): PlatformApi {
-  const terminals = createTerminals();
+  const terminals = createTerminals(isSimulatedMac() ? MAC_PROFILES : undefined);
   const { api: claude } = createClaude(terminals, new URLSearchParams(location.search).get("claude"));
-  return { terminals, state, files, projects: createProjects((id) => terminals.endRunning(id)), claude, system };
+  const simulated = { terminals, state, files, projects: createProjects((id) => terminals.endRunning(id)), claude, system };
+  return isSimulatedMac() ? asMac(simulated) : simulated;
 }

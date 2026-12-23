@@ -1,6 +1,6 @@
 // Commands (SPEC 10.1): the user's own and the packs, for the shell of the active terminal. Insert puts
 // a command in the box; Run submits it with the same checks as Enter.
-import { PACKS, familyOf, textFor } from "@szpshell/core/commands/index";
+import { textFor } from "@szpshell/core/commands/index";
 import { searchCommands } from "@szpshell/core/commands/search";
 import type { Recipe, SavedCommand } from "@szpshell/core/types";
 import { ListOrdered, Plus, Search } from "lucide-react";
@@ -12,6 +12,8 @@ import { Foldable } from "../../components/Text";
 import { currentLanguage, t } from "../../i18n";
 import { useActiveTerminal } from "../../state/active";
 import { allCommands, useCommands } from "../../state/commands";
+import { commandFamily } from "../../lib/os";
+import { appliesHere, visiblePacks } from "../../lib/packs";
 import { SidePanel } from "../../shell/SidePanel";
 import { CommandEditor } from "./CommandEditor";
 import { CommandRow } from "./CommandRow";
@@ -24,7 +26,8 @@ export function CommandsPanel() {
   const loaded = useCommands((s) => s.loaded);
   const stored = useCommands((s) => s.stored);
   const active = useActiveTerminal();
-  const family = familyOf(active?.info.kind ?? "powershell");
+  const family = commandFamily(active?.info.kind);
+  const packs = visiblePacks();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<SavedCommand | "new" | null>(null);
@@ -32,7 +35,7 @@ export function CommandsPanel() {
   const lang = currentLanguage();
   useEffect(() => void useCommands.getState().load(), []);
 
-  const all = allCommands(stored);
+  const all = allCommands(stored).filter((command) => appliesHere(command, active?.info.kind));
   const row = (command: SavedCommand) => <CommandRow key={command.id} command={command} family={family} open={open === command.id} onToggle={() => setOpen(open === command.id ? null : command.id)} onEdit={() => setEditing(command)} />;
   const rows = (commands: SavedCommand[]) => <ul className={styles.list}>{commands.map(row)}</ul>;
   const usable = (commands: SavedCommand[]) => searchCommands(commands, "", lang, family);
@@ -48,7 +51,7 @@ export function CommandsPanel() {
       </button>
     </li>
   );
-  const recipes = PACKS.flatMap((pack) => pack.recipes).filter((r) => r.steps.every((step) => textFor(step, family) !== null));
+  const recipes = packs.flatMap((pack) => pack.recipes).filter((r) => r.steps.every((step) => textFor(step, family) !== null));
 
   let body;
   if (loaded === "loading") body = <div className={styles.note}><Skeleton lines={4} /></div>;
@@ -83,7 +86,7 @@ export function CommandsPanel() {
         <h3 className={styles.heading}>{t("commands.mine")}</h3>
         {mine.length === 0 ? <p className={styles.note}>{t("commands.noMine")}</p> : rows(mine)}
         <h3 className={styles.heading}>{t("commands.packs")}</h3>
-        {PACKS.map((pack) => {
+        {packs.map((pack) => {
           const commands = usable(all.filter((c) => c.source === `pack:${pack.id}` && !c.pinned));
           const own = recipes.filter((r) => pack.recipes.includes(r));
           if (commands.length + own.length === 0) return null;

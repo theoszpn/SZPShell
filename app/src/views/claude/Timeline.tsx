@@ -1,5 +1,6 @@
 // One session over time (SPEC 8.4.4). Subagents share lanes, marks closer than their own width are
 // gathered under a count, and no text is ever laid over other text: a six-hour night stays readable.
+import { primaryKey } from "../../lib/os";
 import type { ClaudeEvent, ClaudeSession, ClaudeSubagent } from "@szpshell/core/types";
 import { Ban, CircleCheck, CircleHelp, CircleX, GitCommitHorizontal, MessageSquare, Minimize2, Minus, Plus, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -108,7 +109,8 @@ function One({ session, sessions }: { session: ClaudeSession; sessions: ClaudeSe
     if (!element) return;
     // Registered by hand: the wheel must be stopped from zooming the whole window.
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey) return;
+      // A trackpad pinch arrives as Control+wheel on every computer.
+      if (!event.ctrlKey && !primaryKey(event)) return;
       event.preventDefault();
       zoomTo(zoom * (event.deltaY < 0 ? 1.25 : 0.8));
     };

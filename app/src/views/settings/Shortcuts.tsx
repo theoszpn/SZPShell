@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Surface";
 import { t } from "../../i18n";
-import { chordOf, chordsOf, chordText, SHORTCUTS, type ShortcutId } from "../../shortcuts";
+import { chordOf, chordsOf, chordText, shortcutList, type ShortcutId } from "../../shortcuts";
 import { useSettings } from "../../state/settings";
 import styles from "./Settings.module.css";
 
@@ -20,7 +20,7 @@ export function Shortcuts() {
     if (event.key === "Escape" || event.key === "Tab") return setRecording(null);
     const chord = chordOf(event);
     if (!chord) return setProblem({ id, text: t("settings.shortcuts.invalid") });
-    const taken = SHORTCUTS.find((s) => s.id !== id && chords[s.id] === chord);
+    const taken = shortcutList().find((s) => s.id !== id && chords[s.id] === chord);
     if (taken) return setProblem({ id, text: t("settings.shortcuts.taken", { name: t(taken.labelKey) }) });
     update({ shortcuts: { ...overrides, [id]: chord } });
     setProblem(null);
@@ -37,7 +37,7 @@ export function Shortcuts() {
     <>
       <p className={styles.hint}>{t("settings.shortcuts.hint")}</p>
       <Card className={styles.card}>
-        {SHORTCUTS.map((shortcut) => (
+        {shortcutList().map((shortcut) => (
           <div key={shortcut.id} className={styles.shortcut}>
             <span className={styles.label}>
               {t(shortcut.labelKey)}

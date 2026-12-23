@@ -1,0 +1,15 @@
+{
+  "welcome.theme.hint@macos": "« Système » suit macOS.",
+  "welcome.sample.prompt@macos": "sam@mac Projets %",
+  "claude.missing.body@macos": "Lancez cette commande dans un terminal, puis revenez ici.",
+  "claude.composer.hint@macos": "⌘↩ envoie. Le brouillon est conservé.",
+  "help.shortcuts.note@macos": "Ils se modifient dans les Réglages. ⌘C copie le texte sélectionné et ⌘V colle. Les touches Contrôle vont au programme : ⌃C l’interrompt.",
+  "settings.shortcuts.invalid@macos": "Utilisez ⌘ avec une touche, ou une touche F. macOS et les champs de texte en gardent quelques-unes, comme ⌘Q.",
+  "settings.font.hint@macos": "Une police installée sur ce Mac. À défaut, SF Mono ou Menlo.",
+  "settings.folders.default@macos": "Aucun choisi : votre dossier personnel est indexé.",
+  "settings.notifications@macos": "Notifications macOS",
+  "link.action.folder@macos": "Afficher dans le Finder",
+  "claude.action.openFolder@macos": "Afficher dans le Finder",
+  "projects.edit.shell@macos": "Toutes les commandes d’un projet s’exécutent dans votre shell.",
+  "projects.confirm.where@macos": "S’exécute dans votre shell, dans {{folder}}"
+}

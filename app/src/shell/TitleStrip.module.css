@@ -15,6 +15,15 @@
   padding-right: max(var(--caption-buttons), calc(100vw - env(titlebar-area-x, var(--zero)) - env(titlebar-area-width, 100vw)));
 }
 
+/* A Mac has its window buttons at the top left: over the rail, and past it into the strip. */
+:global([data-os="macos"]) .strip {
+  padding-left: calc(var(--traffic-lights) - var(--rail-width));
+}
+
+:global([data-os="macos"]) .strip[data-edge] {
+  padding-left: var(--traffic-lights);
+}
+
 .strip button {
   -webkit-app-region: no-drag;
 }

@@ -15,6 +15,8 @@ export interface KeyContext {
   boxActive: boolean;
   hasSelection: boolean;
   isClaude: boolean;
+  /** On a Mac, Control keys are the shell's: copy and paste are Command keys, handled as app shortcuts. */
+  mac?: boolean;
 }
 
 export type KeyRoute =
@@ -41,9 +43,9 @@ export function routeKey(press: KeyPress, context: KeyContext): KeyRoute {
   const altGr = press.altGraph || (press.ctrlKey && press.altKey);
   const plainCtrl = press.ctrlKey && !press.altKey && !press.shiftKey && !altGr;
   const key = press.key.toLowerCase();
-  if (plainCtrl && key === "c" && context.hasSelection) return "copy";
+  if (!context.mac && plainCtrl && key === "c" && context.hasSelection) return "copy";
   // Claude Code pastes images itself: it gets the key.
-  if (plainCtrl && key === "v") return context.isClaude ? "terminal" : "paste";
+  if (!context.mac && plainCtrl && key === "v") return context.isClaude ? "terminal" : "paste";
   if (!context.boxActive) return "terminal";
   if (plainCtrl && key === "r") return "history-search";
   if ((press.ctrlKey && !altGr) || press.metaKey || TERMINAL_KEYS.test(press.key)) return "terminal";

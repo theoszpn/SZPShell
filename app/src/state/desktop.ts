@@ -2,12 +2,13 @@
 import { create } from "zustand";
 import { platform } from "../platform";
 import { useQuick } from "./quick";
-import { useSettings } from "./settings";
+import { currentCapabilities, useSettings } from "./settings";
 
 /** Why the chord in force is not registered. Settings says it beside the shortcut: never over a terminal. */
 export const useQuickProblem = create<{ problem: { reason: "taken" | "invalid"; chord: string } | null }>(() => ({ problem: null }));
 
 export async function applyQuickTerminal(): Promise<"taken" | "invalid" | null> {
+  if (!currentCapabilities().quickTerminal) return null;
   const { enabled, chord } = useSettings.getState().settings.quickTerminal;
   const result = await platform.system.setQuickTerminal(enabled, chord).catch(() => ({ ok: false as const, reason: "invalid" as const }));
   const reason = result.ok ? null : (result.reason ?? "invalid");

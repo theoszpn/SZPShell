@@ -88,6 +88,10 @@
 }
 
 /* The window's buttons are over the top right: the warning stays clear of them. */
+.banner[data-lights] {
+  padding-left: var(--traffic-lights);
+}
+
 .banner[data-caption] {
   min-height: var(--strip-height);
   padding-right: var(--caption-buttons);

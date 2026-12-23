@@ -1,6 +1,7 @@
 // The simulated projects: the real detection (core) over the invented folders.
 import type { ProjectsApi } from "@szpshell/core/api";
 import { detectProject, mergeChosen } from "@szpshell/core/projects/detect";
+import { isSimulatedMac } from "./macos";
 import type { Project } from "@szpshell/core/types";
 import { folder, list, readText } from "./disk";
 import { freePort, portHolder } from "./ports";
@@ -11,6 +12,7 @@ const DISCOVERABLE = ["C:\\Projets\\meteo", "C:\\Projets\\carnet", "C:\\Projets\
 
 function detect(path: string) {
   const join = (relative: string) => `${path}\\${relative.replace(/\//g, "\\")}`;
+  const os = isSimulatedMac() ? "macos" : "windows";
   return detectProject({
     entries: (list(path) ?? []).map((e) => ({ name: e.name, dir: e.dir })),
     read: (relative) => readText(join(relative)),
@@ -19,7 +21,7 @@ function detect(path: string) {
       const parent = full.slice(0, full.lastIndexOf("\\"));
       return (list(parent) ?? []).some((e) => e.path.toLowerCase() === full.toLowerCase());
     },
-  });
+  }, os);
 }
 
 const nameOf = (path: string) => path.split("\\").pop()!;

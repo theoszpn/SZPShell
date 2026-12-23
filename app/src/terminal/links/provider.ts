@@ -1,5 +1,6 @@
 // Files and folders in the output become links once the disk says they exist. xterm asks for one line at
 // a time, on hover, so nothing here runs while the user types or output streams.
+import { primaryKey } from "../../lib/os";
 import type { ILink, ILinkProvider } from "@xterm/xterm";
 import { platform } from "../../platform";
 import { useSettings } from "../../state/settings";
@@ -71,7 +72,7 @@ export function linkProvider(terminal: TerminalController): ILinkProvider {
           range: { start: at(candidate.start), end: at(candidate.end - 1) },
           text: target.target,
           activate(event) {
-            if (event.ctrlKey) void activate(defaultAction(target), target);
+            if (primaryKey(event)) void activate(defaultAction(target), target);
             else useUi.getState().showLinkMenu({ ...target, x: event.clientX, y: event.clientY });
           },
           hover: () => terminal.showTarget(target.line ? `${target.target}:${target.line}` : target.target),

@@ -1,4 +1,5 @@
 // Workspaces, their split trees and the terminal behind each pane.
+import { isMac } from "../lib/os";
 import type { NewSessionOptions, PaneItem, SerialOptions, SessionSnapshot, Workspace } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
@@ -198,7 +199,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const profileId = options.profileId ?? inherited ?? settings.defaultProfileId;
       // A split starts where the split pane is.
       const cwd = profileId === "ssh" || profileId === "serial" ? null : (options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder);
-      const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? "powershell", cwd, title: options.title ?? null, claudeSessionId: null, lastCommand: null, mode: null };
+      const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? (isMac() ? "zsh" : "powershell"), cwd, title: options.title ?? null, claudeSessionId: null, lastCommand: null, mode: null };
       if (options.sshHostId || options.serial) extras.set(pane.id, { ...(options.sshHostId ? { sshHostId: options.sshHostId } : {}), ...(options.serial ? { serial: options.serial } : {}) });
       const id = workspace.id;
       set({ activeId: id });

@@ -4,9 +4,10 @@ import { useModals } from "../../state/modals";
 import { Card } from "../../components/Surface";
 import { Kbd } from "../../components/Feedback";
 import { t } from "../../i18n";
-import { chordsOf, chordText, SHORTCUTS } from "../../shortcuts";
+import { isMac } from "../../lib/os";
+import { chordsOf, chordText, shortcutList } from "../../shortcuts";
 import { STATE_ICONS, STATES as CLAUDE_STATES, stateWord } from "../claude/StateBadge";
-import { useSettings } from "../../state/settings";
+import { useCapabilities, useSettings } from "../../state/settings";
 import page from "../Page.module.css";
 import styles from "./Help.module.css";
 
@@ -20,6 +21,7 @@ const STATES = [
 
 export function HelpView() {
   const chords = chordsOf(useSettings((s) => s.settings.shortcuts));
+  const { serial } = useCapabilities();
   return (
     <div className={page.column} data-testid="view-help">
       <h1 className={page.title}>{t("help.title")}</h1>
@@ -61,7 +63,7 @@ export function HelpView() {
       <p className={page.muted}>{t("help.shortcuts.note")}</p>
       <Card>
         <ul className={styles.keys}>
-          {SHORTCUTS.map((shortcut) => (
+          {shortcutList().map((shortcut) => (
             <li key={shortcut.id}>
               <span>{t(shortcut.labelKey)}</span>
               <Kbd>{chordText(chords[shortcut.id])}</Kbd>
@@ -75,8 +77,8 @@ export function HelpView() {
       <p>{t("settings.privacy.output")}</p>
       <h2 className={page.section}>{t("help.limits")}</h2>
       <p>{t("help.limits.plain")}</p>
-      <p>{t("help.limits.cmd")}</p>
-      <p>{t("help.limits.serial")}</p>
+      {!isMac() && <p>{t("help.limits.cmd")}</p>}
+      {serial && <p>{t("help.limits.serial")}</p>}
       <p>{t("help.limits.claude")}</p>
     </div>
   );

@@ -60,6 +60,8 @@
   /* Room kept at the right of the strip for the Windows caption buttons (desktop only). */
   --caption-buttons: 140px;
   --pane-gap: 4px;
+  /* From the left edge of a Mac window to the end of its close, minimise and zoom buttons. */
+  --traffic-lights: 78px;
   /* The slot under a terminal in improved mode: one line of the input box, or the running line. */
   --input-slot: 40px;
   --input-line: 18px;
@@ -185,6 +187,12 @@
   --shadow-float: 0 0 0 1px rgb(0 0 0 / 7%), 0 18px 48px rgb(0 0 0 / 20%);
 
   color-scheme: light;
+}
+
+/* A Mac has neither Cascadia nor Consolas. The themed scopes declare the font again. */
+[data-os="macos"],
+[data-os="macos"] [data-theme] {
+  --font-mono: "SF Mono", Menlo, ui-monospace, monospace;
 }
 
 [data-theme="dark"] {

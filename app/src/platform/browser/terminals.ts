@@ -9,7 +9,7 @@ import type { SshHost } from "@szpshell/core/types";
 import { FakeShell, type ShellHost } from "./fakeShell";
 import type { Program } from "./program";
 
-const PROFILES: ShellProfile[] = [
+const WINDOWS_PROFILES: ShellProfile[] = [
   { id: "powershell", kind: "powershell", label: "Windows PowerShell" },
   { id: "cmd", kind: "cmd", label: "cmd" },
   { id: "gitbash", kind: "gitbash", label: "Git Bash" },
@@ -57,7 +57,7 @@ export interface BrowserTerminals extends TerminalsApi {
   endRunning(id: string): boolean;
 }
 
-export function createTerminals(): BrowserTerminals {
+export function createTerminals(PROFILES: ShellProfile[] = WINDOWS_PROFILES): BrowserTerminals {
   const entries = new Map<string, Entry>();
   const data = listeners<[string, string]>();
   const info = listeners<[TerminalInfo]>();
@@ -122,7 +122,8 @@ export function createTerminals(): BrowserTerminals {
     const failure = machine ? sshFailure(machine) : null;
     if (make) entry.shell = make(host);
     else if (profile.kind === "serial") entry.shell = new SerialProgram(host);
-    else entry.shell = new FakeShell(profile.kind, options.cwd ?? HOME, nonce, host, machine ? `${machine.user}@raspberrypi` : null);
+    // zsh and bash behave as the one POSIX shell the simulation knows.
+    else entry.shell = new FakeShell(profile.kind === "zsh" || profile.kind === "bash" ? "gitbash" : profile.kind, options.cwd ?? HOME, nonce, host, machine ? `${machine.user}@raspberrypi` : null);
     entries.set(id, entry);
     if (failure) {
       host.data(failure.map((line) => `${line}\r\n`).join(""));

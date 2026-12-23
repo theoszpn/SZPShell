@@ -1,11 +1,16 @@
 // What is known of a project action that was started (SPEC 9), and where it may run. Pure.
-import { PROJECT_SHELL } from "@szpshell/core/projects/detect";
+import { currentOs } from "./os";
+import { joinPath } from "./paths";
+import { projectShell } from "@szpshell/core/os";
 import type { ProjectAction, TerminalKind, TerminalState } from "@szpshell/core/types";
 
 /** The folder an action runs in: the one its confirmation names. */
 export function actionFolder(projectPath: string, cwd: string): string {
-  return cwd ? `${projectPath.replace(/[\\/]+$/, "")}\\${cwd.replace(/\//g, "\\")}` : projectPath;
+  return cwd ? joinPath(projectPath, cwd) : projectPath;
 }
+
+/** The shell project commands are written for: PowerShell on Windows, the user's zsh or bash on a Mac. */
+export const actionShell = (chosenProfile?: string) => projectShell(currentOs(), chosenProfile);
 
 /** Windows paths name the same folder whatever their case, slashes or trailing separator. */
 const normal = (path: string) =>
@@ -21,8 +26,8 @@ export const sameFolder = (a: string | null, b: string): boolean => a !== null &
  * What to do with the pane an action used before: run there, change its folder first, or leave it alone
  * and open another (it is busy, gone, or not the shell project commands are written for).
  */
-export function paneChoice(terminal: { kind: TerminalKind; state: TerminalState; cwd: string | null } | undefined, folder: string): "reuse" | "move" | "new" {
-  if (terminal?.kind !== PROJECT_SHELL || terminal.state !== "prompt") return "new";
+export function paneChoice(terminal: { kind: TerminalKind; state: TerminalState; cwd: string | null } | undefined, folder: string, shell: TerminalKind = actionShell()): "reuse" | "move" | "new" {
+  if (terminal?.kind !== shell || terminal.state !== "prompt") return "new";
   return sameFolder(terminal.cwd, folder) ? "reuse" : "move";
 }
 

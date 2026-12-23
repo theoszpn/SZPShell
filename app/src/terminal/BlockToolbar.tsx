@@ -1,5 +1,6 @@
 // The actions of one block, shown on hover or when the block is chosen with the keyboard.
-import { familyOf } from "@szpshell/core/shell/paths";
+import { commandFamily } from "../lib/os";
+import { lastParts } from "../lib/paths";
 import type { Block, TerminalInfo } from "@szpshell/core/types";
 import { BookmarkPlus, Copy, FoldVertical, Link2, PanelRight, RotateCcw, ScrollText, UnfoldVertical } from "lucide-react";
 import { useState } from "react";
@@ -99,7 +100,7 @@ export function BlockToolbar({ terminal, info, block }: { terminal: TerminalCont
         label={t("blocks.save")}
         data-testid="block-save"
         onClick={() => {
-          void saveCommand(block.command, familyOf(info.kind) ?? "powershell");
+          void saveCommand(block.command, commandFamily(info.kind));
           done();
         }}
       >
@@ -118,7 +119,7 @@ export function BlockToolbar({ terminal, info, block }: { terminal: TerminalCont
             }}
           >
             <span title={target.target}>
-              {target.target.split("\\").slice(-2).join("\\")}
+              {lastParts(target.target)}
               {target.line ? `:${target.line}` : ""}
             </span>
           </MenuItem>

@@ -1,5 +1,6 @@
 // Saved machines reached over SSH (SPEC 10.2), and the short guide to a key. Passwords are asked by
 // ssh itself, in the terminal.
+import { isMac } from "../../lib/os";
 import type { SshHost } from "@szpshell/core/types";
 import { CornerDownLeft, Network, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -51,7 +52,7 @@ export function SshDialog({ onClose }: { onClose: () => void }) {
   const sample = Array.isArray(hosts) && hosts[0] ? `${hosts[0].user}@${hosts[0].host}` : "pi@raspberrypi.local";
   const guide = [
     ["ssh.key.make", "ssh-keygen -t ed25519"],
-    ["ssh.key.send", `Get-Content $HOME\\.ssh\\id_ed25519.pub | ssh ${sample} "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`],
+    ["ssh.key.send", `${isMac() ? "cat ~/.ssh/id_ed25519.pub" : "Get-Content $HOME\\.ssh\\id_ed25519.pub"} | ssh ${sample} "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"`],
     ["ssh.key.test", `ssh ${sample}`],
   ] as const;
 

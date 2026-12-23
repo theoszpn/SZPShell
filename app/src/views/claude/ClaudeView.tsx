@@ -10,6 +10,7 @@ import { Callout } from "../../components/Text";
 import { t } from "../../i18n";
 import { useClaude, type ClaudeMode } from "../../state/claude";
 import { useSettings } from "../../state/settings";
+import { isMac } from "../../lib/os";
 import { useChrome } from "../../shell/chrome";
 import { cx } from "../../components/cx";
 import { useUi } from "../../state/ui";
@@ -17,7 +18,7 @@ import { copyText, hasTerminal, showTerminal } from "./actions";
 import { Dashboard } from "./Dashboard";
 import { Limits } from "./Limits";
 import { byAttention } from "./model/order";
-import { INSTALL_COMMAND } from "./NewSession";
+import { installCommand } from "./NewSession";
 import { Sessions } from "./Sessions";
 import { Timeline } from "./Timeline";
 import styles from "./claude.module.css";
@@ -37,7 +38,7 @@ export function ClaudeView() {
   const desktop = useSettings((s) => s.info?.platform === "desktop");
   const panelOpen = useUi((s) => s.panel !== null);
   // With the top away, the window's own buttons lie over whatever comes first.
-  const caption = desktop && immersive && !panelOpen;
+  const caption = desktop && !isMac() && immersive && !panelOpen;
   const sessions = Object.values(map);
   const asking = sessions.filter((s) => s.state.value === "needs-you").sort(byAttention);
 
@@ -62,8 +63,8 @@ export function ClaudeView() {
           {t("claude.missing.body")}
         </EmptyState>
         <div className={styles.install}>
-          <code>{INSTALL_COMMAND}</code>
-          <IconButton size="s" label={t("claude.missing.copy")} onClick={() => copyText(INSTALL_COMMAND, t("claude.copied"))}>
+          <code>{installCommand()}</code>
+          <IconButton size="s" label={t("claude.missing.copy")} onClick={() => copyText(installCommand(), t("claude.copied"))}>
             <Copy />
           </IconButton>
         </div>
@@ -123,7 +124,7 @@ export function ClaudeView() {
         </header>
       </div>
       {!bridge && (
-        <div className={styles.banner} data-caption={caption || undefined} data-testid="bridge-off">
+        <div className={styles.banner} data-caption={caption || undefined} data-lights={(isMac() && immersive) || undefined} data-testid="bridge-off">
           <Callout tone="warning">
             {t("claude.bridgeOff")}{" "}
             <button type="button" className={styles.link} onClick={() => useUi.getState().show("settings")}>

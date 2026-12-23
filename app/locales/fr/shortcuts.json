@@ -38,5 +38,7 @@
   "key.ArrowLeft": "Flèche gauche",
   "key.ArrowRight": "Flèche droite",
   "shortcut.claude-strip": "Afficher ou masquer les cartes des sessions",
-  "shortcut.claude-details": "Afficher ou masquer les détails de la session"
+  "shortcut.claude-details": "Afficher ou masquer les détails de la session",
+  "shortcut.clear": "Vider le terminal",
+  "shortcut.settings": "Ouvrir les Réglages"
 }

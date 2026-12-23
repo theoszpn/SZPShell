@@ -1,5 +1,6 @@
 // Fetches the candidates of a context. Folders, branches and scripts are kept a few seconds, so that
 // typing never waits for the disk.
+import { isMac } from "../../lib/os";
 import { textFor } from "@szpshell/core/commands/index";
 import type { ShellFamily } from "@szpshell/core/types";
 import { currentLanguage } from "../../i18n";
@@ -77,11 +78,11 @@ export async function suggestionsFor(context: Context, cwd: string | null, famil
     case "folder": {
       const { folder, name } = splitPath(word, family);
       const home = useSettings.getState().info?.home ?? "";
-      const base = folder ? resolvePath(folder, { kind: family === "bash" ? "gitbash" : "powershell", cwd, home }) : cwd;
+      const base = folder ? resolvePath(folder, { kind: isMac() ? "zsh" : family === "bash" ? "gitbash" : "powershell", cwd, home }) : cwd;
       if (!base) return [];
       const entries = await kept(`list:${base}`, () => platform.files.list(base));
       const wanted = (entries ?? []).filter((e) => (context.kind !== "folder" || e.dir) && (name.startsWith(".") || !e.name.startsWith(".")));
-      return proposals(rank(wanted, name, (e) => e.name), (e) => pathValue(word, e.name, e.dir, family), (e) => (e.dir ? `${e.name}\\` : e.name), context.kind);
+      return proposals(rank(wanted, name, (e) => e.name), (e) => pathValue(word, e.name, e.dir, family), (e) => (e.dir ? `${e.name}${isMac() ? "/" : "\\"}` : e.name), context.kind);
     }
   }
 }

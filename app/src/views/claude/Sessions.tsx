@@ -1,5 +1,6 @@
 // The sessions as real terminals (SPEC 8.4): one large, or up to four side by side, with the others in a
 // strip below and the chosen one's details at the right. Both can be put away.
+import { isMac } from "../../lib/os";
 import type { ClaudeSession } from "@szpshell/core/types";
 import { useEffect } from "react";
 import { cx } from "../../components/cx";
@@ -25,6 +26,7 @@ export function Sessions({ sessions }: { sessions: ClaudeSession[] }) {
   const details = useClaude((s) => s.details);
   const immersive = useChrome((s) => s.immersive);
   const desktop = useSettings((s) => s.info?.platform === "desktop");
+  const sidebarHidden = useSettings((s) => s.settings.sidebarHidden);
   // A side panel, further right, is what the window's buttons lie over then.
   const panelOpen = useUi((s) => s.panel !== null);
 
@@ -46,7 +48,8 @@ export function Sessions({ sessions }: { sessions: ClaudeSession[] }) {
 
   return (
     // The window's own buttons lie over the top right when the strip is away: the cells make room.
-    <div className={styles.sessions} data-testid="claude-sessions" data-caption={(desktop && immersive && !panelOpen && bridge) || undefined}>
+    <div className={styles.sessions} data-testid="claude-sessions" data-caption={(desktop && !isMac() && immersive && !panelOpen && bridge) || undefined}
+      data-lights={isMac() && immersive && bridge ? (sidebarHidden ? "edge" : "rail") : undefined}>
       <div className={styles.main}>
         <div className={styles.cells} data-count={shown.length} data-testid="session-cells">
           {shown.map((session) => (

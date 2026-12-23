@@ -18,6 +18,18 @@
   -webkit-app-region: drag;
 }
 
+/* The Mac window buttons take the logo's place. The corner reads as part of the strip beside it. */
+:global([data-os="macos"]) .brand {
+  align-self: stretch;
+  margin-right: calc(-1 * var(--hairline));
+  border-bottom: var(--hairline) solid var(--color-border);
+  background: var(--color-window);
+}
+
+:global([data-os="macos"]) .brand > * {
+  display: none;
+}
+
 .item {
   position: relative;
   display: grid;

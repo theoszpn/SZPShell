@@ -33,7 +33,13 @@ export function Tour({ onClose }: { onClose: () => void }) {
   useEffect(() => card.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus(), [at]);
 
   return createPortal(
-    <div className={target ? styles.layer : `${styles.layer} ${styles.dim}`}>
+    <div
+      className={target ? styles.layer : `${styles.layer} ${styles.dim}`}
+      // A click beside the card would leave the keyboard on the page, with nothing to Tab from.
+      onMouseDown={(event) => {
+        if (!(event.target as Element).closest("button")) event.preventDefault();
+      }}
+    >
       {target && <div className={styles.spotlight} data-testid="tour-spotlight" style={target} />}
       <div
         ref={card}
@@ -46,7 +52,11 @@ export function Tour({ onClose }: { onClose: () => void }) {
         aria-describedby="tour-text"
         data-testid="tour"
         data-step={step.id}
-        onKeyDown={keepFocus}
+        onKeyDown={(event) => {
+          // A held Enter would run through the steps and on into what gets the focus back.
+          if (event.key === "Enter" && event.repeat) event.preventDefault();
+          else keepFocus(event);
+        }}
       >
         <header className={styles.head}>
           <p className={styles.count}>{t("tour.title", { step: at + 1, count: TOUR_STEPS.length })}</p>

@@ -551,3 +551,132 @@ test.describe("narrow cells", () => {
     });
   }
 });
+
+test.describe("a command running beside is never stopped silently", () => {
+  const companionBox = (page: Page) => page.getByTestId("companion-pane").getByTestId("input-box");
+  const sleep = async (page: Page) => {
+    await companionBox(page).fill("sleep 60");
+    await companionBox(page).press("Enter");
+    await expect(page.getByTestId("companion-pane").getByTestId("running-line")).toBeVisible();
+  };
+
+  /** A session with a pane in Terminals and a shell beside it, from the Claude page. */
+  async function withPane(page: Page): Promise<string> {
+    await openApp(page, { query: "claude=simple" });
+    await newTerminal(page);
+    await page.getByTestId("new-menu").click();
+    await page.getByTestId("new-claude").click();
+    await page.getByTestId("start-session").click();
+    await expect(page.getByTestId("pane")).toHaveCount(2);
+    await openClaude(page);
+    await page.getByTestId("session-terminal-beside").click();
+    await expect(companionBox(page)).toBeVisible();
+    const state = await view(page);
+    return state.beside[state.selected!]!.terminalId;
+  }
+
+  test("closing the session's pane asks first, and says why", async ({ page }) => {
+    const terminal = await withPane(page);
+    await sleep(page);
+    await page.getByTestId("rail-terminals").click();
+    const pane = page.getByTestId("pane").filter({ hasNot: page.getByTestId("input-box") });
+    const close = async () => {
+      await pane.getByTestId("pane-header").hover();
+      await pane.getByTestId("close-pane").click();
+    };
+    await close();
+    await expect(page.getByRole("alertdialog")).toContainText("beside the session");
+    await page.getByTestId("dialog-cancel").click();
+    await expect(page.getByTestId("pane")).toHaveCount(2);
+    expect(await terminalIds(page)).toContain(terminal);
+    await close();
+    await page.getByTestId("dialog-confirm").click();
+    await expect(page.getByTestId("pane")).toHaveCount(1);
+    await expect.poll(() => terminalIds(page)).not.toContain(terminal);
+  });
+
+  test("an idle one closes with the pane, without a word about it", async ({ page }) => {
+    const terminal = await withPane(page);
+    await page.getByTestId("rail-terminals").click();
+    const pane = page.getByTestId("pane").filter({ hasNot: page.getByTestId("input-box") });
+    await pane.getByTestId("pane-header").hover();
+    await pane.getByTestId("close-pane").click();
+    const dialog = page.getByRole("alertdialog");
+    if (await dialog.isVisible()) {
+      await expect(dialog).not.toContainText("beside the session");
+      await page.getByTestId("dialog-confirm").click();
+    }
+    await expect.poll(() => terminalIds(page)).not.toContain(terminal);
+  });
+
+  test("off screen, its session's card says that a command runs", async ({ page }) => {
+    await four(page);
+    await page.getByTestId("session-terminal-beside").click();
+    await expect(companionBox(page)).toBeVisible();
+    await sleep(page);
+    const first = (await view(page)).selected!;
+    await expect(page.getByTestId("beside-running")).toHaveCount(0);
+    const other = (await stripIds(page)).find((id) => id !== first)!;
+    await mini(page, other).click();
+    await expect(mini(page, first).getByTestId("beside-running")).toHaveAttribute("title", "A command is running in the terminal beside");
+    await mini(page, first).click();
+    await expect(page.getByTestId("beside-running")).toHaveCount(0);
+  });
+
+  test("closing the shell hands the keyboard back to the session", async ({ page }) => {
+    await openApp(page, { query: "claude=simple" });
+    await newSession(page);
+    await page.getByTestId("session-terminal-beside").click();
+    await expect(companionBox(page)).toBeFocused();
+    await page.getByTestId("close-companion").click();
+    await expect(cells(page).locator(".xterm-helper-textarea")).toBeFocused();
+  });
+
+  test("a panel opened from it gives the keyboard back to it", async ({ page }) => {
+    await openApp(page, { query: "claude=simple" });
+    await newSession(page);
+    await page.getByTestId("session-terminal-beside").click();
+    await expect(companionBox(page)).toBeFocused();
+    await page.keyboard.press("Control+Shift+O");
+    await expect(page.getByTestId("panel-folders")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("panel-folders")).toHaveCount(0);
+    await expect(companionBox(page)).toBeFocused();
+  });
+});
+
+test.describe("sessions without a terminal, and /clear", () => {
+  test("a session without a terminal has no pin", async ({ page }) => {
+    await openApp(page, { query: "claude=limited" });
+    await newSession(page);
+    await expect(page.getByTestId("mini-card")).toHaveCount(2);
+    await expect(pin(page, "outside-1")).toHaveCount(0);
+  });
+
+  test("the new session takes the old one's place and the shell beside it", async ({ page }) => {
+    await openApp(page, { query: "claude=simple" });
+    await newSession(page);
+    await page.getByTestId("session-terminal-beside").click();
+    await expect(page.getByTestId("companion-pane").getByTestId("input-box")).toBeVisible();
+    const before = await view(page);
+    const old = before.selected!;
+    const shell = before.beside[old]!.terminalId;
+    const own = (await sessions(page)).find((s) => s.id === old)!.terminalId;
+    // Claude Code takes a command once it waits for one.
+    await expect.poll(() => terminalText(page, own!), { timeout: 20_000 }).toContain("All 11 tests pass");
+    await cells(page).locator(".xterm-helper-textarea").first().focus();
+    await page.keyboard.type("/clear");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await view(page)).selected).not.toBe(old);
+    const after = await view(page);
+    const next = after.selected!;
+    expect(after.slots).toEqual([next]);
+    expect(after.beside).toEqual({ [next]: expect.objectContaining({ terminalId: shell }) });
+    const all = await sessions(page);
+    expect(all.find((s) => s.id === next)!.terminalId).toBe(own);
+    expect(all.find((s) => s.id === old)!.terminalId).toBeNull();
+    await expect(cells(page)).toHaveCount(1);
+    await expect(page.getByTestId("companion-pane")).toBeVisible();
+    await expect(pin(page, old)).toHaveCount(0);
+  });
+});

@@ -181,7 +181,7 @@ test.describe("the shell beside a session", () => {
     await companionBox(page).press("Enter");
     await expect(companion(page).getByTestId("running-line")).toBeVisible();
     await page.getByTestId("session-details").locator("xpath=ancestor::aside").getByTestId("end-session").click();
-    await expect(page.getByRole("alertdialog")).toContainText("The terminal beside it closes too.");
+    await expect(page.getByRole("alertdialog")).toContainText("A command is still running in the terminal beside the session. It will be stopped too.");
     await page.getByTestId("dialog-confirm").click();
     await gone(page, second, pid2);
     await expect.poll(async () => (await sessions(page))[0]?.state.value, { timeout: 30_000 }).toBe("ended");

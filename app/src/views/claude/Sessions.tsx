@@ -3,7 +3,7 @@
 import type { ClaudeSession } from "@szpshell/core/types";
 import { useEffect } from "react";
 import { cx } from "../../components/cx";
-import { useClaude } from "../../state/claude";
+import { ownTerminal, useClaude } from "../../state/claude";
 import { useSettings } from "../../state/settings";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
@@ -18,6 +18,8 @@ import styles from "./sessions.module.css";
 export function Sessions({ sessions }: { sessions: ClaudeSession[] }) {
   const infos = useTerminals((s) => s.infos);
   const slots = useClaude((s) => s.slots);
+  const owners = useClaude((s) => s.owners);
+  const bridge = useSettings((s) => s.settings.claudeBridge.enabled);
   const selected = useClaude((s) => s.selected);
   const strip = useClaude((s) => s.strip);
   const details = useClaude((s) => s.details);
@@ -26,7 +28,11 @@ export function Sessions({ sessions }: { sessions: ClaudeSession[] }) {
   // A side panel, further right, is what the window's buttons lie over then.
   const panelOpen = useUi((s) => s.panel !== null);
 
-  const arranged = arrangeCells(sessions, slots, selected, (s) => s.terminalId !== null && infos[s.terminalId] !== undefined);
+  const arranged = arrangeCells(sessions, slots, selected, (s) => {
+    const terminalId = ownTerminal({ sessions: { [s.id]: s }, owners }, s.id);
+    // A terminal just lost, and still running, may be about to get its next session: the place waits.
+    return terminalId !== null && infos[terminalId] !== undefined && (s.terminalId !== null || infos[terminalId].state !== "exited");
+  });
   const key = `${arranged.slots.join(",")}|${arranged.selected}`;
   // A chosen session not listed yet (just started) is left chosen: it arrives in a moment.
   const waiting = selected !== null && !sessions.some((s) => s.id === selected);
@@ -40,7 +46,7 @@ export function Sessions({ sessions }: { sessions: ClaudeSession[] }) {
 
   return (
     // The window's own buttons lie over the top right when the strip is away: the cells make room.
-    <div className={styles.sessions} data-testid="claude-sessions" data-caption={(desktop && immersive && !panelOpen) || undefined}>
+    <div className={styles.sessions} data-testid="claude-sessions" data-caption={(desktop && immersive && !panelOpen && bridge) || undefined}>
       <div className={styles.main}>
         <div className={styles.cells} data-count={shown.length} data-testid="session-cells">
           {shown.map((session) => (

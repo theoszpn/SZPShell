@@ -71,3 +71,9 @@ One line each: what, and why. Newest at the bottom.
 - Installer: assisted wizard with SZPShell artwork, per-user forced, no licence page. Preferences are asked in the app on first start (`welcomeSeen`), then a walkthrough, because the installer can only draw classic Windows controls and may not be run during the build.
 - "Start with Windows" is left out: it needs a registry write that cannot be tested under the project rules.
 - e2e expectations that named the old views, rail buttons or the shortcut count (24 to 26) are rewritten for the new design, not loosened.
+- A busy shell beside a session is stopped only by an action that asked first, so a running command is never lost silently. It stays open when Claude exits by itself (owner's choice).
+- The tour makes the app inert, like the welcome: Enter meant for "Next" reached the terminal behind it and could run a draft or answer a permission.
+- Project Stop sends a second Ctrl+C only when the output ends with a "(Y/N)?"-shaped question, checked for 2 s. Why: a blind second one force-killed commands that were stopping cleanly.
+- The installer no longer offers a folder choice: the uninstaller deletes the install folder recursively, and a chosen folder whose name contains "SZPShell" gets no dedicated subfolder.
+- Data of the first builds (%APPDATA%\@szpshell\desktop) is copied once into the new folder, filling in only what is missing; the old folder is never changed.
+- A terminal belongs to one Claude session record: after /clear or /resume the new record takes it and the old one lets go.

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { cx } from "../components/cx";
 import { ScrollRegion } from "../components/ScrollRegion";
 import { t, useLanguage } from "../i18n";
+import { useModals } from "../state/modals";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
 import { ClaudeView } from "../views/claude/ClaudeView";
@@ -39,6 +40,7 @@ export function App() {
   const panel = useUi((s) => s.panel);
   const sidebarHidden = useSettings((s) => s.settings.sidebarHidden);
   const welcome = useSettings((s) => !s.settings.welcomeSeen);
+  const touring = useModals((s) => s.modal?.type === "tour");
   const immersive = useImmersive();
   useShortcuts();
   useAutoHide(immersive);
@@ -59,7 +61,8 @@ export function App() {
 
   return (
     <>
-      <div className={styles.app} inert={welcome}>
+      {/* Neither the welcome nor the tour (both outside this tree) lets anything behind take a key or the focus. */}
+      <div className={styles.app} inert={welcome || touring}>
         {!sidebarHidden && <Rail />}
         <div className={styles.main} data-immersive={immersive || undefined}>
           {immersive && <div className={styles.hotZone} onPointerEnter={() => useChrome.getState().reveal()} />}

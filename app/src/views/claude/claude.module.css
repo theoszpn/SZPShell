@@ -87,6 +87,12 @@
   padding: var(--space-2) var(--space-3) 0;
 }
 
+/* The window's buttons are over the top right: the warning stays clear of them. */
+.banner[data-caption] {
+  min-height: var(--strip-height);
+  padding-right: var(--caption-buttons);
+}
+
 .link {
   padding: 0;
   border: 0;

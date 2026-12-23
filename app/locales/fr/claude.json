@@ -179,6 +179,7 @@
   "claude.beside.close": "Fermer le terminal à côté",
   "claude.beside.header": "En-tête du terminal à côté, {{name}}",
   "claude.beside.resize": "Largeur de la session et du terminal à côté",
+  "claude.beside.running": "Une commande est en cours dans le terminal à côté",
   "claude.beside.failed": "Le terminal n’a pas pu être ouvert.",
   "claude.pin": "Afficher {{name}} à côté",
   "claude.pin.full": "Quatre sessions sont déjà à l’écran",

@@ -6,6 +6,7 @@ import { insertBeside, newId } from "../../lib/tree";
 import { platform } from "../../platform";
 import { attempt, mustSucceed } from "../../state/attempt";
 import { useClaude } from "../../state/claude";
+import { besideBusy, closeBeside } from "../../state/companion";
 import { useTerminals } from "../../state/terminals";
 import { useUi } from "../../state/ui";
 import { activeWorkspace, useWorkspaces } from "../../state/workspaces";
@@ -70,11 +71,14 @@ export async function startSession(options: NewSessionOptions, inPane: boolean):
 
 export async function endSession(session: ClaudeSession): Promise<void> {
   if (!session.terminalId) return;
-  const body = useClaude.getState().beside[session.id] ? `${t("claude.end.body")} ${t("claude.end.beside")}` : t("claude.end.body");
+  const busy = besideBusy(session.id);
+  const beside = useClaude.getState().beside[session.id] ? t(busy ? "confirm.beside.busy" : "claude.end.beside") : null;
+  const body = [t("claude.end.body"), beside].filter(Boolean).join(" ");
   const yes = await useUi.getState().ask({ title: t("claude.end.title", { name: sessionName(session) }), body, action: t("claude.action.end"), danger: true });
   if (!yes) return;
   const terminalId = session.terminalId;
   if ((await attempt(platform.terminals.close(terminalId, true))) === null) return;
+  if (busy) await closeBeside(session.id, true);
   // Its pane, if it had one, goes with it.
   const { terminalOf, closePane } = useWorkspaces.getState();
   const pane = Object.keys(terminalOf).find((each) => terminalOf[each] === terminalId);
@@ -82,9 +86,12 @@ export async function endSession(session: ClaudeSession): Promise<void> {
 }
 
 export async function removeSession(session: ClaudeSession): Promise<void> {
-  const yes = await useUi.getState().ask({ title: t("claude.remove.title", { name: sessionName(session) }), body: t("claude.remove.body"), action: t("claude.action.remove"), danger: true });
+  const busy = besideBusy(session.id);
+  const body = [t("claude.remove.body"), busy ? t("confirm.beside.busy") : null].filter(Boolean).join(" ");
+  const yes = await useUi.getState().ask({ title: t("claude.remove.title", { name: sessionName(session) }), body, action: t("claude.action.remove"), danger: true });
   if (!yes) return;
-  if (!(await useClaude.getState().remove(session.id))) useUi.getState().fail(t("claude.remove.failed"));
+  if (!(await useClaude.getState().remove(session.id))) return useUi.getState().fail(t("claude.remove.failed"));
+  if (busy) await closeBeside(session.id, true);
 }
 
 export function stopSession(session: ClaudeSession): void {

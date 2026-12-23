@@ -6,6 +6,7 @@ import https from "node:https";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ClaudeSession } from "@szpshell/core/types";
 import { AwakeGuard } from "../src/claude/awake";
 import { Registry } from "../src/claude/registry";
 import { EventStore } from "../src/claude/store";
@@ -155,5 +156,34 @@ describe("a session that starts again", () => {
     const second = make(folder);
     await second.load(90);
     expect(second.get("s2")?.tracked.session.source).toBe("limited");
+  });
+});
+
+describe("a terminal whose session changes (/clear, /resume)", () => {
+  const announced: [string, string | null][] = [];
+  const make = () => {
+    const folder = fresh();
+    const output = { session: (s: ClaudeSession) => void announced.push([s.id, s.terminalId]), event: () => undefined, limits: () => undefined, release: () => undefined, discovered: () => undefined };
+    return new Registry(new EventStore(folder), new Storage(folder), output);
+  };
+  const send = (registry: Registry, id: string, name: string, extra: Record<string, unknown> = {}) =>
+    registry.hook({ hook_event_name: name, session_id: id, cwd: "C:\\p", ...extra }, "t-a", null, "t-a");
+  const terminals = (registry: Registry) => Object.fromEntries(registry.list().map((s) => [s.id, s.terminalId]));
+
+  it("passes to the new record, and says so for the old one", async () => {
+    const registry = make();
+    send(registry, "old", "SessionStart", { source: "startup" });
+    announced.length = 0;
+    send(registry, "new", "SessionStart", { source: "clear" });
+    expect(terminals(registry)).toEqual({ old: null, new: "t-a" });
+    expect(announced).toContainEqual(["old", null]);
+    // The old session's end arrives late: it does not take the terminal back.
+    send(registry, "old", "SessionEnd", { reason: "clear" });
+    expect(terminals(registry)).toEqual({ old: null, new: "t-a" });
+    registry.statusLine({ session_id: "old", cwd: "C:\\p" }, "t-a");
+    send(registry, "new", "SessionEnd", { reason: "other" });
+    send(registry, "old", "SessionStart", { source: "resume" });
+    expect(terminals(registry)).toEqual({ old: "t-a", new: null });
+    await registry.flush();
   });
 });

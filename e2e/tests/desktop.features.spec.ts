@@ -178,6 +178,33 @@ test.describe("projects", () => {
     await expect.poll(async () => (await appState(page)).terminals[id!]?.state).toBe("prompt");
   });
 
+  test("Stop sends one Ctrl+C to a command that asks nothing", async ({ szp }) => {
+    const { page } = szp;
+    await add(szp, await freePort());
+    // Takes Ctrl+C as a key and counts them, then ends by itself: a second one would show in the total.
+    const command =
+      "& { [Console]::TreatControlCAsInput = $true; $n = 0; $end = [DateTime]::Now.AddMinutes(2); 'waiting'; " +
+      "while ([DateTime]::Now -lt $end) { while ([Console]::KeyAvailable) { if ([int][Console]::ReadKey($true).KeyChar -eq 3) { $n++; if ($n -eq 1) { $end = [DateTime]::Now.AddSeconds(4) } } }; Start-Sleep -Milliseconds 50 }; " +
+      '[Console]::TreatControlCAsInput = $false; "interrupts: $n" }';
+    await page.evaluate(async (command) => {
+      type Saved = { chosen: object[]; mainActionId?: string };
+      const api = (window as unknown as { szpshell: { projects: { list(): Promise<Saved[]>; save(p: Saved): Promise<unknown> } } }).szpshell.projects;
+      const [project] = await api.list();
+      const action = { id: "count", label: "count", command, cwd: "", role: "start", reason: { key: "", detail: "" }, source: "user", hidden: false, confirmed: true };
+      await api.save({ ...project!, chosen: [action], mainActionId: "count" });
+    }, command);
+    await page.reload();
+    await page.getByTestId("rail-projects").click();
+    await page.getByTestId("project-start").click();
+    await expect.poll(async () => (await terminalIds(page)).length).toBe(1);
+    const [id] = await terminalIds(page);
+    await expect.poll(() => textOf(page, id!), { timeout: 30_000 }).toMatch(/^waiting/m);
+    await page.getByTestId("rail-projects").click();
+    await page.getByTestId("run-stop").click();
+    await expect.poll(() => textOf(page, id!), { timeout: 20_000 }).toMatch(/interrupts: \d/);
+    expect(await textOf(page, id!)).toContain("interrupts: 1");
+  });
+
   test("a busy port names who holds it, and ending it asks first", async ({ szp }) => {
     const { page } = szp;
     const holder = createServer();

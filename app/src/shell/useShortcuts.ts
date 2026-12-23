@@ -4,6 +4,7 @@ import { closeTopOverlay, hasOpenOverlay } from "../components/overlay";
 import { platform } from "../platform";
 import { attempt } from "../state/attempt";
 import { useClaude } from "../state/claude";
+import { useModals } from "../state/modals";
 import { closeBeside, sessionOfPane } from "../state/companion";
 import { useSettings } from "../state/settings";
 import { useUi } from "../state/ui";
@@ -97,8 +98,8 @@ export function useShortcuts(): void {
         event.stopPropagation();
         return;
       }
-      // During the welcome nothing behind it may be opened.
-      if (!useSettings.getState().settings.welcomeSeen) return;
+      // During the welcome and the tour nothing behind them may be opened or changed.
+      if (!useSettings.getState().settings.welcomeSeen || useModals.getState().modal?.type === "tour") return;
       const id = shortcutFor(event, useSettings.getState().settings.shortcuts);
       if (!id || ui.question || ui.danger) return;
       event.preventDefault();

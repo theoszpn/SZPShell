@@ -34,6 +34,10 @@ export function ClaudeView() {
   const bridge = useSettings((s) => s.settings.claudeBridge.enabled);
   const immersive = useChrome((s) => s.immersive);
   const hidden = useChrome((s) => s.hidden);
+  const desktop = useSettings((s) => s.info?.platform === "desktop");
+  const panelOpen = useUi((s) => s.panel !== null);
+  // With the top away, the window's own buttons lie over whatever comes first.
+  const caption = desktop && immersive && !panelOpen;
   const sessions = Object.values(map);
   const asking = sessions.filter((s) => s.state.value === "needs-you").sort(byAttention);
 
@@ -119,7 +123,7 @@ export function ClaudeView() {
         </header>
       </div>
       {!bridge && (
-        <div className={styles.banner}>
+        <div className={styles.banner} data-caption={caption || undefined} data-testid="bridge-off">
           <Callout tone="warning">
             {t("claude.bridgeOff")}{" "}
             <button type="button" className={styles.link} onClick={() => useUi.getState().show("settings")}>

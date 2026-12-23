@@ -28,7 +28,9 @@ export function SessionCell({ session, chosen, several }: { session: ClaudeSessi
   const details = useClaude((s) => s.details);
   const name = sessionName(session);
   // The keyboard stays where the user last put it: in the session or in the shell beside it.
-  const [inBeside, setInBeside] = useState(false);
+  const [wasInBeside, setInBeside] = useState(false);
+  // Once the shell is closed, the keyboard is the session's again.
+  const inBeside = wasInBeside && beside !== undefined;
   // An answerable request is answered on its card: keys must not land in the terminal by habit.
   const asking = Boolean(session.pending[0]?.answerable);
 

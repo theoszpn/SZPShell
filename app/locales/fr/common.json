@@ -113,6 +113,7 @@
   "box.direct": "Saisie directe dans le terminal",
   "link.open": "Cliquer pour ouvrir {{url}}",
   "link.failed": "Ce lien n’a pas pu être ouvert.",
+  "confirm.beside.busy": "Une commande est encore en cours dans le terminal à côté de la session. Elle sera aussi arrêtée.",
   "confirm.closePane.title": "Fermer ce terminal ?",
   "confirm.closePane.body": "Une commande est en cours. Elle sera arrêtée.",
   "confirm.closeWorkspace.title": "Fermer « {{name}} » ?",

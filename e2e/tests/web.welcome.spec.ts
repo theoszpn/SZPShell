@@ -3,7 +3,8 @@
 // app/TESTIDS.md and the owner's redesign, written before any run.
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { appState, axeSerious, newTerminal, openApp, run, terminalIds, test, THEMES } from "./support/web";
+import { appState, axeSerious, blocks, newTerminal, openApp, run, terminalIds, test, THEMES } from "./support/web";
+import { sessions } from "./support/claude";
 
 const welcome = (page: Page) => page.getByTestId("welcome");
 const step = (page: Page, name: string) => page.getByTestId(`welcome-step-${name}`);
@@ -337,5 +338,91 @@ test.describe("the hint under Commands", () => {
     await expect(hint(page)).toHaveCount(0);
     await page.getByTestId("tour-close").click();
     await expect(hint(page)).toBeVisible();
+  });
+});
+
+// Enter is the tour's "Next": nothing behind it may take that key.
+test.describe("the keyboard stays in the tour", () => {
+  const DRAFT = "echo draft-must-not-run";
+  const inCard = (page: Page) => expect.poll(() => page.evaluate(() => document.querySelector("[data-testid=tour]")?.contains(document.activeElement) ?? false)).toBe(true);
+  const asked = async (page: Page) => (await sessions(page)).flatMap((s) => s.pending.map((p) => p.id));
+
+  /** A terminal with a draft in its box, and a Claude Code pane beside it waiting on a permission. */
+  async function setUp(page: Page): Promise<string[]> {
+    await openApp(page, { query: "claude=permission" });
+    await newTerminal(page);
+    await page.getByTestId("new-menu").click();
+    await page.getByTestId("new-claude").click();
+    await page.getByTestId("start-session").click();
+    await expect.poll(async () => (await asked(page)).length, { timeout: 20_000 }).toBe(1);
+    const shell = page.getByTestId("pane").filter({ has: page.getByTestId("input-box") });
+    await shell.getByTestId("input-box").fill(DRAFT);
+    return asked(page);
+  }
+
+  async function walk(page: Page, pending: string[]): Promise<void> {
+    for (const id of TOUR) {
+      await expect(tour(page)).toHaveAttribute("data-step", id);
+      await inCard(page);
+      expect(await page.getByTestId("rail").evaluate((e) => e.closest("[inert]") !== null)).toBe(true);
+      await page.keyboard.press("Enter");
+    }
+    await expect(tour(page)).toHaveCount(0);
+    expect(await asked(page), "the permission was not answered").toEqual(pending);
+    await page.getByTestId("rail-terminals").click();
+    const shell = page.getByTestId("pane").filter({ has: page.getByTestId("input-box") });
+    await expect(shell.getByTestId("input-box")).toHaveValue(DRAFT);
+    expect(await page.locator("[data-testid=block-mark]").count(), "the draft did not run").toBe(0);
+  }
+
+  for (const where of ["box", "claude"] as const) {
+    for (const from of ["Settings", "Help"] as const) {
+      test(`opened from ${from} with the ${where} active`, async ({ page }) => {
+        const pending = await setUp(page);
+        const pane = page.getByTestId("pane").filter({ has: page.getByTestId("input-box") });
+        if (where === "box") await pane.getByTestId("input-box").focus();
+        else await page.getByTestId("pane").filter({ hasNot: page.getByTestId("input-box") }).locator(".xterm-helper-textarea").focus();
+        await page.getByTestId(from === "Help" ? "rail-help" : "rail-settings").click();
+        await page.getByTestId(from === "Help" ? "start-tour" : "settings-tour").click();
+        await expect(tour(page)).toBeVisible();
+        await inCard(page);
+        // App shortcuts wait, and a click beside the card does not take the keyboard away.
+        for (const keys of ["Control+Shift+T", "Control+Shift+P"]) await page.keyboard.press(keys);
+        await expect(page.getByTestId("palette")).toHaveCount(0);
+        await page.mouse.click(5, 5);
+        await inCard(page);
+        await walk(page, pending);
+        expect(await terminalIds(page)).toHaveLength(2);
+      });
+    }
+  }
+
+  test("after the welcome replayed from Settings, one more Enter only goes on in the tour", async ({ page }) => {
+    const pending = await setUp(page);
+    await page.getByTestId("rail-settings").click();
+    await page.getByTestId("welcome-again").click();
+    for (let i = 0; i < 3; i++) await next(page).click();
+    await page.getByTestId("welcome-finish").press("Enter");
+    await expect(tour(page)).toBeVisible();
+    await inCard(page);
+    await page.keyboard.press("Enter");
+    await expect(tour(page)).toHaveAttribute("data-step", TOUR[1]!);
+    await inCard(page);
+    for (let i = 1; i < TOUR.length; i++) await page.keyboard.press("Enter");
+    await expect(tour(page)).toHaveCount(0);
+    expect(await asked(page)).toEqual(pending);
+    await page.getByTestId("rail-terminals").click();
+    await expect(page.getByTestId("input-box")).toHaveValue(DRAFT);
+    await expect(page.locator("[data-testid=block-mark]")).toHaveCount(0);
+  });
+
+  test("the spotlight is seen over the inert app", async ({ page }) => {
+    await openApp(page);
+    await newTerminal(page);
+    await run(page, "echo bloc");
+    expect((await blocks(page)).length).toBe(1);
+    await page.getByTestId("rail-help").click();
+    await page.getByTestId("start-tour").click();
+    await lit(page, "box");
   });
 });

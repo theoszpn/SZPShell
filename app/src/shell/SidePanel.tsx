@@ -4,6 +4,7 @@ import { Pin, PinOff, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { IconButton } from "../components/Button";
 import { t } from "../i18n";
+import { sessionOfPane } from "../state/companion";
 import { useUi } from "../state/ui";
 import { activeWorkspace, useWorkspaces } from "../state/workspaces";
 import styles from "./SidePanel.module.css";
@@ -19,7 +20,8 @@ export function SidePanel({ title, testId, children }: { title: string; testId: 
       if (document.activeElement && document.activeElement !== document.body) return;
       // Not into a pane that is no longer the active one: the panel may just have opened another.
       const pane = before?.closest<HTMLElement>("[data-pane-id]")?.dataset["paneId"];
-      if (!pane || pane === activeWorkspace(useWorkspaces.getState())?.activePaneId) before?.focus();
+      // A shell beside a session belongs to no workspace: it is always the right place to go back to.
+      if (!pane || sessionOfPane(pane) || pane === activeWorkspace(useWorkspaces.getState())?.activePaneId) before?.focus();
     };
   }, []);
   return (

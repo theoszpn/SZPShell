@@ -57,8 +57,37 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
     term.say(header(folder, kit.model));
     const entry: Live = { kit, term, info };
     live.set(id, entry);
+    term.onClear = () => clear(entry, id);
     engine.start(id, run.play(story(kit)));
     return entry;
+  }
+
+  /** `/clear`: the session ends and another takes its terminal. The old one lets go of it first. */
+  function clear(old: Live, oldId: string): void {
+    const id = `sim-${next++}`;
+    old.kit.end();
+    engine.run(oldId)?.cancel();
+    engine.patch(oldId, { terminalId: null });
+    live.delete(oldId);
+    const { folder } = old.kit;
+    const run: Run = new Run(engine, 0, () => followUp(entry.kit));
+    engine.create(id, folder, run.now(), { terminalId: old.info.id });
+    const kit = new Kit(engine, id, folder, run, old.term);
+    kit.model = old.kit.model;
+    old.term.adopt(id);
+    old.term.attachKit(kit);
+    const entry: Live = { kit, term: old.term, info: old.info };
+    live.set(id, entry);
+    old.term.onClear = () => clear(entry, id);
+    engine.start(
+      id,
+      run.play(
+        (function* () {
+          kit.start("clear");
+          yield* followUp(kit);
+        })(),
+      ),
+    );
   }
 
   function preload(): void {

@@ -5,6 +5,8 @@ import { create } from "zustand";
 import { platform } from "../platform";
 import { wantsAwake } from "../views/claude/model/awake";
 import { chooseCell, pinCell, unpinCell } from "../views/claude/model/cells";
+import { receiveSession } from "../views/claude/model/takeover";
+import { useTerminals } from "./terminals";
 
 export type ClaudeMode = "sessions" | "dashboard" | "timeline";
 
@@ -42,6 +44,8 @@ interface ClaudeState {
   installed: boolean;
   version: string | null;
   sessions: Record<string, ClaudeSession>;
+  /** By terminal id, the session that last had it: how `/clear` and `/resume` are recognised. */
+  owners: Record<string, string>;
   limits: Timed<ClaudeLimits> | null;
   /** Events of the sessions whose history was asked for. */
   events: Record<string, ClaudeEvent[]>;
@@ -126,6 +130,7 @@ export const useClaude = create<ClaudeState>((set, get) => ({
   installed: false,
   version: null,
   sessions: {},
+  owners: {},
   limits: null,
   events: {},
   ...kept(),
@@ -138,7 +143,13 @@ export const useClaude = create<ClaudeState>((set, get) => ({
     keep(get());
   },
   select: (id) => set((s) => ({ slots: chooseCell(s.slots, s.selected, id), selected: id })),
-  pin: (id) => set((s) => ({ slots: pinCell(s.slots, id) })),
+  pin: (id) =>
+    set((s) => {
+      // A session without a terminal has nothing to keep beside the others.
+      const known = s.sessions[id];
+      if (known && !(known.terminalId && useTerminals.getState().infos[known.terminalId])) return {};
+      return { slots: pinCell(s.slots, id) };
+    }),
   unpin: (id) => set((s) => unpinCell(s.slots, s.selected, id)),
   toggle(what) {
     set((s) => ({ [what]: !s[what] }) as Pick<ClaudeState, ClaudeToggle>);
@@ -166,14 +177,18 @@ export const useClaude = create<ClaudeState>((set, get) => ({
   async refresh() {
     try {
       const [available, sessions, limits] = await Promise.all([platform.claude.available(), platform.claude.sessions(), platform.claude.limits()]);
-      set((s) => ({
-        loaded: "ready",
-        installed: available.installed,
-        version: available.version,
-        // Updates that arrived while asking are newer than the answer.
-        sessions: { ...Object.fromEntries(sessions.map((each) => [each.id, each])), ...s.sessions },
-        limits: s.limits ?? limits,
-      }));
+      set((s) => {
+        // Updates that arrived while asking are newer than the answer. Oldest first: of two sessions
+        // of one terminal, the latest keeps it.
+        const unknown = sessions.filter((each) => !s.sessions[each.id]).sort((a, b) => a.state.updatedAt - b.state.updatedAt);
+        return {
+          ...unknown.reduce<ClaudeState>(receiveSession, s),
+          loaded: "ready",
+          installed: available.installed,
+          version: available.version,
+          limits: s.limits ?? limits,
+        };
+      });
     } catch {
       set({ loaded: "failed" });
     }
@@ -193,6 +208,11 @@ export const useClaude = create<ClaudeState>((set, get) => ({
   },
 }));
 
+/** The session's terminal, or the one it has just lost and no other session has taken yet. */
+export function ownTerminal(state: Pick<ClaudeState, "sessions" | "owners">, id: string): string | null {
+  return state.sessions[id]?.terminalId ?? Object.keys(state.owners).find((terminalId) => state.owners[terminalId] === id) ?? null;
+}
+
 let connected = false;
 
 /** One subscription for the whole app, so that the rail can say when a session needs the user. */
@@ -207,7 +227,7 @@ export function connectClaude(): void {
     awake = wanted;
     void platform.claude.keepAwake(wanted).catch(() => {});
   });
-  platform.claude.onSession((session) => useClaude.setState((s) => ({ sessions: { ...s.sessions, [session.id]: session } })));
+  platform.claude.onSession((session) => useClaude.setState((s) => receiveSession(s, session)));
   platform.claude.onEvent((event) =>
     useClaude.setState((s) => {
       const known = s.events[event.sessionId];

@@ -12,9 +12,17 @@ export class ClaudeTerm implements Program {
 
   constructor(
     private readonly engine: Engine,
-    private readonly sessionId: string,
+    private sessionId: string,
     private readonly host: ShellHost,
   ) {}
+
+  /** What `/clear` does here: the host of the simulation starts the next session in this terminal. */
+  onClear: (() => void) | null = null;
+
+  /** This terminal now belongs to another session. */
+  adopt(sessionId: string): void {
+    this.sessionId = sessionId;
+  }
 
   attachKit(kit: Kit): void {
     this.kit = kit;
@@ -91,7 +99,8 @@ export class ClaudeTerm implements Program {
       const text = this.line.trim();
       this.line = "";
       this.host.data("\r\n");
-      if (text) this.engine.run(this.sessionId)?.resume(text);
+      if (text === "/clear") this.onClear?.();
+      else if (text) this.engine.run(this.sessionId)?.resume(text);
       else this.host.data(`${paint.dim(">")} `);
     } else if (key === "\x7f" || key === "\b") {
       if (!this.line) return;

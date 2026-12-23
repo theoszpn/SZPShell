@@ -113,6 +113,7 @@
   "box.direct": "Typing directly in the terminal",
   "link.open": "Click to open {{url}}",
   "link.failed": "This link could not be opened.",
+  "confirm.beside.busy": "A command is still running in the terminal beside the session. It will be stopped too.",
   "confirm.closePane.title": "Close this terminal?",
   "confirm.closePane.body": "A command is running. It will be stopped.",
   "confirm.closeWorkspace.title": "Close “{{name}}”?",

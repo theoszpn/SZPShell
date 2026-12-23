@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { isFolderGone } from "../lib/paths";
 import { platform } from "../platform";
 import { attempt } from "./attempt";
-import { useClaude } from "./claude";
+import { ownTerminal, useClaude } from "./claude";
 import { useSettings } from "./settings";
 import { isBusy, useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -79,14 +79,26 @@ export function besideBusy(sessionId: string): boolean {
   return Boolean(entry && isBusy(useTerminals.getState().infos[entry.terminalId]));
 }
 
-/** Ends the shell with its session: removed, or left without its own terminal. */
+/** The sessions of these terminals whose shell beside runs something: closing them must be asked. */
+export function busyBesides(terminalIds: string[]): string[] {
+  const claude = useClaude.getState();
+  return Object.keys(claude.beside).filter((id) => {
+    const own = ownTerminal(claude, id);
+    return own !== null && terminalIds.includes(own) && besideBusy(id);
+  });
+}
+
+/**
+ * Ends the shell with its session: removed, or left without its own terminal. Only an idle one is closed
+ * here. A running command is stopped only by the action that asked the user, which closes it itself.
+ */
 export function connectCompanions(): () => void {
   const offTerminals = useTerminals.subscribe((state, before) => {
     if (state.infos === before.infos) return;
     for (const [sessionId, entry] of Object.entries(useClaude.getState().beside)) {
-      const own = useClaude.getState().sessions[sessionId]?.terminalId;
+      const own = ownTerminal(useClaude.getState(), sessionId);
       if (before.infos[entry.terminalId] && !state.infos[entry.terminalId]) set(sessionId, null);
-      else if (own && before.infos[own] && !state.infos[own]) void closeBeside(sessionId, true);
+      else if (own && before.infos[own] && !state.infos[own] && !besideBusy(sessionId)) void closeBeside(sessionId, true);
     }
   });
   const offSessions = useClaude.subscribe((state, before) => {
@@ -94,7 +106,9 @@ export function connectCompanions(): () => void {
     for (const sessionId of Object.keys(state.beside)) {
       const old = before.sessions[sessionId];
       const now = state.sessions[sessionId];
-      if (old && (!now || (old.terminalId && !now.terminalId))) void closeBeside(sessionId, true);
+      // A terminal that lives on may get its next session (`/clear`): the shell waits for it.
+      const lost = old?.terminalId && !now?.terminalId && !useTerminals.getState().infos[old.terminalId];
+      if (old && (!now || lost) && !besideBusy(sessionId)) void closeBeside(sessionId, true);
     }
   });
   return () => {

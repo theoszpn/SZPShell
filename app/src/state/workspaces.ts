@@ -6,7 +6,7 @@ import { isFolderGone } from "../lib/paths";
 import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
 import { platform } from "../platform";
 import { attempt } from "./attempt";
-import { adoptBeside, sessionOfPane } from "./companion";
+import { adoptBeside, busyBesides, closeBeside, sessionOfPane } from "./companion";
 import { useSettings } from "./settings";
 import { isBusy, useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -241,26 +241,33 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
 
     async closePane(paneId) {
       const terminal = get().terminalOf[paneId];
+      const beside = terminal ? busyBesides([terminal]) : [];
       if (terminal) {
-        const closed = await attempt(platform.terminals.close(terminal, false));
+        // With a command running beside, the question comes first, even for an idle pane.
+        const closed = beside.length > 0 ? false : await attempt(platform.terminals.close(terminal, false));
         if (closed === null) return;
         if (!closed) {
-          const yes = await useUi.getState().ask({ title: t("confirm.closePane.title"), body: t("confirm.closePane.body"), action: t("action.close"), danger: true });
+          const running = beside.length === 0 || isBusy(useTerminals.getState().infos[terminal]);
+          const body = [running ? t("confirm.closePane.body") : null, beside.length > 0 ? t("confirm.beside.busy") : null].filter(Boolean).join(" ");
+          const yes = await useUi.getState().ask({ title: t("confirm.closePane.title"), body, action: t("action.close"), danger: true });
           if (!yes) return;
           if ((await attempt(platform.terminals.close(terminal, true))) === null) return;
         }
       }
       detach(paneId);
+      await Promise.all(beside.map((id) => closeBeside(id, true)));
     },
 
     async closeWorkspace(id) {
       const workspace = get().workspaces.find((w) => w.id === id);
       if (!workspace) return;
       const terminals = panesOf(workspace.root).flatMap((p) => get().terminalOf[p.id] ?? []);
-      if (terminals.some((terminal) => isBusy(useTerminals.getState().infos[terminal]))) {
+      const busy = terminals.some((terminal) => isBusy(useTerminals.getState().infos[terminal]));
+      const beside = busyBesides(terminals);
+      if (busy || beside.length > 0) {
         const yes = await useUi.getState().ask({
           title: t("confirm.closeWorkspace.title", { name: workspace.name }),
-          body: t("confirm.closeWorkspace.body"),
+          body: [busy ? t("confirm.closeWorkspace.body") : null, beside.length > 0 ? t("confirm.beside.busy") : null].filter(Boolean).join(" "),
           action: t("confirm.closeWorkspace.action"),
           danger: true,
         });
@@ -271,6 +278,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         return { workspaces, activeId: s.activeId === id ? (workspaces[0]?.id ?? null) : s.activeId };
       });
       await Promise.all(terminals.map((terminal) => attempt(platform.terminals.close(terminal, true))));
+      await Promise.all(beside.map((id) => closeBeside(id, true)));
     },
 
     newWorkspace() {

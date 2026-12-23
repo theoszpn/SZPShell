@@ -78,6 +78,8 @@ Shortcuts for blocks: `Ctrl+Shift+ArrowUp`/`ArrowDown` choose, `Ctrl+Shift+U` re
 | `claude-sessions`, `session-cells` (`data-count`), `session-cell` (`data-session`, `aria-current` on the chosen), `cell-header` | the Sessions view, 1 to 4 cells |
 | `session-terminal-beside` | in the chosen cell's header, when the session has a terminal and no shell beside it |
 | `cell-unpin` | in a cell's header, with two cells or more |
+| `beside-running` | on a strip card: a command runs in the shell beside a session that is not on screen |
+| `bridge-off` | the warning above the view while the Claude Code bridge is off |
 | `session-strip`, `mini-card` (`data-session`, `aria-current`) | every session, those that need you first; a click shows it in the chosen cell |
 | `mini-pin` (`data-session`) | beside a card: shows the session in a new cell, or takes it off; disabled when four are shown; absent for the only cell |
 | `companion-pane` (`data-terminal-id`, `data-pane-id="beside:<session>"`), `companion-header`, `close-companion` | the shell beside a session; inside it the usual `terminal-screen`, `input-box`, `toggle-mode`. It is not a `pane` |

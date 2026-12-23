@@ -36,6 +36,8 @@ const { parseKept, useClaude } = await import("../src/state/claude");
 const { besidePane, closeBeside, connectCompanions, openBeside, sessionOfPane } = await import("../src/state/companion");
 const { useTerminals } = await import("../src/state/terminals");
 const { useUi } = await import("../src/state/ui");
+const { removeSession } = await import("../src/views/claude/actions");
+const { useWorkspaces } = await import("../src/state/workspaces");
 
 describe("what the view remembers", () => {
   it("turns the two former views into Sessions", () => {
@@ -99,5 +101,70 @@ describe("the shell beside a session", () => {
     useTerminals.getState().drop("own");
     await vi.waitFor(() => expect(useClaude.getState().beside).toEqual({}));
     expect(closed).toEqual([["b1", true]]);
+  });
+});
+
+describe("a command running in the shell beside", () => {
+  const session: ClaudeSession = { ...newSession("s1", "C:\\Projets\\meteo", 0).session, terminalId: "own" };
+  const info = (id: string, state = "prompt") => ({ id, state }) as TerminalInfo;
+  const question = () => useUi.getState().question;
+  let off: (() => void) | undefined;
+
+  beforeEach(async () => {
+    off?.();
+    made.length = closed.length = 0;
+    busy = false;
+    useUi.setState({ question: null });
+    useClaude.setState({ sessions: { s1: session }, beside: {}, slots: ["s1"], selected: "s1", owners: {} });
+    useTerminals.setState({ infos: { own: info("own") } });
+    off = connectCompanions();
+    await openBeside(session);
+    useTerminals.getState().put(info("b1", "running"));
+  });
+
+  const pane = () => {
+    useWorkspaces.setState({ terminalOf: { p1: "own" }, activeId: "w", workspaces: [{ id: "w", name: "w", activePaneId: "p1", maximizedPaneId: null, root: { type: "pane", pane: { id: "p1", profileId: "powershell", kind: "powershell", cwd: null, title: null, claudeSessionId: null, lastCommand: null, mode: null } } }] });
+  };
+
+  for (const [what, close] of [["its pane", () => useWorkspaces.getState().closePane("p1")], ["its workspace", () => useWorkspaces.getState().closeWorkspace("w")]] as const) {
+    it(`is asked about before ${what} closes`, async () => {
+      pane();
+      const refused = close();
+      await vi.waitFor(() => expect(question()).not.toBeNull());
+      expect(question()!.body).toContain("beside");
+      useUi.getState().answer(false);
+      await refused;
+      expect(closed).toEqual([]);
+      const agreed = close();
+      await vi.waitFor(() => expect(question()).not.toBeNull());
+      useUi.getState().answer(true);
+      await agreed;
+      expect(closed).toContainEqual(["own", true]);
+      expect(closed).toContainEqual(["b1", true]);
+      expect(useClaude.getState().beside).toEqual({});
+    });
+  }
+
+  it("is named when the ended session is removed, and stopped only after a yes", async () => {
+    useClaude.setState({ remove: async () => (useClaude.setState({ sessions: {} }), true) });
+    const removing = removeSession(session);
+    await vi.waitFor(() => expect(question()).not.toBeNull());
+    expect(question()!.body).toContain("beside");
+    expect(closed).toEqual([]);
+    useUi.getState().answer(true);
+    await removing;
+    expect(closed).toEqual([["b1", true]]);
+  });
+
+  it("is never stopped without a question when the session's terminal goes", () => {
+    useTerminals.getState().drop("own");
+    expect(closed).toEqual([]);
+    expect(useClaude.getState().beside["s1"]).toBeDefined();
+  });
+
+  it("cannot be pinned once the session has no terminal", () => {
+    useClaude.setState({ sessions: { s1: session, s2: { ...session, id: "s2", terminalId: null } } });
+    useClaude.getState().pin("s2");
+    expect(useClaude.getState().slots).toEqual(["s1"]);
   });
 });

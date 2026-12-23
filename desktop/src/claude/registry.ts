@@ -133,8 +133,11 @@ export class Registry {
     this.changed(record);
   }
 
-  /** The record of a message's session, attached to the terminal it came from. */
-  private attach(id: string, current: Tracked, terminalId: string | null): SessionRecord {
+  /**
+   * The record of a message's session, attached to the terminal it came from. A terminal belongs to
+   * one record: after /clear or /resume the earlier one lets go of it. `name` is the hook's event.
+   */
+  private attach(id: string, current: Tracked, terminalId: string | null, name?: unknown): SessionRecord {
     let record = this.records.get(id);
     const found = !record;
     if (!record) {
@@ -145,9 +148,24 @@ export class Registry {
       this.records.set(id, record);
     }
     record.tracked = current;
-    if (terminalId) current.session.terminalId = terminalId;
+    if (terminalId) this.claim(record, terminalId, found || name === "SessionStart", name === "SessionEnd");
     if (found) this.output.discovered(current.session);
     return record;
+  }
+
+  /**
+   * Hooks do not wait for each other, so a late message of the earlier session must not take the
+   * terminal back: only a session that starts or is new takes it from one that is not over yet.
+   */
+  private claim(record: SessionRecord, terminalId: string, starting: boolean, ending: boolean): void {
+    const held = [...this.records.values()].filter((other) => other !== record && other.tracked.session.terminalId === terminalId);
+    const over = held.every(({ tracked }) => tracked.session.state.value === "ended" || tracked.session.state.value === "error");
+    if (held.length > 0 && (ending || !(starting || over))) return;
+    for (const other of held) {
+      other.tracked = { ...other.tracked, session: { ...other.tracked.session, terminalId: null } };
+      this.changed(other);
+    }
+    record.tracked.session.terminalId = terminalId;
   }
 
   /**
@@ -167,7 +185,8 @@ export class Registry {
       }
       const current = this.records.get(id)?.tracked ?? null;
       const applied = applyHook(current, message, this.now(), requestId ? { requestId } : {});
-      if (applied) this.apply(this.attach(id, applied.tracked, terminalId), applied);
+      const name = (message as { hook_event_name?: unknown }).hook_event_name;
+      if (applied) this.apply(this.attach(id, applied.tracked, terminalId, name), applied);
     }
     // A request no card shows is not held: the terminal's dialog is the only place to answer it.
     if (requestId && !(id !== null && this.records.get(id)?.tracked.session.pending.some((p) => p.id === requestId))) this.output.release(requestId);

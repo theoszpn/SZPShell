@@ -68,12 +68,22 @@ interface ProjectsState {
 }
 
 const STOP_WAIT = 3000;
-/** How long after Stop a second Ctrl+C is sent when the command is still running. */
-const SECOND_INTERRUPT = 700;
+/** How long after Stop the output is watched for cmd's batch question. */
+const QUESTION_WAIT = 2000;
+const QUESTION_POLL = 100;
 const POLL = 700;
 const PROBE_EVERY = 1400;
 const ADDRESS_WAIT = 60_000;
 const FOLDER_WAIT = 10_000;
+
+/** "(Y/N)?", "(O/N) ?": cmd's question after Ctrl+C in a batch file, in the system's language. */
+const BATCH_QUESTION = /\([A-Za-zÀ-ÿ]\s*\/\s*[A-Za-zÀ-ÿ]\)\s*\?\s*$/;
+const questionsIn = (output: string) => output.split("\n").filter((line) => BATCH_QUESTION.test(line)).length;
+
+/** True when the output ends with a batch question that was not there in `before`. */
+export function asksToEndBatch(output: string, before = ""): boolean {
+  return BATCH_QUESTION.test(output.trimEnd().split("\n").at(-1)!) && questionsIn(output) > questionsIn(before);
+}
 
 /** The panes and blocks of each run, kept outside the state: nothing renders from them. */
 const panes = new Map<string, string>();
@@ -93,6 +103,29 @@ export const useProjects = create<ProjectsState>((set, get) => {
       return next === run ? {} : { runs: { ...s.runs, [key]: next } };
     });
 
+  /** The block of the run's own command in its terminal, once the shell has marked it. */
+  const ownBlock = (key: string, terminalId: string) => {
+    const keeper = existingController(terminalId)?.blocks;
+    const block = keeper?.blocks().at(-1);
+    return block && block.id !== firstBlock.get(key) ? { block, output: keeper!.outputText(block.id) } : null;
+  };
+
+  /**
+   * npm.cmd and the other .cmd launchers answer Ctrl+C with a question, which a second Ctrl+C ends in
+   * any language. It is sent only once the question shows: a program that shuts down cleanly on the
+   * first one (a server, docker compose) would be killed by a second.
+   */
+  const endBatchQuestion = (key: string, terminalId: string, before: string) => {
+    const since = Date.now();
+    const look = () => {
+      const run = get().runs[key];
+      if (!run || !isLive(run) || run.terminalId !== terminalId) return;
+      if (asksToEndBatch(ownBlock(key, terminalId)?.output ?? "", before)) return existingController(terminalId)?.interrupt();
+      if (Date.now() - since < QUESTION_WAIT) setTimeout(look, QUESTION_POLL);
+    };
+    setTimeout(look, QUESTION_POLL);
+  };
+
   /** Reads what the running actions printed: their end, an address, a busy port. */
   const poll = () => {
     const live = Object.entries(get().runs).filter(([, run]) => isLive(run) || run.busyPort === null);
@@ -102,10 +135,9 @@ export const useProjects = create<ProjectsState>((set, get) => {
     }
     for (const [key, run] of live) {
       const info = useTerminals.getState().infos[run.terminalId];
-      const keeper = existingController(run.terminalId)?.blocks;
-      const block = keeper?.blocks().at(-1);
-      const own = block && block.id !== firstBlock.get(key) ? block : null;
-      const output = own ? keeper!.outputText(own.id) : "";
+      const found = ownBlock(key, run.terminalId);
+      const own = found?.block;
+      const output = found?.output ?? "";
       if (output) {
         const busyPort = findBusyPort(output);
         dispatch(key, { type: "output", url: busyPort === null ? findLocalAddress(output) : null, busyPort });
@@ -327,14 +359,10 @@ export const useProjects = create<ProjectsState>((set, get) => {
       const run = get().runs[key];
       if (!run) return;
       dispatch(key, { type: "stop" });
+      const before = ownBlock(key, run.terminalId)?.output ?? "";
       existingController(run.terminalId)?.interrupt();
-      // npm.cmd and the other .cmd launchers answer Ctrl+C with "Terminate batch job (Y/N)?" in the
-      // system's language. A second Ctrl+C ends that question in any language; for a program that
-      // already stopped, the run is no longer live and nothing is sent.
-      setTimeout(() => {
-        const now = get().runs[key];
-        if (now && isLive(now) && now.terminalId === run.terminalId) existingController(run.terminalId)?.interrupt();
-      }, SECOND_INTERRUPT);
+      // Pressed again while stopping, the key goes through but one watch is enough.
+      if (run.phase === "running") endBatchQuestion(key, run.terminalId, before);
       setTimeout(() => dispatch(key, { type: "stop-timeout" }), STOP_WAIT);
       timer ??= setInterval(poll, POLL);
     },

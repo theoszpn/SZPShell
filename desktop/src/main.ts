@@ -12,6 +12,7 @@ import { Folders } from "./folders";
 import { HostClient } from "./hostClient";
 import type { HostConfig } from "./hostProtocol";
 import { registerIpc } from "./ipc";
+import { copyEarlierData } from "./migrate";
 import { Projects } from "./projects/store";
 import { State } from "./state";
 import { Storage } from "./storage";
@@ -87,6 +88,12 @@ function createWindow(closing: Closing): BrowserWindow {
 }
 
 async function start(): Promise<void> {
+  // Before anything reads the data folder: the first builds kept it elsewhere.
+  if (app.isPackaged && !dataOverride) {
+    const earlier = path.join(app.getPath("appData"), "@szpshell", "desktop");
+    const copied = await copyEarlierData(earlier, app.getPath("userData")).catch((error: unknown) => console.error("earlier data:", error));
+    if (copied?.failed.length) console.error("earlier data, not copied:", copied.failed.join(", "));
+  }
   const storage = new Storage(app.getPath("userData"));
   await storage.removeStaleTemporaryFiles();
   const state = new State(storage);

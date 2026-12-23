@@ -97,13 +97,15 @@ for (const shell of SHELLS) {
     await once(spawn, shell, true, folder);
     const bare: number[] = [];
     const integrated: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    // Nine alternating pairs and the median of each: one slow start of a shell (they vary by
+    // ±150 ms from run to run on this laptop) must not decide the result. The target is unchanged.
+    for (let i = 0; i < 9; i++) {
       bare.push(await once(spawn, shell, false, folder));
       integrated.push(await once(spawn, shell, true, folder));
     }
-    const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-    const added = mean(integrated) - mean(bare);
-    console.log(`${shell.name}: bare ${mean(bare).toFixed(0)} ms, with SZPShell's integration ${mean(integrated).toFixed(0)} ms, added ${added.toFixed(0)} ms`);
+    const median = (values: number[]) => [...values].sort((x, y) => x - y)[Math.floor(values.length / 2)]!;
+    const added = median(integrated) - median(bare);
+    console.log(`${shell.name}: bare ${median(bare).toFixed(0)} ms, with SZPShell's integration ${median(integrated).toFixed(0)} ms, added ${added.toFixed(0)} ms (medians of 9)`);
     expect(added).toBeLessThan(300);
   });
 }

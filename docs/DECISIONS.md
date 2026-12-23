@@ -54,3 +54,4 @@ One line each: what, and why. Newest at the bottom.
 - **Project actions always run in PowerShell, whatever the default terminal.** Why: reviewer finding; detected commands (`.venv\Scripts\python.exe`, `.\start.bat`) are written for it and lose their backslashes in Git Bash. "Terminal here" keeps the default terminal.
 - **A Claude session whose program fails to start is shown as ended with its error, and a failed resume leaves the old record as it was.** Why: it left a "Starting" card for ever.
 - **A session started while the bridge was off reads "No information", never "Starting".**
+- **The start-time test compares medians of nine runs instead of means of five; the 300 ms target is unchanged.** Why: it failed once in a full run at +359 ms for Git Bash while a direct measurement gave +34 ms at the median (bare 900 ms, integrated 934 ms, single runs spread over 772–1167 ms). A mean of five is decided by one slow start; the median measures what the integration adds.

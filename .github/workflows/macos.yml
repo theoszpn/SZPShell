@@ -93,3 +93,38 @@ jobs:
             desktop/release/SZPShell-*.dmg
             desktop/release/SZPShell-*.zip
           if-no-files-found: error
+
+  # The arm64 app that ships is the one rebuilt on Intel above: here it is launched, once, on its own
+  # processor. It runs after the upload, so it never holds the builds back.
+  verify-arm64:
+    needs: packages
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: SZPShell-macos
+          path: ${{ runner.temp }}/builds
+      - name: Smoke test of the app from the arm64 dmg
+        run: |
+          image=$(ls "$RUNNER_TEMP"/builds/*arm64*.dmg)
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" "$image"
+          ditto "$RUNNER_TEMP/image/SZPShell.app" "$RUNNER_TEMP/SZPShell.app"
+          hdiutil detach "$RUNNER_TEMP/image"
+          lipo -archs "$RUNNER_TEMP/SZPShell.app/Contents/MacOS/SZPShell"
+          SZPSHELL_EXE="$RUNNER_TEMP/SZPShell.app/Contents/MacOS/SZPShell" npm run e2e:desktop:smoke
+        env:
+          SZP_TRACE: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-arm64-dmg
+          path: |
+            e2e/test-results
+            e2e/shots
+          if-no-files-found: warn

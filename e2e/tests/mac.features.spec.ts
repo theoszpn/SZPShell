@@ -85,7 +85,8 @@ test.describe("projects", () => {
 
   /** A node program of this test's own that listens on a free port and says which. */
   async function listener(): Promise<{ child: ChildProcess; port: number }> {
-    const program = 'const s = require("node:http").createServer(); s.listen(0, () => console.log(s.address().port)); setTimeout(() => process.exit(0), 150000);';
+    // Written, not logged: the test runner's colour settings would dress a logged number in escape codes.
+    const program = 'const s = require("node:http").createServer(); s.listen(0, () => process.stdout.write(s.address().port + "\\n")); setTimeout(() => process.exit(0), 150000);';
     const child = spawn(process.execPath, ["-e", program], { stdio: ["ignore", "pipe", "inherit"] });
     const port = await new Promise<number>((resolve, reject) => {
       child.stdout!.once("data", (data) => resolve(Number(String(data).trim())));

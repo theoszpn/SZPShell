@@ -6,6 +6,9 @@ export interface Segment {
   path: string;
 }
 
+/** The desktop refuses to start anything in a folder that is gone (it never starts it elsewhere). */
+export const isFolderGone = (error: unknown): boolean => String(error instanceof Error ? error.message : error).includes("folder-not-found");
+
 /** `C:\Projets\meteo`, `\\wsl.localhost\Ubuntu\home\sam` or `/home/sam`, cut into clickable parts. */
 export function segments(path: string): Segment[] {
   const windows = path.includes("\\") || /^[A-Za-z]:/.test(path);

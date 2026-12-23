@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { claudeNotice, commandNotice, looksLikeQuestion } from "../src/lib/notifyRules";
 import { searchPalette, type PaletteItem } from "../src/lib/palette";
 import { withPort } from "../src/lib/ports";
-import { isLive, runNext, startRun } from "../src/lib/projectRun";
+import { actionFolder, isLive, paneChoice, runNext, sameFolder, startRun, withCommand } from "../src/lib/projectRun";
 import { fillParts, recipeNext, recipeParts, startRecipe } from "../src/lib/recipe";
 import { stampLines } from "../src/lib/stamps";
 import { contextOf, pathValue, rank, splitPath } from "../src/lib/suggest";
@@ -34,11 +34,39 @@ describe("suggestion context", () => {
     expect(pathValue("", "Mes notes", true, "powershell")).toBe("'Mes notes\\'");
     expect(pathValue("", "l'été", false, "bash")).toBe("'l'\\''été'");
     expect(pathValue("src/a", "app.ts", false, "powershell")).toBe("src/app.ts");
-    expect(splitPath('"C:\\Mes documents\\no')).toEqual({ folder: "C:\\Mes documents\\", name: "no", quote: '"' });
+    expect(splitPath('"C:\\Mes documents\\no', "powershell")).toEqual({ folder: "C:\\Mes documents\\", name: "no" });
   });
   it("ranks what starts with the word first, without accents, and drops the word itself", () => {
     expect(rank(["remise", "été", "Releves", "pre-releves", "main"], "re", (v) => v)).toEqual(["remise", "Releves", "pre-releves"]);
     expect(rank(["main", "mainline"], "main", (v) => v)).toEqual(["mainline"]);
+  });
+});
+
+describe("where a project action runs", () => {
+  const folder = actionFolder("C:\\Projets\\meteo", "");
+  it("names the folder the confirmation names", () => {
+    expect(actionFolder("C:\\Projets\\meteo", "app/web")).toBe("C:\\Projets\\meteo\\app\\web");
+    expect(actionFolder("C:\\", "app")).toBe("C:\\app");
+  });
+  it("reuses a pane only at its prompt in that very folder", () => {
+    expect(paneChoice({ state: "prompt", cwd: "c:/projets/METEO/" }, folder)).toBe("reuse");
+    expect(paneChoice({ state: "prompt", cwd: "C:\\Projets" }, folder)).toBe("move");
+    expect(paneChoice({ state: "prompt", cwd: "C:\\Projets\\meteo\\src" }, folder)).toBe("move");
+    expect(paneChoice({ state: "prompt", cwd: null }, folder)).toBe("move");
+    for (const state of ["running", "starting", "fullscreen", "exited"] as const) expect(paneChoice({ state, cwd: folder }, folder), state).toBe("new");
+    expect(paneChoice(undefined, folder)).toBe("new");
+    expect(sameFolder("C:\\", "c:\\")).toBe(true);
+  });
+});
+
+describe("an edited project command", () => {
+  const detected = { id: "start-dev", label: "dev", command: "npm run dev", role: "start" as const, cwd: "", reason: { key: "projects.reason.packageScript", detail: "dev" }, source: "detected" as const, hidden: false, confirmed: true };
+  it("becomes the user's own and is shown again", () => {
+    expect(withCommand(detected, "npm run dev -- --port 5200", true)).toMatchObject({ source: "user", confirmed: false });
+    expect(withCommand({ ...detected, source: "user" }, "npm start", false)).toMatchObject({ source: "user", confirmed: true });
+  });
+  it("typed back, is the detected one again", () => {
+    expect(withCommand(detected, "npm run dev", true)).toBe(detected);
   });
 });
 

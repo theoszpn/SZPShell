@@ -23,6 +23,26 @@
   gap: var(--space-2);
 }
 
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--ink-danger);
+  font-size: var(--text-caption);
+}
+
+.problem svg {
+  flex: none;
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.problem > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--project-card-min)), 1fr));

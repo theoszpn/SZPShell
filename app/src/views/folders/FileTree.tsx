@@ -10,7 +10,7 @@ import { VirtualList } from "../../components/VirtualList";
 import { t } from "../../i18n";
 import { middlePath } from "../../lib/paths";
 import { platform } from "../../platform";
-import { insertText } from "../../state/active";
+import { insertPath } from "../../state/active";
 import { attempt, mustSucceed } from "../../state/attempt";
 import { useSettings } from "../../state/settings";
 import { useUi } from "../../state/ui";
@@ -23,9 +23,6 @@ interface Row {
 }
 
 type Listing = DirEntry[] | "loading" | "failed";
-
-/** Quoted only when the name needs it; the same quoting is valid in PowerShell and bash for plain names. */
-const quoted = (path: string) => (/[\s&()';$`]/.test(path) ? `"${path}"` : path);
 
 export function FileTree({ root }: { root: string; paneId: string }) {
   const [listings, setListings] = useState<Record<string, Listing>>({});
@@ -131,7 +128,7 @@ export function FileTree({ root }: { root: string; paneId: string }) {
         <MenuItem icon={<Copy />} onSelect={act((e) => void attempt(platform.system.copy(e.path), "error.clipboard"))}>
           {t("link.action.copy")}
         </MenuItem>
-        <MenuItem icon={<CornerDownLeft />} onSelect={act((e) => insertText(quoted(e.path)))}>
+        <MenuItem icon={<CornerDownLeft />} onSelect={act((e) => insertPath(e.path))}>
           {t("folders.insert")}
         </MenuItem>
         {menu?.entry.dir && (

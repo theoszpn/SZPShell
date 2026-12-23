@@ -31,7 +31,9 @@ export function checkText(check: NightCheck): CheckText {
     }
     case "awake": {
       const on = bool(facts["on"]);
-      return line(on !== null, say(on === null ? "unknown" : on ? "ok" : "off"), "power");
+      // Before the night starts nothing holds the computer yet: this line is a promise, not a warning.
+      const words = line(on !== null, say(on === null ? "unknown" : on ? "ok" : "will"), "power");
+      return on === null ? words : { ...words, state: "ok" };
     }
     case "windows-update": {
       const restart = bool(facts["restartPending"]);

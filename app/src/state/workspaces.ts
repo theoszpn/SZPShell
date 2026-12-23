@@ -1,7 +1,8 @@
 // Workspaces, their split trees and the terminal behind each pane.
-import type { PaneItem, SerialOptions, SessionSnapshot, Workspace } from "@szpshell/core/types";
+import type { NewSessionOptions, PaneItem, SerialOptions, SessionSnapshot, Workspace } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
+import { isFolderGone } from "../lib/paths";
 import { findPane, insertBeside, movePane, newId, panesOf, removePane, resize, updatePane, type Side } from "../lib/tree";
 import { platform } from "../platform";
 import { attempt } from "./attempt";
@@ -36,6 +37,9 @@ interface WorkspacesState {
   /** Pane id to terminal id. A pane without one is starting, or failed. */
   terminalOf: Record<string, string>;
   failed: Record<string, true>;
+  /** Failed panes whose folder is gone: the pane says which, and offers the home folder. */
+  missing: Record<string, string>;
+  openInHome: (paneId: string) => Promise<void>;
   /** After Resume: the last command of a pane, offered for insertion, never run. */
   offers: Record<string, { command: string | null; claudeSessionId: string | null }>;
 
@@ -63,6 +67,9 @@ interface WorkspacesState {
   /** Continues the Claude Code session of a restored pane. False when it could not be started. */
   continueClaude: (paneId: string) => Promise<boolean>;
 }
+
+/** What "Continue" starts: shown as a command line before the click, then run as it is. */
+export const resumeOptions = (folder: string, resumeId: string): NewSessionOptions => ({ folder, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId });
 
 export const activeWorkspace = (s: { workspaces: Workspace[]; activeId: string | null }): Workspace | null => s.workspaces.find((w) => w.id === s.activeId) ?? null;
 
@@ -134,6 +141,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
     previous: null,
     terminalOf: {},
     failed: {},
+    missing: {},
     offers: {},
 
     async init() {
@@ -183,7 +191,7 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const inherited = options.beside && source && !["ssh", "serial", "claude"].includes(source.profileId) ? source.profileId : null;
       const profileId = options.profileId ?? inherited ?? settings.defaultProfileId;
       // A split starts where the split pane is.
-      const cwd = options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder;
+      const cwd = profileId === "ssh" || profileId === "serial" ? null : (options.cwd ?? (options.beside ? (info?.cwd ?? source?.cwd) : null) ?? settings.startFolder);
       const pane: PaneItem = { id: newId("pane"), profileId, kind: source?.kind ?? "powershell", cwd, title: options.title ?? null, claudeSessionId: null, lastCommand: null, mode: null };
       if (options.sshHostId || options.serial) extras.set(pane.id, { ...(options.sshHostId ? { sshHostId: options.sshHostId } : {}), ...(options.serial ? { serial: options.serial } : {}) });
       const id = workspace.id;
@@ -208,7 +216,8 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const { settings } = useSettings.getState();
       set((s) => {
         const { [paneId]: _gone, ...failed } = s.failed;
-        return { failed };
+        const { [paneId]: _folder, ...missing } = s.missing;
+        return { failed, missing };
       });
       try {
         const info = await platform.terminals.create({ ...(await connection(pane)), profileId: pane.profileId, cwd: pane.cwd, title: pane.title, cols: 80, rows: 24, mode: pane.mode ?? settings.defaultMode, paneId });
@@ -218,8 +227,9 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
         if (!useTerminals.getState().infos[info.id]) useTerminals.getState().put(info);
         set((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: info.id } }));
         change(workspaceOfPane(get().workspaces, paneId)!.id, (w) => ({ root: updatePane(w.root, paneId, { kind: info.kind, profileId: info.profileId }) }));
-      } catch {
-        set((s) => ({ failed: { ...s.failed, [paneId]: true } }));
+      } catch (error) {
+        const gone = isFolderGone(error) && pane.cwd ? { [paneId]: pane.cwd } : {};
+        set((s) => ({ failed: { ...s.failed, [paneId]: true }, missing: { ...s.missing, ...gone } }));
       }
     },
 
@@ -363,9 +373,11 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       const workspace = workspaceOfPane(get().workspaces, paneId);
       const pane = workspace && findPane(workspace.root, paneId);
       if (!pane?.cwd || !pane.claudeSessionId) return false;
-      const started = await platform.claude
-        .start({ folder: pane.cwd, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId: pane.claudeSessionId }, 80, 24, paneId)
-        .catch(() => null);
+      const folder = pane.cwd;
+      const started = await platform.claude.start(resumeOptions(folder, pane.claudeSessionId), 80, 24, paneId).catch((error: unknown) => {
+        if (isFolderGone(error)) set((s) => ({ missing: { ...s.missing, [paneId]: folder } }));
+        return null;
+      });
       if (!started) return false;
       if (!workspaceOfPane(get().workspaces, paneId)) {
         void attempt(platform.terminals.close(started.id, true));
@@ -375,6 +387,15 @@ export const useWorkspaces = create<WorkspacesState>((set, get) => {
       set((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: started.id } }));
       change(workspaceOfPane(get().workspaces, paneId)!.id, (current) => ({ root: updatePane(current.root, paneId, { claudeSessionId: started.claudeSessionId }) }));
       return true;
+    },
+
+    async openInHome(paneId) {
+      const workspace = workspaceOfPane(get().workspaces, paneId);
+      if (!workspace) return;
+      // No folder asked: the desktop starts at home.
+      const home = useSettings.getState().info?.home || null;
+      change(workspace.id, (w) => ({ root: updatePane(w.root, paneId, { cwd: home }) }));
+      await get().start(paneId);
     },
 
     dismissOffer(paneId) {

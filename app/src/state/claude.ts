@@ -3,6 +3,9 @@
 import type { ClaudeEvent, ClaudeLimits, ClaudeSession, Timed } from "@szpshell/core/types";
 import { create } from "zustand";
 import { platform } from "../platform";
+import { wantsAwake } from "../views/claude/model/awake";
+import { bridge } from "../views/claude/model/bridge";
+import { useSettings } from "./settings";
 
 export type ClaudeMode = "grid" | "focus" | "dashboard" | "timeline";
 
@@ -142,16 +145,17 @@ let connected = false;
 export function connectClaude(): void {
   if (connected) return;
   connected = true;
+  bridge.on = useSettings.getState().settings.claudeBridge.enabled;
+  useSettings.subscribe((state) => (bridge.on = state.settings.claudeBridge.enabled));
   let awake = false;
-  platform.claude.onSession((session) => {
-    useClaude.setState((s) => ({ sessions: { ...s.sessions, [session.id]: session } }));
-    // The computer stays awake only while a night session is working or waiting to resume.
-    const wanted = Object.values(useClaude.getState().sessions).some((each) => each.night && (each.state.value === "working" || each.state.value === "waiting-limit"));
-    if (wanted !== awake) {
-      awake = wanted;
-      void platform.claude.keepAwake(wanted).catch(() => {});
-    }
+  useClaude.subscribe((state, before) => {
+    if (state.sessions === before.sessions) return;
+    const wanted = wantsAwake(Object.values(state.sessions));
+    if (wanted === awake) return;
+    awake = wanted;
+    void platform.claude.keepAwake(wanted).catch(() => {});
   });
+  platform.claude.onSession((session) => useClaude.setState((s) => ({ sessions: { ...s.sessions, [session.id]: session } })));
   platform.claude.onEvent((event) =>
     useClaude.setState((s) => {
       const known = s.events[event.sessionId];

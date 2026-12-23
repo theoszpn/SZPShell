@@ -1,3 +1,4 @@
+import { folder } from "./disk";
 import type { CreateTerminalOptions, TerminalsApi } from "@szpshell/core/api";
 import type { ShellProfile, TerminalInfo } from "@szpshell/core/types";
 import { HOME } from "./disk";
@@ -69,6 +70,8 @@ export function createTerminals(): BrowserTerminals {
     const special =
       options.profileId === "ssh" ? { id: "ssh", kind: "ssh" as const, label: "SSH" } : options.profileId === "serial" ? { id: "serial", kind: "serial" as const, label: options.serial?.path ?? "COM" } : null;
     const profile = make ? { id: "claude", kind: "claude" as const, label: "Claude Code" } : (special ?? PROFILES.find((p) => p.id === options.profileId) ?? PROFILES[0]!);
+    // As the desktop: a folder that was asked for is used or refused, never replaced.
+    if (options.cwd && profile.kind !== "ssh" && profile.kind !== "serial" && !folder(options.cwd)) throw new Error("folder-not-found");
     const machine = profile.kind === "ssh" ? readJson<SshHost[]>("ssh", []).find((h) => h.id === options.sshHostId) : undefined;
     if (profile.kind === "ssh" && !machine) throw new Error("unknown machine");
     const id = `t${next++}`;

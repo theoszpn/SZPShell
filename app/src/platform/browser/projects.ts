@@ -62,7 +62,7 @@ export function createProjects(endTree: (terminalId: string) => boolean): Projec
       const holder = portHolder(port);
       return holder ? { port, pid: holder.pid, name: holder.name, startedAt: holder.startedAt, system: false } : null;
     },
-    probe: async (url) => portHolder(Number(/:(\d+)/.exec(url)?.[1] ?? 0)) !== undefined,
+    probe: async (url) => portHolder(Number(new URL(url).port || (url.startsWith("https:") ? 443 : 80))) !== undefined,
     endTree: async (terminalId) => endTree(terminalId),
     async endPortUser(port, pid) {
       const holder = portHolder(port);

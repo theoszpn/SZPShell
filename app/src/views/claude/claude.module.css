@@ -793,6 +793,7 @@
   border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-l);
   background: var(--color-surface);
+  container-type: inline-size;
 }
 
 .cardHead {
@@ -813,9 +814,10 @@
 }
 
 .stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
   margin: 0;
   padding-top: var(--space-2);
   border-top: var(--hairline) solid var(--color-border);
@@ -839,6 +841,13 @@
   font-size: var(--text-heading);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Too narrow for five: every card breaks the same way, three and two. */
+@container (max-width: 29em) {
+  .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .about {

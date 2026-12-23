@@ -4,14 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { Button, IconButton } from "../components/Button";
 import { cx } from "../components/cx";
 import { t } from "../i18n";
-import { baseName, middlePath } from "../lib/paths";
+import { baseName, isFolderGone, middlePath } from "../lib/paths";
 import { cleanTitle } from "../lib/sanitize";
 import { platform } from "../platform";
 import { attempt } from "../state/attempt";
 import { useSettings, useSurface } from "../state/settings";
 import { useTerminals } from "../state/terminals";
 import { useUi } from "../state/ui";
-import { useWorkspaces } from "../state/workspaces";
+import { resumeOptions, useWorkspaces } from "../state/workspaces";
 import { RecipeBar } from "../views/commands/RecipeBar";
 import { SerialBar } from "../views/machines/SerialBar";
 import { ConnectionHelp } from "../views/machines/ConnectionHelp";
@@ -34,6 +34,7 @@ export function Pane({ pane, active, maximized, onDragStart }: Props) {
   const surface = useSurface();
   const terminalId = useWorkspaces((s) => s.terminalOf[pane.id]);
   const failed = useWorkspaces((s) => s.failed[pane.id]);
+  const gone = useWorkspaces((s) => s.missing[pane.id]);
   const info = useTerminals((s) => (terminalId ? s.infos[terminalId] : undefined));
   const activate = () => useWorkspaces.getState().activate(pane.id);
 
@@ -56,7 +57,9 @@ export function Pane({ pane, active, maximized, onDragStart }: Props) {
         <Live pane={pane} info={info} active={active} maximized={maximized} surface={surface} onDragStart={onDragStart} />
       ) : (
         <div className={styles.waiting}>
-          {failed ? (
+          {gone ? (
+            <FolderGone paneId={pane.id} folder={gone} home />
+          ) : failed ? (
             <>
               <p role="alert">{t("pane.failed")}</p>
               <span className={styles.row}>
@@ -158,6 +161,8 @@ function ClaudeRestore({ pane, maximized, onDragStart }: { pane: PaneItem; maxim
   useEffect(() => void platform.claude.available().then((a) => setInstalled(a.installed), () => setInstalled(false)), []);
   const known = Boolean(pane.claudeSessionId && pane.cwd);
   const name = cleanTitle(pane.title ?? baseName(pane.cwd ?? "")) || "Claude Code";
+  const command = useResumeCommand(installed && known ? pane.cwd : null, pane.claudeSessionId);
+  const gone = useWorkspaces((s) => s.missing[pane.id]);
   const why = installed === false ? "pane.claude.missing" : !known ? "pane.claude.unknown" : state === "failed" ? "pane.claude.failed" : null;
 
   const proceed = async () => {
@@ -169,6 +174,10 @@ function ClaudeRestore({ pane, maximized, onDragStart }: { pane: PaneItem; maxim
     <>
     <IdleHeader paneId={pane.id} name={name} folder={pane.cwd} maximized={maximized} onDragStart={(event) => onDragStart(event, pane.id)} />
     <div className={styles.waiting} data-testid="claude-restore">
+      {gone ? (
+        <FolderGone paneId={pane.id} folder={gone} />
+      ) : (
+        <>
       <p>{t("pane.claude.title", { name })}</p>
       {pane.cwd && (
         <p className={styles.path} title={pane.cwd}>
@@ -176,12 +185,40 @@ function ClaudeRestore({ pane, maximized, onDragStart }: { pane: PaneItem; maxim
         </p>
       )}
       <span className={styles.row}>
-        <Button size="s" variant="primary" data-testid="claude-continue" loading={state === "starting"} disabled={!known || installed !== true} onClick={() => void proceed()}>
+        <Button size="s" variant="primary" data-testid="claude-continue" loading={state === "starting"} disabled={!command} onClick={() => void proceed()}>
           {t("pane.claude.continue")}
         </Button>
       </span>
+      {command && (
+        <code className={styles.path} data-testid="resume-command">
+          {command}
+        </code>
+      )}
       {why && <p role="status">{t(why)}</p>}
+        </>
+      )}
     </div>
+    </>
+  );
+}
+
+/** Nothing was started: the home folder is offered to a plain terminal only, a session belongs to its folder. */
+function FolderGone({ paneId, folder, home }: { paneId: string; folder: string; home?: boolean }) {
+  return (
+    <>
+      <p role="alert" className={styles.path} data-testid="folder-gone">
+        {t("folders.gone", { path: folder })}
+      </p>
+      <span className={styles.row}>
+        {home && (
+          <Button size="s" data-testid="open-home" onClick={() => void useWorkspaces.getState().openInHome(paneId)}>
+            {t("folders.openHome")}
+          </Button>
+        )}
+        <Button size="s" variant="ghost" onClick={() => void useWorkspaces.getState().closePane(paneId)}>
+          {t("action.close")}
+        </Button>
+      </span>
     </>
   );
 }
@@ -216,6 +253,7 @@ function Offer({ paneId, info }: { paneId: string; info: TerminalInfo }) {
   useEffect(() => {
     if (offer?.claudeSessionId) void platform.claude.available().then((a) => setClaude(a.installed), () => setClaude(false));
   }, [offer?.claudeSessionId]);
+  const command = useResumeCommand(offer && !offer.command && claude ? info.cwd : null, offer?.claudeSessionId ?? null);
   if (!offer || (!offer.command && !(claude && offer.claudeSessionId))) return null;
 
   const insert = () => {
@@ -239,7 +277,7 @@ function Offer({ paneId, info }: { paneId: string; info: TerminalInfo }) {
       ) : (
         <>
           <span className={styles.grow}>{t("pane.continueClaude")}</span>
-          <Button size="s" onClick={() => void continueSession(paneId, info, offer.claudeSessionId!)}>
+          <Button size="s" data-testid="continue-session" disabled={!command} onClick={() => void continueSession(paneId, info, offer.claudeSessionId!)}>
             {t("pane.continue")}
           </Button>
         </>
@@ -247,15 +285,43 @@ function Offer({ paneId, info }: { paneId: string; info: TerminalInfo }) {
       <IconButton size="s" label={t("action.dismiss")} onClick={() => useWorkspaces.getState().dismissOffer(paneId)}>
         <X />
       </IconButton>
+      {command && (
+        <code className={styles.commandLine} data-testid="resume-command">
+          {command}
+        </code>
+      )}
     </div>
   );
 }
 
+/** The exact command "Continue" will run; null until it is known. */
+function useResumeCommand(folder: string | null, resumeId: string | null): string | null {
+  const [command, setCommand] = useState<string | null>(null);
+  useEffect(() => {
+    setCommand(null);
+    if (folder && resumeId) void platform.claude.commandLine(resumeOptions(folder, resumeId)).then(setCommand, () => {});
+  }, [folder, resumeId]);
+  return command;
+}
+
+/** The session takes this pane's place. A shell with something running is closed only after a yes. */
 async function continueSession(paneId: string, info: TerminalInfo, resumeId: string): Promise<void> {
   if (!info.cwd) return;
-  const started = await attempt(platform.claude.start({ folder: info.cwd, model: null, effort: null, mode: "default", name: null, prompt: null, resumeId }, info.cols, info.rows, paneId), "pane.claude.failed");
+  const busy = () => ["starting", "running", "fullscreen"].includes(useTerminals.getState().infos[info.id]?.state ?? "exited");
+  const ask = () => useUi.getState().ask({ title: t("pane.continueStop.title"), body: t("pane.continueStop.body"), action: t("pane.continueStop.action"), danger: true });
+  let agreed = false;
+  if (busy() && !(agreed = await ask())) return;
+  const folder = info.cwd;
+  const started = await platform.claude.start(resumeOptions(folder, resumeId), info.cols, info.rows, paneId).catch((error: unknown) => {
+    useUi.getState().fail(isFolderGone(error) ? t("folders.gone", { path: folder }) : t("pane.claude.failed"));
+    return null;
+  });
   if (!started) return;
-  await attempt(platform.terminals.close(info.id, true));
+  // Not forced unless agreed: the desktop refuses if something started meanwhile.
+  if (!(await platform.terminals.close(info.id, agreed).catch(() => false))) {
+    if (!(await ask())) return void attempt(platform.terminals.close(started.id, true));
+    await attempt(platform.terminals.close(info.id, true));
+  }
   useTerminals.getState().put(started);
   useWorkspaces.setState((s) => ({ terminalOf: { ...s.terminalOf, [paneId]: started.id } }));
   useWorkspaces.getState().dismissOffer(paneId);

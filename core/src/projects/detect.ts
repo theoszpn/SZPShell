@@ -176,7 +176,11 @@ export function mergeChosen(detected: ProjectAction[], chosen: ProjectAction[]):
   const byId = new Map(detected.map((a) => [a.id, a]));
   const kept: ProjectAction[] = [];
   for (const c of chosen) {
-    if (c.source === "user") kept.push(c);
+    if (c.source === "user") {
+      kept.push(c);
+      // A detected command the user rewrote keeps its id: his version replaces the detected one.
+      byId.delete(c.id);
+    }
     else if (byId.has(c.id)) {
       const d = byId.get(c.id)!;
       // A detected command that changed underneath must be confirmed again.

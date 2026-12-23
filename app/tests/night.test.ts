@@ -1,7 +1,8 @@
 // The night checklist (SPEC 8.7): a fact that could not be read never reads as good news.
-import { NIGHT_FACTS, type NightCheck } from "@szpshell/core/types";
+import { NIGHT_FACTS, type ClaudeSession, type ClaudeState, type NightCheck } from "@szpshell/core/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setLanguage, t } from "../src/i18n";
+import { wantsAwake } from "../src/views/claude/model/awake";
 import { checkText } from "../src/views/claude/night";
 
 const IDS = Object.keys(NIGHT_FACTS) as NightCheck["id"][];
@@ -28,6 +29,22 @@ describe.each(["en", "fr"] as const)("night checks in %s", (language) => {
         }
       }
     }
+  });
+});
+
+describe("keeping awake", () => {
+  it("promises before the start, and states it once held", () => {
+    setLanguage("en");
+    const before = checkText({ id: "awake", state: "warning", facts: { on: false } });
+    expect(before).toMatchObject({ state: "ok", text: t("claude.night.awake.will") });
+    expect(before.text).toContain("lid");
+    expect(checkText({ id: "awake", state: "ok", facts: { on: true } }).text).toContain("is keeping");
+  });
+  it("holds for a night session until it is over, and for no other", () => {
+    const session = (night: boolean, value: ClaudeState, endedAt: number | null = null) => ({ night, endedAt, state: { value, updatedAt: 0 } }) as ClaudeSession;
+    for (const value of ["starting", "working", "needs-you", "waiting-limit"] as const) expect(wantsAwake([session(true, value)]), value).toBe(true);
+    for (const value of ["done", "error", "ended"] as const) expect(wantsAwake([session(true, value)]), value).toBe(false);
+    expect(wantsAwake([session(false, "working"), session(true, "working", 5)])).toBe(false);
   });
 });
 

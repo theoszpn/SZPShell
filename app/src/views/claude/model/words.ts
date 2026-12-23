@@ -3,6 +3,7 @@ import type { ClaudeSession, ClaudeState } from "@szpshell/core/types";
 import { currentLanguage, t } from "../../../i18n";
 import { baseName } from "../../../lib/paths";
 import { STALE_AFTER } from "./age";
+import { isSilent } from "./bridge";
 
 export function clockTime(time: number): string {
   return new Intl.DateTimeFormat(currentLanguage(), { hour: "2-digit", minute: "2-digit" }).format(time);
@@ -39,7 +40,7 @@ export function headline(session: ClaudeSession): string {
   const request = session.pending[0];
   switch (state) {
     case "starting":
-      return t("claude.head.starting");
+      return t(isSilent(state) ? "claude.head.bridgeOff" : "claude.head.starting");
     case "needs-you":
       if (request?.kind === "question") return request.questions?.[0]?.question ?? t("claude.head.question");
       if (request?.kind === "plan") return t("claude.head.plan");

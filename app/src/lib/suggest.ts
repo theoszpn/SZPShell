@@ -1,5 +1,6 @@
 // What the list above the box proposes (SPEC 6.6). Pure: the caller fetches the candidates.
 import type { ShellFamily } from "@szpshell/core/types";
+import { quoteArg, scan } from "./quote";
 
 export type SuggestKind = "path" | "folder" | "branch" | "script" | "host" | "command" | "option";
 
@@ -35,20 +36,17 @@ export const TOOL_OPTIONS: Record<string, string[]> = {
   ssh: ["-p", "-i"],
 };
 
-const SEPARATORS = /[|&;]/;
-
 /** The word under the caret and what kind of thing it wants to be; null when nothing should be proposed. */
 export function contextOf(text: string, caret: number, family: ShellFamily): Context | null {
   if (caret !== text.length && !/^\s/.test(text.slice(caret))) return null;
   const before = text.slice(0, caret);
   if (before.includes("\n")) return null;
   if (before.startsWith(":")) return { kind: "command", word: before.slice(1).trimStart(), start: 0 };
-  // Only the command being typed counts: what stands after the last separator.
-  const segmentStart = before.split(SEPARATORS).slice(0, -1).join(" ").length + (SEPARATORS.test(before) ? 1 : 0);
-  const segment = before.slice(segmentStart);
-  const word = /(?:"[^"]*|'[^']*|[^\s"']*)$/.exec(segment)?.[0] ?? "";
-  const start = caret - word.length;
-  const words = segment.slice(0, segment.length - word.length).trim().split(/\s+/).filter(Boolean);
+  // Only the command being typed counts: what stands after the last separator outside quotes. A word
+  // holds its quotes whole, so that replacing it never leaves one open.
+  const { segment, word: start } = scan(before, family);
+  const word = before.slice(start);
+  const words = before.slice(segment, start).trim().split(/\s+/).filter(Boolean);
   const first = words[0] ?? "";
 
   if (words.length === 0) return word.length >= 3 && !/[\\/.]/.test(word) ? { kind: "command", word, start } : null;
@@ -63,25 +61,25 @@ export function contextOf(text: string, caret: number, family: ShellFamily): Con
   return null;
 }
 
-/** For a path word: the folder to list (as typed, may be empty) and the part to match in it. */
-export function splitPath(word: string): { folder: string; name: string; quote: string } {
-  const quote = /^["']/.test(word) ? word[0]! : "";
-  const plain = word.slice(quote.length);
+/** For a path word: the folder to list (without quotes, may be empty) and the part to match in it. */
+export function splitPath(word: string, family: ShellFamily): { folder: string; name: string } {
+  const plain = scan(word, family).literal;
   const cut = Math.max(plain.lastIndexOf("/"), plain.lastIndexOf("\\"));
-  return { folder: plain.slice(0, cut + 1), name: plain.slice(cut + 1), quote };
+  return { folder: plain.slice(0, cut + 1), name: plain.slice(cut + 1) };
 }
 
-/** The text a path suggestion puts in place of the word, quoted when the name needs it. */
-export function pathValue(word: string, name: string, dir: boolean, family: ShellFamily): string {
-  const { folder, quote } = splitPath(word);
+/** The text a path suggestion puts in place of the word; null when this shell cannot write the name safely. */
+export function pathValue(word: string, name: string, dir: boolean, family: ShellFamily): string | null {
+  const { folder } = splitPath(word, family);
   const separator = folder.includes("/") || family === "bash" ? "/" : "\\";
   const value = `${folder}${name}${dir ? separator : ""}`;
-  const needs = quote || /[\s&()';,$`]/.test(value);
-  if (!needs) return value;
-  if (family === "cmd") return `"${value}"`;
-  const mark = quote || "'";
-  if (mark === "'") return `'${value.replace(/'/g, family === "powershell" ? "''" : "'\\''")}'`;
-  return `"${value}"`;
+  // bash expands "~/" only outside quotes; PowerShell's cmdlets read it inside them.
+  if (family === "bash" && value.startsWith("~/")) {
+    const rest = value.slice(2);
+    const quoted = rest ? quoteArg(rest, family) : "";
+    return quoted === null ? null : `~/${quoted}`;
+  }
+  return quoteArg(value, family);
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

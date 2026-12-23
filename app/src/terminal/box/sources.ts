@@ -6,6 +6,7 @@ import { currentLanguage } from "../../i18n";
 import { pathValue, rank, splitPath, TOOL_OPTIONS, type Context, type Suggestion } from "../../lib/suggest";
 import { platform } from "../../platform";
 import { allCommands, useCommands } from "../../state/commands";
+import { quoteArg, scan } from "../../lib/quote";
 import { resolvePath } from "../pathResolve";
 import { useSettings } from "../../state/settings";
 
@@ -40,6 +41,14 @@ function commandsFor(query: string, family: ShellFamily): Suggestion[] {
   return found;
 }
 
+/** Names from a repository or a file are written as one literal argument, or not proposed at all. */
+function proposals<T>(items: T[], value: (item: T) => string | null, label: (item: T) => string, kind: Suggestion["kind"]): Suggestion[] {
+  return items.flatMap((item) => {
+    const written = value(item);
+    return written === null ? [] : [{ value: written, label: label(item), kind }];
+  });
+}
+
 export async function suggestionsFor(context: Context, cwd: string | null, family: ShellFamily, colon: boolean): Promise<Suggestion[]> {
   const { word } = context;
   switch (context.kind) {
@@ -52,27 +61,27 @@ export async function suggestionsFor(context: Context, cwd: string | null, famil
       return rank(TOOL_OPTIONS[context.tool!] ?? [], word, (o) => o).map((o) => ({ value: o, label: o, kind: "option" }));
     case "host": {
       const hosts = await kept("hosts", () => platform.state.sshHosts());
-      return rank(hosts.map((h) => `${h.user}@${h.host}`), word, (v) => v).map((value) => ({ value, label: value, kind: "host" }));
+      return proposals(rank(hosts.map((h) => `${h.user}@${h.host}`), scan(word, family).literal, (v) => v), (v) => quoteArg(v, family), (v) => v, "host");
     }
     case "branch": {
       if (!cwd) return [];
       const branches = await kept(`branch:${cwd}`, () => platform.files.gitBranches(cwd));
-      return rank(branches, word, (b) => b).map((b) => ({ value: b, label: b, kind: "branch" }));
+      return proposals(rank(branches, scan(word, family).literal, (b) => b), (b) => quoteArg(b, family), (b) => b, "branch");
     }
     case "script": {
       if (!cwd) return [];
       const scripts = await kept(`script:${cwd}`, () => platform.files.npmScripts(cwd));
-      return rank(scripts, word, (s) => s).map((s) => ({ value: s, label: s, kind: "script" }));
+      return proposals(rank(scripts, scan(word, family).literal, (s) => s), (s) => quoteArg(s, family), (s) => s, "script");
     }
     case "path":
     case "folder": {
-      const { folder, name } = splitPath(word);
+      const { folder, name } = splitPath(word, family);
       const home = useSettings.getState().info?.home ?? "";
       const base = folder ? resolvePath(folder, { kind: family === "bash" ? "gitbash" : "powershell", cwd, home }) : cwd;
       if (!base) return [];
       const entries = await kept(`list:${base}`, () => platform.files.list(base));
       const wanted = (entries ?? []).filter((e) => (context.kind !== "folder" || e.dir) && (name.startsWith(".") || !e.name.startsWith(".")));
-      return rank(wanted, name, (e) => e.name).map((e) => ({ value: pathValue(word, e.name, e.dir, family), label: e.dir ? `${e.name}\\` : e.name, kind: context.kind }));
+      return proposals(rank(wanted, name, (e) => e.name), (e) => pathValue(word, e.name, e.dir, family), (e) => (e.dir ? `${e.name}\\` : e.name), context.kind);
     }
   }
 }

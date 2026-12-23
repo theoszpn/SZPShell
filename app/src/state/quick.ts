@@ -1,5 +1,6 @@
 // The quick terminal (SPEC 7.5): one terminal that drops over whatever is on screen and hides again.
 import { create } from "zustand";
+import { isFolderGone } from "../lib/paths";
 import { platform } from "../platform";
 import { attempt } from "./attempt";
 import { useSettings } from "./settings";
@@ -28,7 +29,14 @@ export const useQuick = create<Quick>((set, get) => ({
       try {
         // After a reload of the window the quick terminal may still be running.
         const live = (await platform.terminals.list()).find((i) => i.paneId === QUICK_PANE && i.state !== "exited");
-        const info = live ?? (await platform.terminals.create({ profileId: settings.defaultProfileId, cwd: settings.startFolder, cols: 80, rows: 24, mode: settings.defaultMode, paneId: QUICK_PANE }));
+        const create = (cwd: string | null) => platform.terminals.create({ profileId: settings.defaultProfileId, cwd, cols: 80, rows: 24, mode: settings.defaultMode, paneId: QUICK_PANE });
+        const info =
+          live ??
+          (await create(settings.startFolder).catch((error: unknown) => {
+            if (!isFolderGone(error)) throw error;
+            useUi.getState().tell(t("quick.startFolderGone"));
+            return create(null);
+          }));
         useTerminals.getState().put(info);
         set({ terminalId: info.id });
       } catch {

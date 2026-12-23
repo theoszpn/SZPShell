@@ -40,6 +40,11 @@ export function RunLine({ project, action }: { project: Project; action: Project
   const other = run.busyPort === null ? null : withPort(action.command, project.types, run.busyPort + 1);
 
   const open = () => mustSucceed(platform.files.openLink(run.url!), "link.failed");
+  const insertOther = () => {
+    // Into the terminal of this run, which stands in the action's folder; another one may not.
+    showTerminal(run.terminalId);
+    void insertText(other!);
+  };
 
   return (
     <div className={styles.run} data-testid="run-line" data-action={action.label} data-state={state}>
@@ -93,7 +98,7 @@ export function RunLine({ project, action }: { project: Project; action: Project
               : t("projects.port.busy", { port: String(run.busyPort) })}
           </span>
           {other && (
-            <Button size="s" data-testid="other-port" title={other} onClick={() => void insertText(other)}>
+            <Button size="s" data-testid="other-port" title={other} onClick={insertOther}>
               {t("projects.port.other", { port: String(run.busyPort + 1) })}
             </Button>
           )}

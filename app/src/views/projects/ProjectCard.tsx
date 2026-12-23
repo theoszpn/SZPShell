@@ -1,5 +1,5 @@
 import type { Project, ProjectAction, ProjectGroup } from "@szpshell/core/types";
-import { Bot, ChevronDown, CircleHelp, Code, Ellipsis, FolderOpen, GitBranch, Layers, Pencil, Play, RefreshCw, SquareTerminal, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, CircleAlert, CircleHelp, Code, Ellipsis, FolderOpen, GitBranch, Layers, Pencil, Play, RefreshCw, SquareTerminal, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Button, IconButton } from "../../components/Button";
 import { Menu, MenuItem, MenuNote, MenuTitle } from "../../components/Menu";
@@ -19,11 +19,16 @@ import { GroupDialog } from "./GroupDialog";
 import { RunLine } from "./RunLine";
 import styles from "./projects.module.css";
 
-export const reasonText = (action: ProjectAction) => (action.source === "user" ? t("projects.reason.user") : t(action.reason.key, { detail: action.reason.detail }));
+export function reasonText(action: ProjectAction): string {
+  if (action.source !== "user") return t(action.reason.key, { detail: action.reason.detail });
+  // A detected command the user rewrote still carries the reason it was found.
+  return t(action.reason.key === "projects.reason.user" ? "projects.reason.user" : "projects.reason.edited");
+}
 
 export function ProjectCard({ project, first }: { project: Project; first: boolean }) {
   const branch = useProjects((s) => s.branches[project.id]);
   const runs = useProjects((s) => s.runs);
+  const problems = useProjects((s) => s.problems);
   const vscode = useSettings((s) => s.info?.vscode ?? false);
   const claude = useClaude((s) => s.installed);
   const [menu, setMenu] = useState<{ kind: "actions" | "more"; anchor: HTMLElement } | null>(null);
@@ -104,6 +109,22 @@ export function ProjectCard({ project, first }: { project: Project; first: boole
           )}
         </div>
       )}
+
+      {shown.map((action) => {
+        const key = runKey(project.id, action.id);
+        const problem = problems[key];
+        return (
+          problem && (
+            <div key={key} className={styles.problem} role="alert" data-testid="project-problem">
+              <CircleAlert aria-hidden />
+              <span title={problem.folder}>{t(`projects.problem.${problem.kind}`, { folder: middlePath(problem.folder, 48) })}</span>
+              <IconButton size="s" label={t("action.dismiss")} onClick={() => useProjects.getState().dismissProblem(key)}>
+                <X />
+              </IconButton>
+            </div>
+          )
+        );
+      })}
 
       {running.map((action) => (
         <RunLine key={action.id} project={project} action={action} />

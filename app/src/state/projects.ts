@@ -4,11 +4,12 @@ import { findBusyPort, findLocalAddress, mergeChosen } from "@szpshell/core/proj
 import type { PortUser, Project, ProjectAction, ProjectGroup } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
-import { isLive, runNext, startRun, type ActionRun, type RunEvent } from "../lib/projectRun";
+import { actionFolder, isLive, paneChoice, runNext, sameFolder, startRun, type ActionRun, type RunEvent } from "../lib/projectRun";
 import { panesOf } from "../lib/tree";
 import { platform } from "../platform";
+import { goTo } from "../terminal/goTo";
 import { existingController } from "../terminal/registry";
-import { submitTo, whenReady } from "./active";
+import { submitTo, whenReady, type Active } from "./active";
 import { useSettings } from "./settings";
 import { useTerminals } from "./terminals";
 import { useUi } from "./ui";
@@ -17,7 +18,11 @@ import { useWorkspaces } from "./workspaces";
 export const runKey = (projectId: string, actionId: string) => `${projectId}/${actionId}`;
 
 /** The actions as the user arranged them: his order, names and additions over what was detected. */
-export const actionsOf = (project: Project): ProjectAction[] => mergeChosen(project.detected, project.chosen);
+export function actionsOf(project: Project): ProjectAction[] {
+  // A detected command the user rewrote keeps its id: his own, listed first, replaces the detected one.
+  const seen = new Set<string>();
+  return mergeChosen(project.detected, project.chosen).filter((a) => !seen.has(a.id) && seen.add(a.id));
+}
 
 export function mainAction(project: Project): ProjectAction | null {
   const shown = actionsOf(project).filter((a) => !a.hidden);
@@ -30,6 +35,12 @@ export interface Asking {
   resolve: (yes: boolean) => void;
 }
 
+/** Why the last start of an action ran nothing. */
+export interface RunProblem {
+  kind: "missing" | "unreached";
+  folder: string;
+}
+
 interface ProjectsState {
   loaded: "loading" | "ready" | "failed";
   list: Project[];
@@ -37,6 +48,8 @@ interface ProjectsState {
   runs: Record<string, ActionRun>;
   /** Who holds the busy port of a run. `null`: looked for, nobody found. */
   holders: Record<string, PortUser | null>;
+  problems: Record<string, RunProblem>;
+  dismissProblem: (key: string) => void;
   /** Commands waiting for their first confirmation. */
   asking: Asking | null;
   load: () => Promise<void>;
@@ -57,6 +70,7 @@ const STOP_WAIT = 3000;
 const POLL = 700;
 const PROBE_EVERY = 1400;
 const ADDRESS_WAIT = 60_000;
+const FOLDER_WAIT = 10_000;
 
 /** The panes and blocks of each run, kept outside the state: nothing renders from them. */
 const panes = new Map<string, string>();
@@ -111,7 +125,7 @@ export const useProjects = create<ProjectsState>((set, get) => {
 
   /** Asks to confirm detected commands that never ran; remembers the yes. */
   const confirm = async (project: Project, actions: ProjectAction[]): Promise<boolean> => {
-    const unknown = actions.filter((a) => a.source === "detected" && !a.confirmed);
+    const unknown = actions.filter((a) => !a.confirmed);
     if (unknown.length === 0) return true;
     get().asking?.resolve(false);
     const yes = await new Promise<boolean>((resolve) => set({ asking: { project, actions: unknown, resolve } }));
@@ -123,13 +137,24 @@ export const useProjects = create<ProjectsState>((set, get) => {
     return yes;
   };
 
-  /** The pane of this action, reused while it waits at its prompt, else a new one beside the others. */
-  const paneFor = async (key: string, project: Project, action: ProjectAction): Promise<string> => {
+  const problem = (key: string, kind: RunProblem["kind"], folder: string): false => {
+    set((s) => ({ problems: { ...s.problems, [key]: { kind, folder } } }));
+    return false;
+  };
+
+  const exists = (folder: string) =>
+    platform.files.stat([folder]).then(
+      ([found]) => Boolean(found?.exists && found.dir),
+      () => false,
+    );
+
+  /** The pane of this action while it waits at its prompt, else a new one beside the others. */
+  const paneFor = async (key: string, project: Project, action: ProjectAction, folder: string): Promise<string> => {
     const workspaces = useWorkspaces.getState();
     const known = panes.get(key);
     const terminal = known ? useTerminals.getState().infos[workspaces.terminalOf[known] ?? ""] : undefined;
     const home = workspaces.workspaces.find((w) => panesOf(w.root).some((p) => p.id === known));
-    if (known && home && terminal?.state === "prompt") {
+    if (known && home && paneChoice(terminal, folder) !== "new") {
       workspaces.select(home.id);
       workspaces.activate(known);
       return known;
@@ -137,26 +162,52 @@ export const useProjects = create<ProjectsState>((set, get) => {
     const existing = workspaces.workspaces.find((w) => w.name === project.name);
     if (existing) workspaces.select(existing.id);
     else workspaces.newWorkspace();
-    const cwd = action.cwd ? `${project.path}\\${action.cwd}` : project.path;
     const profile = useSettings.getState().settings.defaultProfileId;
     const last = existing ? panesOf(existing.root).at(-1)?.id : undefined;
-    const pane = await useWorkspaces.getState().open({ profileId: profile, cwd, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
+    const pane = await useWorkspaces.getState().open({ profileId: profile, cwd: folder, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
     if (!existing) useWorkspaces.getState().rename(useWorkspaces.getState().activeId!, project.name);
     return pane;
+  };
+
+  /** Waits until the terminal reports the folder at its prompt. */
+  const arrived = async (paneId: string, folder: string): Promise<Active | null> => {
+    const since = Date.now();
+    do {
+      const active = await whenReady(paneId);
+      if (!active || sameFolder(active.info.cwd, folder)) return active;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (Date.now() - since < FOLDER_WAIT);
+    return null;
   };
 
   const launch = async (project: Project, action: ProjectAction): Promise<boolean> => {
     const key = runKey(project.id, action.id);
     if (isLive(get().runs[key])) return true;
-    const paneId = await paneFor(key, project, action);
-    const ready = await whenReady(paneId);
+    const folder = actionFolder(project.path, action.cwd);
+    get().dismissProblem(key);
+    if (!(await exists(folder))) return problem(key, "missing", folder);
+    let paneId = await paneFor(key, project, action, folder);
+    // The desktop refused the folder: the empty pane goes, the card says why.
+    const refused = async () => {
+      if (!useWorkspaces.getState().missing[paneId]) return false;
+      await useWorkspaces.getState().closePane(paneId);
+      problem(key, "missing", folder);
+      return true;
+    };
+    let ready = await whenReady(paneId);
     if (!ready) {
-      useUi.getState().fail(t("projects.noTerminal"));
+      if (!(await refused())) useUi.getState().fail(t("projects.noTerminal"));
       return false;
+    }
+    // Elsewhere (the user moved, or his profile does): go there first, as a click on a folder does.
+    if (!sameFolder(ready.info.cwd, folder)) {
+      paneId = await goTo(ready.info.id, paneId, folder);
+      ready = await arrived(paneId, folder);
+      if (!ready) return (await refused()) ? false : problem(key, "unreached", folder);
     }
     panes.set(key, paneId);
     firstBlock.set(key, existingController(ready.info.id)?.blocks?.blocks().at(-1)?.id ?? null);
-    if (!(await submitTo(ready.info, action.command))) return false;
+    if (!(await submitTo(ready.info, action.command, folder))) return false;
     probed.delete(key);
     set((s) => {
       const { [key]: _gone, ...holders } = s.holders;
@@ -192,6 +243,13 @@ export const useProjects = create<ProjectsState>((set, get) => {
     runs: {},
     holders: {},
     asking: null,
+    problems: {},
+    dismissProblem(key) {
+      set((s) => {
+        const { [key]: _gone, ...problems } = s.problems;
+        return { problems };
+      });
+    },
     async load() {
       try {
         const list = await platform.projects.list();
@@ -233,7 +291,11 @@ export const useProjects = create<ProjectsState>((set, get) => {
     },
     async start(projectId, actionId) {
       const found = actionById(projectId, actionId);
-      if (!found || !(await confirm(found.project, [found.action]))) return false;
+      if (!found) return false;
+      // Nothing to confirm for a folder that is gone.
+      const folder = actionFolder(found.project.path, found.action.cwd);
+      if (!(await exists(folder))) return problem(runKey(projectId, actionId), "missing", folder);
+      if (!(await confirm(found.project, [found.action]))) return false;
       return launch(found.project, found.action);
     },
     async startGroup(projectId, group) {

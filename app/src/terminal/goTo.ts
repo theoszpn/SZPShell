@@ -4,13 +4,14 @@ import { useTerminals } from "../state/terminals";
 import { useWorkspaces } from "../state/workspaces";
 import { controller } from "./registry";
 
-export async function goTo(terminalId: string, paneId: string, path: string): Promise<void> {
+/** Returns the pane that goes there: this one, or the new one. */
+export async function goTo(terminalId: string, paneId: string, path: string): Promise<string> {
   const info = useTerminals.getState().infos[terminalId];
   if (info?.state === "prompt" && !useTerminals.getState().boxes[terminalId]?.held) {
     // Null: this shell cannot name the folder safely. A new terminal starts there instead.
     const command = changeFolderCommand(path, info.kind, info.profileId.startsWith("wsl:") ? info.profileId.slice(4) : undefined);
     // Through the terminal's own submit, as the box does: its blocks must know (cmd has no command marks).
-    if (command && (await controller(terminalId).submit(command))) return;
+    if (command && (await controller(terminalId).submit(command))) return paneId;
   }
-  await useWorkspaces.getState().open({ beside: paneId, cwd: path });
+  return useWorkspaces.getState().open({ beside: paneId, cwd: path });
 }

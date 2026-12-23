@@ -3,6 +3,7 @@ import { Play } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
 import { t } from "../../i18n";
+import { actionFolder } from "../../lib/projectRun";
 import { useProjects } from "../../state/projects";
 import { reasonText } from "./ProjectCard";
 import styles from "./projects.module.css";
@@ -34,7 +35,7 @@ export function ConfirmCommands() {
               <strong>{action.label}</strong>
             </p>
             <pre className={styles.command}>{action.command}</pre>
-            <p className={styles.quiet}>{t("projects.confirm.where", { folder: action.cwd ? `${asking.project.path}\\${action.cwd}` : asking.project.path })}</p>
+            <p className={styles.quiet}>{t("projects.confirm.where", { folder: actionFolder(asking.project.path, action.cwd) })}</p>
             <p className={styles.quiet}>{reasonText(action)}</p>
           </div>
         ))}

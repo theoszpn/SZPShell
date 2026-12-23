@@ -1,5 +1,6 @@
 import type { ClaudeSession, ClaudeState, PendingRequest } from "@szpshell/core/types";
 import { describe, expect, it } from "vitest";
+import { bridge } from "../src/views/claude/model/bridge";
 import { prettyDetail } from "../src/lib/detail";
 import { canCompose, sendBlock } from "../src/views/claude/model/send";
 
@@ -13,6 +14,9 @@ describe("sending a prompt", () => {
     expect(sendBlock(session("done", [{ id: "r" } as PendingRequest]))).toBe("claude.composer.asking");
     expect(sendBlock(session("done", [], null))).toBe("claude.composer.ended");
     expect(sendBlock(session("starting"))).toBe("claude.head.starting");
+    bridge.on = false;
+    expect(sendBlock(session("starting"))).toBe("claude.head.bridgeOff");
+    bridge.on = true;
   });
 });
 

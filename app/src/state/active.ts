@@ -1,7 +1,10 @@
 // The terminal the panels act on, and the two things they do with it: put text there, or run it.
 import { findParts } from "@szpshell/core/commands/parts";
+import { familyOf, toShellPath } from "@szpshell/core/shell/paths";
 import type { TerminalInfo } from "@szpshell/core/types";
 import { t } from "../i18n";
+import { sameFolder } from "../lib/projectRun";
+import { quoteArg } from "../lib/quote";
 import { platform } from "../platform";
 import { guard } from "../terminal/box/guard";
 import { remember } from "../terminal/box/historyStore";
@@ -56,7 +59,23 @@ async function target(): Promise<Active | null> {
 /** Puts `text` in the box (or on the line of a plain terminal). Nothing runs. */
 export async function insertText(text: string): Promise<boolean> {
   const active = await target();
+  return active ? put(active, text) : false;
+}
+
+/** Puts a file or folder path there, named as that shell names it and quoted as one argument. */
+export async function insertPath(path: string): Promise<boolean> {
+  const active = await target();
   if (!active) return false;
+  const { kind, profileId } = active.info;
+  const family = familyOf(kind);
+  const distro = profileId.startsWith("wsl:") ? profileId.slice(4) : undefined;
+  const quoted = family ? quoteArg(toShellPath(path, distro === undefined ? { kind } : { kind, distro }) ?? path, family) : null;
+  if (quoted !== null) return put(active, quoted);
+  useUi.getState().fail(t("paths.cannotInsert"));
+  return false;
+}
+
+function put(active: Active, text: string): boolean {
   const controller = existingController(active.info.id);
   if (controller?.box?.active()) {
     controller.box.insert(text);
@@ -74,12 +93,17 @@ export async function insertText(text: string): Promise<boolean> {
 
 /**
  * Submits a command in a terminal waiting at its prompt, after the danger check. False when nothing
- * was run.
+ * was run. With `folder`, it runs only if the terminal is still there at that moment.
  */
-export async function submitTo(info: TerminalInfo, text: string): Promise<boolean> {
+export async function submitTo(info: TerminalInfo, text: string, folder?: string): Promise<boolean> {
   if (!(await guard(info, text))) return false;
-  if (useTerminals.getState().infos[info.id]?.state !== "prompt") {
+  const now = useTerminals.getState().infos[info.id];
+  if (now?.state !== "prompt") {
     useUi.getState().fail(t("run.busy"));
+    return false;
+  }
+  if (folder !== undefined && !sameFolder(now.cwd, folder)) {
+    useUi.getState().fail(t("projects.folderMoved"));
     return false;
   }
   const controller = existingController(info.id);

@@ -7,6 +7,7 @@ import { Checkbox } from "../../components/Choice";
 import { Field, Select, TextField } from "../../components/Field";
 import { Modal } from "../../components/Modal";
 import { t } from "../../i18n";
+import { withCommand } from "../../lib/projectRun";
 import { actionsOf, mainAction } from "../../state/projects";
 import { reasonText } from "./ProjectCard";
 import styles from "./projects.module.css";
@@ -18,6 +19,19 @@ export function EditProject({ project, onSave, onClose }: { project: Project; on
   const [actions, setActions] = useState<ProjectAction[]>(() => actionsOf(project));
   const [main, setMain] = useState(mainAction(project)?.id ?? "");
   const change = (id: string, patch: Partial<ProjectAction>) => setActions((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  const retype = (id: string, command: string) => {
+    const saved = actionsOf(project).find((a) => a.id === id);
+    const detected = project.detected.some((a) => a.id === id);
+    setActions((list) =>
+      list.map((a) => {
+        if (a.id !== id) return a;
+        if (!saved) return { ...a, command };
+        const next = withCommand(saved, command, detected);
+        // The name, kind and place chosen in this dialog stay.
+        return { ...a, command: next.command, source: next.source, confirmed: next.confirmed };
+      }),
+    );
+  };
   const move = (index: number, step: number) =>
     setActions((list) => {
       const next = [...list];
@@ -77,8 +91,7 @@ export function EditProject({ project, onSave, onClose }: { project: Project; on
             <TextField
               value={action.command}
               mono
-              // A changed command is a new one: it is shown again before it first runs.
-              onChange={(command) => change(action.id, { command, confirmed: action.source === "user" })}
+              onChange={(command) => retype(action.id, command)}
               aria-label={t("projects.action.command")}
               placeholder={t("projects.action.command")}
               data-testid="action-command"

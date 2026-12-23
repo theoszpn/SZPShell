@@ -1,4 +1,39 @@
-// What is known of a project action that was started (SPEC 9). Pure.
+// What is known of a project action that was started (SPEC 9), and where it may run. Pure.
+import type { ProjectAction, TerminalState } from "@szpshell/core/types";
+
+/** The folder an action runs in: the one its confirmation names. */
+export function actionFolder(projectPath: string, cwd: string): string {
+  return cwd ? `${projectPath.replace(/[\\/]+$/, "")}\\${cwd.replace(/\//g, "\\")}` : projectPath;
+}
+
+/** Windows paths name the same folder whatever their case, slashes or trailing separator. */
+const normal = (path: string) =>
+  path
+    .replace(/\//g, "\\")
+    .replace(/\\\.(?=\\|$)/g, "")
+    .replace(/(?<!^)\\+$/, "")
+    .toLowerCase();
+
+export const sameFolder = (a: string | null, b: string): boolean => a !== null && normal(a) === normal(b);
+
+/**
+ * What to do with the pane an action used before: run there, change its folder first, or leave it alone
+ * and open another (it is busy or gone).
+ */
+export function paneChoice(terminal: { state: TerminalState; cwd: string | null } | undefined, folder: string): "reuse" | "move" | "new" {
+  if (terminal?.state !== "prompt") return "new";
+  return sameFolder(terminal.cwd, folder) ? "reuse" : "move";
+}
+
+/**
+ * An action whose command was typed in the editor. A detected one becomes the user's own, or core would
+ * take the difference for a change in the project; either way it is shown again before it first runs.
+ * Typing the saved command back restores it as it was.
+ */
+export function withCommand(saved: ProjectAction, command: string, detected: boolean): ProjectAction {
+  if (command === saved.command) return saved;
+  return { ...saved, command, source: "user", confirmed: !detected };
+}
 export interface ActionRun {
   terminalId: string;
   since: number;

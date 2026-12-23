@@ -38,6 +38,7 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
   const engine = new Engine(clock);
   const live = new Map<string, Live>();
   let next = 1;
+  let awake = false;
   const installed = scenario !== "missing";
 
   function open(folder: string, ago: number, options: { night?: boolean; name?: string | null; model?: string | null; cols?: number; rows?: number; paneId?: string | null }, story: (kit: Kit) => Script): Live {
@@ -170,7 +171,8 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
       return [
         { id: "power", state: "ok", facts: { plugged: true } },
         { id: "disk", state: "ok", facts: { freeGb: 214 } },
-        { id: "awake", state: "ok", facts: { on: true } },
+        // As the desktop: nothing holds the computer awake until a night session runs.
+        { id: "awake", state: awake ? "ok" : "warning", facts: { on: awake } },
         { id: "windows-update", state: "unknown", facts: { restartPending: null, paused: null } },
         { id: "permission-mode", state: mode === "auto" || mode === "acceptEdits" ? "ok" : "problem", facts: { mode, deniesQuestions: false } },
         { id: "auto-continue", state: "warning", facts: { value: false } },
@@ -178,7 +180,7 @@ export function createClaude(terminals: BrowserTerminals, scenario: string | nul
         { id: "trusted", state: "ok", facts: { trusted: true } },
       ];
     },
-    keepAwake: async (on) => on,
+    keepAwake: async (on) => (awake = on),
     async summary(id) {
       const session = engine.session(id);
       if (!session) return null;

@@ -1,6 +1,7 @@
 // What the views do with a session. Each runs only on a click or a key.
 import type { ClaudeSession, NewSessionOptions } from "@szpshell/core/types";
 import { t } from "../../i18n";
+import { isFolderGone } from "../../lib/paths";
 import { insertBeside, newId } from "../../lib/tree";
 import { platform } from "../../platform";
 import { attempt, mustSucceed } from "../../state/attempt";
@@ -49,9 +50,13 @@ export async function startSession(options: NewSessionOptions, inPane: boolean):
     useUi.getState().show("claude");
     paneId = newId("pane");
   }
-  const started = await platform.claude.start(options, 80, 24, paneId).catch(() => null);
+  let gone = false;
+  const started = await platform.claude.start(options, 80, 24, paneId).catch((error: unknown) => {
+    gone = isFolderGone(error);
+    return null;
+  });
   if (!started) {
-    useUi.getState().fail(t("claude.new.failed"));
+    useUi.getState().fail(gone ? t("folders.gone", { path: options.folder }) : t("claude.new.failed"));
     return false;
   }
   useTerminals.getState().put(started);

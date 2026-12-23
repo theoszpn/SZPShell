@@ -247,7 +247,9 @@ export class BlockTracker {
     this.dirty = false;
     if (text.trim()) {
       this.lastCommand = text;
-      if (!this.marksOutput) this.start(text, this.promptLine + 1, now);
+      // With no mark read yet, the prompt still on its way would close this block as a grey one of
+      // its own: the output start names it instead.
+      if (!this.marksOutput && this.integration !== "none") this.start(text, this.promptLine + 1, now);
     }
   }
 

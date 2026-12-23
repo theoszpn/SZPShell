@@ -145,6 +145,24 @@ for (const theme of THEMES) {
   });
 }
 
+test("a project action runs in zsh", async ({ page }) => {
+  await openApp(page, { query: MAC });
+  await page.getByTestId("rail-projects").click();
+  await page.getByTestId("discover-projects").click();
+  await page.getByTestId("discover-list").locator("li").filter({ hasText: "meteo" }).getByRole("button", { name: "Add" }).click();
+  await page.keyboard.press("Escape");
+  const card = page.getByTestId("project-card");
+  await expect(card).toBeVisible();
+  await card.getByTestId("project-start").click();
+  const confirm = page.getByTestId("confirm-command");
+  await expect(confirm).toContainText("your shell, in /Projets/meteo");
+  await expect(confirm).not.toContainText("npm.cmd");
+  await page.getByTestId("confirm-run").click();
+  await expect(page.getByTestId("pane").getByRole("img", { name: "zsh" })).toBeVisible();
+  await page.getByTestId("rail-projects").click();
+  await expect(page.getByTestId("run-line").first()).toHaveAttribute("data-state", "running");
+});
+
 test("usable at 1000 x 600", async ({ page }) => {
   await openApp(page, { query: MAC, size: { width: 1000, height: 600 } });
   await openTerminal(page);

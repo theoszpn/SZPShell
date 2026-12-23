@@ -1,3 +1,4 @@
+import type { Capabilities } from "@szpshell/core/os";
 import type { AppInfo } from "@szpshell/core/api";
 import type { Settings } from "@szpshell/core/types";
 import { create } from "zustand";
@@ -48,11 +49,11 @@ function applyTheme(): void {
   platform.system.setTitleBarTheme(resolved === "dark");
 }
 
-const EVERYTHING: AppInfo["capabilities"] = { serial: true, quickTerminal: true };
+const EVERYTHING: Capabilities = { serial: true, quickTerminal: true };
 
 /** What this computer can do. An entry point for what it cannot is not shown. */
-export const currentCapabilities = (): AppInfo["capabilities"] => useSettings.getState().info?.capabilities ?? EVERYTHING;
-export const useCapabilities = (): AppInfo["capabilities"] => useSettings((s) => s.info?.capabilities ?? EVERYTHING);
+export const currentCapabilities = (): Capabilities => useSettings.getState().info?.capabilities ?? EVERYTHING;
+export const useCapabilities = (): Capabilities => useSettings((s) => s.info?.capabilities ?? EVERYTHING);
 
 /** Which terminal surface is on screen (SPEC 11). */
 export function useSurface(): "light" | "dark" {

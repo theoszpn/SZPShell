@@ -78,7 +78,7 @@ export async function suggestionsFor(context: Context, cwd: string | null, famil
     case "folder": {
       const { folder, name } = splitPath(word, family);
       const home = useSettings.getState().info?.home ?? "";
-      const base = folder ? resolvePath(folder, { kind: family === "bash" ? "gitbash" : "powershell", cwd, home }) : cwd;
+      const base = folder ? resolvePath(folder, { kind: isMac() ? "zsh" : family === "bash" ? "gitbash" : "powershell", cwd, home }) : cwd;
       if (!base) return [];
       const entries = await kept(`list:${base}`, () => platform.files.list(base));
       const wanted = (entries ?? []).filter((e) => (context.kind !== "folder" || e.dir) && (name.startsWith(".") || !e.name.startsWith(".")));

@@ -1,4 +1,5 @@
 // Everything about one session (SPEC 8.5). Values that stopped updating say how old they are.
+import { isMac } from "../../lib/os";
 import { joinPath } from "../../lib/paths";
 import type { ClaudeGitFacts, ClaudeSession, ClaudeSubagent, PendingRequest, Timed } from "@szpshell/core/types";
 import { Activity, Bot, ChevronRight, CircleCheck, CircleDashed, CircleDot, CircleHelp, CircleX, FileDiff, FolderOpen, Gauge, ListChecks, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -309,7 +310,7 @@ function Files({ session }: { session: ClaudeSession }) {
         <Button size="s" onClick={() => editor(session.folder)}>
           {t("claude.files.vscode")}
         </Button>
-        {szpflow && (
+        {szpflow && !isMac() && (
           <Button size="s" variant="ghost" onClick={() => mustSucceed(platform.claude.openInSzpflow(session.folder), "error.folder")}>
             {t("claude.files.szpflow")}
           </Button>

@@ -19,11 +19,5 @@ export const isMac = (): boolean => current === "macos";
 /** The modifier of the app's own keys: Command on a Mac, where Control belongs to the shell. */
 export const primaryKey = (event: { ctrlKey: boolean; metaKey: boolean }): boolean => (current === "macos" ? event.metaKey : event.ctrlKey);
 
-/** The syntax a terminal speaks, or null when it is not a shell. On a Mac every local or distant shell is of the bash family. */
-export function shellFamily(kind: TerminalKind): ShellFamily | null {
-  if (current !== "macos") return familyOf(kind);
-  return kind === "claude" || kind === "serial" ? null : "bash";
-}
-
-/** As `shellFamily`, with the computer's own shell for what is not a shell: there is always something to list. */
-export const commandFamily = (kind: TerminalKind | undefined): ShellFamily => (kind ? shellFamily(kind) : null) ?? (current === "macos" ? "bash" : "powershell");
+/** The syntax a terminal speaks, with the computer's own shell for what is not a shell: there is always something to list. */
+export const commandFamily = (kind: TerminalKind | undefined): ShellFamily => (kind ? familyOf(kind) : null) ?? (current === "macos" ? "bash" : "powershell");

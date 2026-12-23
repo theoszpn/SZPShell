@@ -1,15 +1,16 @@
 // The projects and what was started from them (SPEC 9). Running means a terminal of its own, in a
 // workspace named after the project, where the command is written like any other.
-import { findBusyPort, findLocalAddress, mergeChosen, PROJECT_SHELL } from "@szpshell/core/projects/detect";
+import { findBusyPort, findLocalAddress, mergeChosen } from "@szpshell/core/projects/detect";
 import type { PortUser, Project, ProjectAction, ProjectGroup } from "@szpshell/core/types";
 import { create } from "zustand";
 import { t } from "../i18n";
-import { actionFolder, isLive, paneChoice, runNext, sameFolder, startRun, type ActionRun, type RunEvent } from "../lib/projectRun";
+import { actionShell, actionFolder, isLive, paneChoice, runNext, sameFolder, startRun, type ActionRun, type RunEvent } from "../lib/projectRun";
 import { panesOf } from "../lib/tree";
 import { platform } from "../platform";
 import { goTo } from "../terminal/goTo";
 import { existingController } from "../terminal/registry";
 import { insertText, submitTo, whenReady, type Active } from "./active";
+import { useSettings } from "./settings";
 import { useTerminals } from "./terminals";
 import { useUi } from "./ui";
 import { useWorkspaces } from "./workspaces";
@@ -183,13 +184,15 @@ export const useProjects = create<ProjectsState>((set, get) => {
       () => false,
     );
 
-  /** The PowerShell pane of this action while it waits at its prompt, else a new one beside the others. */
+  /** The pane of this action while it waits at its prompt, else a new one beside the others. */
   const paneFor = async (key: string, project: Project, action: ProjectAction, folder: string): Promise<string> => {
     const workspaces = useWorkspaces.getState();
     const known = panes.get(key);
     const terminal = known ? useTerminals.getState().infos[workspaces.terminalOf[known] ?? ""] : undefined;
+    // On a Mac the default terminal says whether the user works in zsh or bash.
+    const shell = actionShell(useSettings.getState().settings.defaultProfileId);
     const home = workspaces.workspaces.find((w) => panesOf(w.root).some((p) => p.id === known));
-    if (known && home && paneChoice(terminal, folder) !== "new") {
+    if (known && home && paneChoice(terminal, folder, shell) !== "new") {
       workspaces.select(home.id);
       workspaces.activate(known);
       return known;
@@ -198,7 +201,7 @@ export const useProjects = create<ProjectsState>((set, get) => {
     if (existing) workspaces.select(existing.id);
     else workspaces.newWorkspace();
     const last = existing ? panesOf(existing.root).at(-1)?.id : undefined;
-    const pane = await useWorkspaces.getState().open({ profileId: PROJECT_SHELL, cwd: folder, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
+    const pane = await useWorkspaces.getState().open({ profileId: shell, cwd: folder, title: action.label, ...(last ? { beside: last, side: "right" as const } : {}) });
     if (!existing) useWorkspaces.getState().rename(useWorkspaces.getState().activeId!, project.name);
     return pane;
   };

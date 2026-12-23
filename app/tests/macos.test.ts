@@ -1,10 +1,12 @@
 // The Mac side of the interface: its keys, how they are written, its paths, quoting and fonts.
 import { allPackCommands } from "@szpshell/core/commands/index";
+import type { TerminalKind } from "@szpshell/core/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setLanguage, t } from "../src/i18n";
 import { fontStack } from "../src/lib/fonts";
-import { commandFamily, setOs, shellFamily } from "../src/lib/os";
+import { commandFamily, setOs } from "../src/lib/os";
 import { appliesHere, visiblePacks } from "../src/lib/packs";
+import { actionFolder, actionShell, paneChoice } from "../src/lib/projectRun";
 import { baseName, joinPath, lastParts, middlePath, segments } from "../src/lib/paths";
 import { quoteArg, scan } from "../src/lib/quote";
 import { chordOf, chordsOf, chordText, isValidChord, shortcutFor, shortcutList } from "../src/shortcuts";
@@ -103,6 +105,12 @@ describe("on a Mac", () => {
     setLanguage("en");
   });
 
+  it("names every kind of terminal", () => {
+    // Typed so that a new kind cannot be forgotten here.
+    const kinds: Record<TerminalKind, true> = { powershell: true, pwsh: true, cmd: true, gitbash: true, wsl: true, zsh: true, bash: true, ssh: true, serial: true, claude: true };
+    for (const kind of Object.keys(kinds)) expect(t(`pane.kind.${kind}`), kind).not.toContain("⟦");
+  });
+
   it("cuts POSIX paths into parts, from ~ inside the home folder", () => {
     expect(segments("/Users/sam/dev").map((s) => s.path)).toEqual(["/", "/Users", "/Users/sam", "/Users/sam/dev"]);
     expect(segments("/Users/sam/dev", "/Users/sam")).toEqual([
@@ -123,12 +131,22 @@ describe("on a Mac", () => {
     expect(lastParts("/Users/sam/dev/app.ts")).toBe("dev/app.ts");
     expect(joinPath("/Users/sam/", "src/app.ts")).toBe("/Users/sam/src/app.ts");
     expect(joinPath("C:\\Projets", "src/app.ts")).toBe("C:\\Projets\\src\\app.ts");
-    const context = { kind: "gitbash" as const, cwd: "/Users/sam/dev", home: "/Users/sam" };
+    const context = { kind: "zsh" as const, cwd: "/Users/sam/dev", home: "/Users/sam" };
     expect(resolvePath("src/app.ts", context)).toBe("/Users/sam/dev/src/app.ts");
     expect(resolvePath("../x", context)).toBe("/Users/sam/x");
     expect(resolvePath("~/notes", context)).toBe("/Users/sam/notes");
     expect(resolvePath("/etc/hosts", context)).toBe("/etc/hosts");
     expect(resolvePath("$HOME/x", context)).toBeNull();
+  });
+
+  it("runs project actions in the user's shell, in POSIX folders", () => {
+    expect(actionShell("zsh")).toBe("zsh");
+    expect(actionShell("bash")).toBe("bash");
+    const folder = actionFolder("/Users/sam/meteo", "web/app");
+    expect(folder).toBe("/Users/sam/meteo/web/app");
+    expect(paneChoice({ kind: "zsh", state: "prompt", cwd: `${folder}/` }, folder)).toBe("reuse");
+    expect(paneChoice({ kind: "zsh", state: "prompt", cwd: "/Users/sam" }, folder)).toBe("move");
+    expect(paneChoice({ kind: "powershell", state: "prompt", cwd: folder }, folder)).toBe("new");
   });
 
   it("quotes for zsh and bash", () => {
@@ -144,11 +162,10 @@ describe("on a Mac", () => {
   });
 
   it("treats every shell as of the bash family and hides what is for Windows", () => {
-    expect(shellFamily("gitbash")).toBe("bash");
-    expect(shellFamily("claude")).toBeNull();
+    expect(commandFamily("zsh")).toBe("bash");
     expect(commandFamily("claude")).toBe("bash");
     expect(visiblePacks().map((p) => p.id)).not.toContain("windows-fixes");
-    const shown = allPackCommands().filter((c) => appliesHere(c, "gitbash"));
+    const shown = allPackCommands().filter((c) => appliesHere(c, "zsh"));
     expect(shown.some((c) => c.id === "files-folders.explorer" || c.source === "pack:windows-fixes")).toBe(false);
     expect(shown.some((c) => c.source === "pack:raspberry-pi" && !c.text.all)).toBe(false);
     expect(allPackCommands().filter((c) => appliesHere(c, "ssh")).some((c) => c.source === "pack:raspberry-pi" && !c.text.all)).toBe(true);

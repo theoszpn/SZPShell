@@ -2,7 +2,7 @@
 // localStorage; nothing on the real computer is read or run.
 import type { FilesApi, PlatformApi, StateApi, SystemApi } from "@szpshell/core/api";
 import type { SavedCommand, SavedPrompt, SessionSnapshot, Settings, SshHost, StoredDataInfo, Workspace } from "@szpshell/core/types";
-import { DEFAULT_SETTINGS } from "../../state/defaults";
+import { capabilities, defaultSettings } from "@szpshell/core/os";
 import { HOME, branchOf, createFolder, entryKind, list, readText } from "./disk";
 import { createClaude } from "./claude";
 import { folderSearch } from "./folders";
@@ -22,8 +22,7 @@ function addHistory(text: string, cwd: string | null): void {
   writeJson("history", [...readJson<History>("history", []), { text, cwd, time: Date.now() }].slice(-1000));
 }
 
-/** The default shell is the computer's own. */
-const defaults = (): Settings => (isSimulatedMac() ? { ...DEFAULT_SETTINGS, defaultProfileId: "zsh" } : DEFAULT_SETTINGS);
+const defaults = (): Settings => defaultSettings(isSimulatedMac() ? "macos" : "windows");
 
 const STORED: StoredDataInfo["kind"][] = ["settings", "workspaces", "history", "commands", "projects", "folders"];
 
@@ -101,15 +100,14 @@ const system: SystemApi = {
   info: async () => ({
     version: __APP_VERSION__,
     platform: "browser",
-    os: "windows",
+    os: isSimulatedMac() ? "macos" : "windows",
+    capabilities: capabilities(isSimulatedMac() ? "macos" : "windows"),
     systemLanguage: navigator.language,
     home: HOME,
     szpflow: false,
     vscode: false,
     gitBash: true,
     windowsBuild: null,
-    os: isSimulatedMac() ? "macos" : "windows",
-    capabilities: { serial: !isSimulatedMac(), quickTerminal: !isSimulatedMac() },
     testMode: new URLSearchParams(location.search).has("test"),
   }),
   notify: () => {},

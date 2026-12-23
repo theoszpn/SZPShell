@@ -54,6 +54,8 @@
   "pane.kind.cmd": "Invite de commandes",
   "pane.kind.gitbash": "Git Bash",
   "pane.kind.wsl": "WSL",
+  "pane.kind.zsh": "zsh",
+  "pane.kind.bash": "bash",
   "pane.kind.ssh": "SSH",
   "pane.kind.serial": "Port série",
   "pane.kind.claude": "Claude Code",

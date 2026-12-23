@@ -122,7 +122,8 @@ export function createTerminals(PROFILES: ShellProfile[] = WINDOWS_PROFILES): Br
     const failure = machine ? sshFailure(machine) : null;
     if (make) entry.shell = make(host);
     else if (profile.kind === "serial") entry.shell = new SerialProgram(host);
-    else entry.shell = new FakeShell(profile.kind, options.cwd ?? HOME, nonce, host, machine ? `${machine.user}@raspberrypi` : null);
+    // zsh and bash behave as the one POSIX shell the simulation knows.
+    else entry.shell = new FakeShell(profile.kind === "zsh" || profile.kind === "bash" ? "gitbash" : profile.kind, options.cwd ?? HOME, nonce, host, machine ? `${machine.user}@raspberrypi` : null);
     entries.set(id, entry);
     if (failure) {
       host.data(failure.map((line) => `${line}\r\n`).join(""));

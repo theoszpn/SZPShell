@@ -3,10 +3,9 @@
 import type { PlatformApi } from "@szpshell/core/api";
 import type { ShellProfile } from "@szpshell/core/types";
 
-/** zsh and bash speak the syntax the simulation knows as Git Bash. */
 export const MAC_PROFILES: ShellProfile[] = [
-  { id: "zsh", kind: "gitbash", label: "zsh" },
-  { id: "bash", kind: "gitbash", label: "bash" },
+  { id: "zsh", kind: "zsh", label: "zsh" },
+  { id: "bash", kind: "bash", label: "bash" },
 ];
 
 export const isSimulatedMac = (): boolean => new URLSearchParams(location.search).get("os") === "macos";

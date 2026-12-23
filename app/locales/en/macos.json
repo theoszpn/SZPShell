@@ -11,6 +11,5 @@
   "link.action.folder@macos": "Reveal in Finder",
   "claude.action.openFolder@macos": "Reveal in Finder",
   "projects.edit.shell@macos": "Every command of a project runs in your shell.",
-  "projects.confirm.where@macos": "Runs in your shell, in {{folder}}",
-  "pane.kind.gitbash@macos": "Shell"
+  "projects.confirm.where@macos": "Runs in your shell, in {{folder}}"
 }

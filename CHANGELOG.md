@@ -2,7 +2,7 @@
 
 ## 1.1.0-beta.1 (2026-12-24)
 
-First macOS beta, for Apple Silicon and Intel: zsh and bash with the input box and blocks, the system's window buttons, Cmd shortcuts, a macOS command pack, and Claude Code sessions. Not in the beta: serial ports, the global quick-terminal shortcut, PowerShell on Mac. The app is not notarised: see `docs/macos-beta.md`. On Windows: `set -u` in Git Bash or WSL no longer breaks the blocks.
+First macOS beta, for Apple Silicon and Intel: zsh and bash with the input box and blocks, the system's window buttons, Cmd shortcuts, a macOS command pack, and Claude Code sessions. Not in the beta: serial ports, the global quick-terminal shortcut, PowerShell on Mac. The app is not notarised: see `docs/macos-beta.md`.
 
 ## 1.0.0 (2026-12-23)
 
